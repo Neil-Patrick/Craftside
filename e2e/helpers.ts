@@ -18,6 +18,11 @@ export interface GameState {
   glyphsEmitted: number;
   glowAlpha: number;
   glowPulsing: boolean;
+  doorFrame: number | null;
+  doorX: number | null;
+  muted: boolean;
+  soundsMissing: number;
+  soundsPlayed: string[];
 }
 
 /** Collects console errors, page errors, and requests that leave the page origin. */

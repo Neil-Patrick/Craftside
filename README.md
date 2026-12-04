@@ -2,7 +2,7 @@
 
 A 2D side-scrolling website: choose a character, walk around a blocky, Minecraft-style room, and use the enchanting table to open an accessible enchanting guide. A brewing stand and an anvil are in the room as decoration and will become interactive later.
 
-> **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures are **not included** in this repository; you extract them from your own Minecraft installation.
+> **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
 ## How to play
 
@@ -10,6 +10,7 @@ A 2D side-scrolling website: choose a character, walk around a blocky, Minecraft
 2. Walk with **A**/**D** or the arrow keys. On touch screens, hold the arrow buttons.
 3. Near the enchanting table, press **E** or tap the prompt: the book opens, glyphs fly in from the bookshelves, and the guide opens.
 4. Close the guide with **Esc**, the close button, or by walking away.
+5. The **Sound** button in the top bar turns sound effects (door, footsteps, enchanting, book) on or off. The choice is remembered on this device.
 
 Keyboard users can also Tab to the **Enchanting guide** button, which works from anywhere in the room. With reduced motion turned on in the system, the glyphs, the glow pulse and the panel slide are switched off.
 
@@ -26,27 +27,29 @@ Requirements: Node.js 22.12 or newer, and a local Minecraft Java Edition install
 
 ```sh
 npm install
-npm run textures   # copies the needed textures from your Minecraft jar
+npm run textures   # copies the needed textures and sounds from your Minecraft install
 npm run dev
 ```
 
-### Textures
+### Textures and sounds
 
-`npm run textures` reads your local Minecraft jar and copies only the textures listed in `scripts/textures.json` into `public/assets/mc/`. That folder is gitignored: **never commit Minecraft assets.**
+`npm run textures` reads your local Minecraft install and copies only the textures and sounds listed in `scripts/textures.json` into `public/assets/mc/`. That folder is gitignored: **never commit Minecraft assets.** Textures come from the version jar; sounds come from the launcher's assets folder (`.minecraft/assets`, found next to the jar's `versions` folder).
 
 - Default jar location: `%APPDATA%\.minecraft\versions\1.21.9\1.21.9.jar` on Windows (`~/Library/Application Support/minecraft/...` on macOS, `~/.minecraft/...` on Linux). Play 1.21.9 once in the launcher if it is not downloaded yet.
 - Use a jar somewhere else by setting `CRAFTSIDE_MC_JAR`:
   - PowerShell: `$env:CRAFTSIDE_MC_JAR="D:\path\to\1.21.9.jar"; npm run textures`
   - bash: `CRAFTSIDE_MC_JAR=/path/to/1.21.9.jar npm run textures`
+- Use an assets folder somewhere else (the one containing `indexes/` and `objects/`) by setting `CRAFTSIDE_MC_ASSETS` the same way.
+- To add a sound, add its path (relative to `minecraft/sounds/`, without `.ogg`) to `sounds` in `scripts/textures.json`, then name it in `src/game/sounds.ts`.
 - To add a texture, add its path (relative to `assets/minecraft/textures/`, without `.png`) to `files` in `scripts/textures.json`, or a `*` pattern to `patterns`, then run `npm run textures` again.
-- `npm run build` checks first that the extracted textures are complete and stops with a message if they are not, so a build without textures is never deployed by accident.
+- `npm run build` checks first that the extracted textures and sounds are complete and stops with a message if they are not, so a build without textures is never deployed by accident.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the dev server |
-| `npm run textures` | Copy the listed Minecraft textures from your jar into `public/assets/mc/` |
+| `npm run textures` | Copy the listed Minecraft textures and sounds from your install into `public/assets/mc/` |
 | `npm run characters` | Regenerate the player sprite sheets from `scripts/make-characters.mjs` |
 | `npm run build` | Check textures, typecheck, and build to `dist/` |
 | `npm run preview` | Serve the built `dist/` locally on port 4173 |
@@ -63,7 +66,7 @@ npm run preview   # serve dist/ at http://127.0.0.1:4173 to check it
 
 Deploy by uploading the contents of `dist/` to any static host. Paths are relative (`base: './'`), so it also works from a subfolder. No server code or environment variables are needed. Hosting target: TBD.
 
-Note: `dist/` contains the Minecraft textures extracted on your machine. They are never committed, but uploading a build publishes them, so check [Mojang's usage guidelines](https://www.minecraft.net/en-us/usage-guidelines) before going public.
+Note: `dist/` contains the Minecraft textures and sounds extracted on your machine. They are never committed, but uploading a build publishes them, so check [Mojang's usage guidelines](https://www.minecraft.net/en-us/usage-guidelines) before going public.
 
 ## Testing
 
@@ -83,7 +86,7 @@ src/
   bridge.ts          game <-> interface events
   content/           guide text (data)
   data/              room.json, characters
-  game/              Phaser: scene, player, room, textures, enchanting table
+  game/              Phaser: scene, player, room, textures, sounds, enchanting table
   ui/                select screen, panel, guide renderer, touch controls
   styles/            tokens, base, panel, select, hud, guide
 scripts/             texture extractor, character sprite generator

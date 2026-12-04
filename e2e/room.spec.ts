@@ -9,11 +9,21 @@ test.describe('room', () => {
     await enterRoom(page);
     const s = await state(page);
     expect(s.missingTextures).toEqual([]);
+    expect(s.soundsMissing).toBe(0);
     expect(s.anim).toBe('builder-f-idle');
     await expect(page.locator('#hud-title')).toBeFocused();
     await expect(page.locator('#game canvas')).toHaveCount(1);
     await expect(page.locator('#game-status')).toHaveText('');
     expect(problems).toEqual([]);
+  });
+
+  test('the player enters through the door, which shuts behind them', async ({ page }) => {
+    await enterRoom(page);
+    const s = await state(page);
+    expect(s.playerX).toBe(s.doorX);
+    await expect.poll(async () => (await state(page)).doorFrame).toBe(0); // closed
+    expect((await state(page)).soundsPlayed).toContain('door-close');
+    await page.screenshot({ path: 'test-results/screenshots/room-spawn.png' });
   });
 
   test('crisp pixels: whole-number zoom, pixelated canvas, room fits the height', async ({ page }, testInfo) => {
@@ -48,6 +58,7 @@ test.describe('room', () => {
     await page.waitForTimeout(500);
     let s = await state(page);
     expect(s.anim).toBe('builder-f-walk');
+    expect(s.soundsPlayed).toContain('step');
     await page.keyboard.up('d');
     s = await state(page);
     expect(s.playerX).toBeGreaterThan(start + 10);

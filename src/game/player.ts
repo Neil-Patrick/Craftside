@@ -8,6 +8,7 @@ export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly idleKey: string;
   private readonly walkKey: string;
+  private moved = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -42,14 +43,22 @@ export class Player {
   /** dir: -1 left, 0 stop, 1 right */
   update(dir: number, deltaMs: number): void {
     if (dir === 0) {
+      this.moved = false;
       this.idle();
       return;
     }
-    this.sprite.x = Math.min(this.maxX, Math.max(this.minX, this.sprite.x + dir * SPEED * (deltaMs / 1000)));
+    const x = Math.min(this.maxX, Math.max(this.minX, this.sprite.x + dir * SPEED * (deltaMs / 1000)));
+    this.moved = x !== this.sprite.x;
+    this.sprite.x = x;
     this.sprite.setFlipX(dir < 0);
     if (this.sprite.anims.currentAnim?.key !== this.walkKey || !this.sprite.anims.isPlaying) {
       this.sprite.play(this.walkKey);
     }
+  }
+
+  /** True if the last update moved the player (false when stopped or pushing against a wall). */
+  get isWalking(): boolean {
+    return this.moved;
   }
 
   private idle(): void {

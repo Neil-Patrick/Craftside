@@ -75,6 +75,7 @@
 
   /* Accent and state */
   --color-enchant-glow: #b77cff;    /* decorative glow, not text */
+  --color-doorway: #0c0a12;         /* dark opening behind the spawn door (game) */
   --color-prompt-bg: rgb(0 0 0 / 0.75);
   --color-prompt-text: #ffffff;
 

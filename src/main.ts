@@ -7,6 +7,7 @@ import './styles/guide.css';
 
 import { emit, on } from './bridge';
 import { ENCHANTING_GUIDE } from './content/enchanting';
+import { isMuted, setMuted } from './sound-setting';
 import type { CharacterDef } from './data/characters';
 import { mountTouchControls } from './ui/controls';
 import { must } from './ui/dom';
@@ -20,6 +21,15 @@ const hudTitle = must('#hud-title');
 const announcer = must('#announcer');
 const guideButton = must<HTMLButtonElement>('#open-guide');
 const prompt = must<HTMLButtonElement>('#table-prompt');
+const soundToggle = must<HTMLButtonElement>('#sound-toggle');
+
+// Sound on/off (remembered on this device; the game listens to the setting).
+const showSound = () => soundToggle.setAttribute('aria-pressed', String(!isMuted()));
+showSound();
+soundToggle.addEventListener('click', () => {
+  setMuted(!isMuted());
+  showSound();
+});
 
 // Guide panel: content from data, open/close driven by the game.
 renderGuide(must('#guide-body'), ENCHANTING_GUIDE);

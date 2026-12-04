@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { emit } from '../bridge';
 import type { PropDef, RoomDef } from '../data/room';
 import { prefersReducedMotion } from '../motion';
+import type { SoundName } from './sounds';
 import { BOOK_FRAME, BOOK_TEXTURE, GLOW_TEXTURE, GLYPH_TEXTURE } from './textures';
 
 const NEAR_DISTANCE = 24; // px from the table's center: "Press E" range
@@ -40,6 +41,7 @@ export class EnchantingTable {
     prop: PropDef,
     glyphFrames: string[],
     private readonly followPlayer: () => void,
+    private readonly playSound: (name: SoundName) => void,
   ) {
     const ts = room.tileSize;
     this.centerX = prop.col * ts + ts / 2;
@@ -115,6 +117,9 @@ export class EnchantingTable {
       this.cameraMoved = true;
     }
     this.refreshEffects();
+    // Sound is not motion: it plays with reduced motion too (the HUD button mutes it).
+    this.playSound('enchant');
+    this.playSound('book-open');
 
     if (reduced) {
       this.book.setFrame(BOOK_FRAME.open);
@@ -134,6 +139,7 @@ export class EnchantingTable {
   closed(): void {
     if (this.state === 'idle') return;
     this.state = 'idle';
+    this.playSound('book-close');
     if (prefersReducedMotion()) this.book.setFrame(BOOK_FRAME.closed);
     else this.book.play('book-close');
     if (this.cameraMoved) {

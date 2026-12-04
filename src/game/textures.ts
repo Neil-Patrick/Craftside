@@ -19,6 +19,8 @@ const MC_TEXTURES: Record<string, { color: string; w?: number; h?: number }> = {
   'block/brewing_stand': { color: '#7d7d7d' },
   'block/brewing_stand_base': { color: '#6d6466' },
   'block/anvil': { color: '#4a4a4a' },
+  'block/oak_door_top': { color: '#a2834f' },
+  'block/oak_door_bottom': { color: '#8a6e40' },
   'entity/enchanting_table_book': { color: '#8a5a2b', w: 64, h: 32 },
 };
 
@@ -28,12 +30,15 @@ const GLYPH_PREFIX = 'particle/sga_';
 export const mcKey = (path: string) => `mc:${path}`;
 export const blockKey = (name: string) => mcKey(`block/${name}`);
 export const PROP_TEXTURE: Record<PropDef['type'], string> = {
+  door: 'prop:door',
   enchanting_table: blockKey('enchanting_table_side'),
   brewing_stand: 'prop:brewing_stand',
   anvil: 'prop:anvil',
 };
 export const ROOM_TEXTURE = 'room';
 export const BOOK_TEXTURE = 'prop:book';
+/** Door frames: 0 closed, 1 open (dark doorway). */
+export const DOOR_FRAME = { closed: 0, open: 1 } as const;
 export const GLYPH_TEXTURE = 'glyphs';
 export const GLOW_TEXTURE = 'glow';
 
@@ -110,7 +115,20 @@ export function bakeRoom(scene: Phaser.Scene, room: RoomDef): void {
 }
 
 /** Builds side-view prop sprites from the vanilla block textures. */
-export function composeProps(scene: Phaser.Scene): void {
+export function composeProps(scene: Phaser.Scene, doorwayColor: string): void {
+  // Door, two blocks tall: frame 0 closed (top + bottom texture), frame 1 open (doorway, door edge on the hinge side).
+  const door = canvasTexture(scene, PROP_TEXTURE.door, 32, 32);
+  const dctx = door.context;
+  dctx.drawImage(source(scene, blockKey('oak_door_top')), 0, 0);
+  dctx.drawImage(source(scene, blockKey('oak_door_bottom')), 0, 16);
+  dctx.fillStyle = doorwayColor;
+  dctx.fillRect(16, 0, 16, 32);
+  dctx.drawImage(source(scene, blockKey('oak_door_top')), 0, 0, 3, 16, 16, 0, 3, 16);
+  dctx.drawImage(source(scene, blockKey('oak_door_bottom')), 0, 0, 3, 16, 16, 16, 3, 16);
+  door.refresh();
+  door.add(DOOR_FRAME.closed, 0, 0, 0, 16, 32);
+  door.add(DOOR_FRAME.open, 0, 16, 0, 16, 32);
+
   // Brewing stand: the stand sprite on a 2px strip of its stone base.
   const brew = canvasTexture(scene, PROP_TEXTURE.brewing_stand, 16, 16);
   brew.context.drawImage(source(scene, blockKey('brewing_stand')), 0, 0);

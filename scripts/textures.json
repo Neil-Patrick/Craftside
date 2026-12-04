@@ -1,6 +1,8 @@
 {
+  "$comment": "files/patterns: textures from the jar (under sourceDir, no .png). sounds: from the launcher's asset store (under minecraft/sounds/, no .ogg).",
   "minecraftVersion": "1.21.9",
   "jarEnvVar": "CRAFTSIDE_MC_JAR",
+  "assetsEnvVar": "CRAFTSIDE_MC_ASSETS",
   "sourceDir": "assets/minecraft/textures/",
   "outputDir": "public/assets/mc/",
   "files": [
@@ -19,9 +21,30 @@
     "block/brewing_stand_base",
     "block/anvil",
     "block/anvil_top",
-    "entity/enchanting_table_book"
+    "entity/enchanting_table_book",
+    "block/oak_door_top",
+    "block/oak_door_bottom"
   ],
   "patterns": [
     "particle/sga_*"
+  ],
+  "sounds": [
+    "block/wooden_door/close1",
+    "block/wooden_door/close2",
+    "block/wooden_door/close3",
+    "step/wood1",
+    "step/wood2",
+    "step/wood3",
+    "step/wood4",
+    "step/wood5",
+    "step/wood6",
+    "block/enchantment_table/enchant1",
+    "block/enchantment_table/enchant2",
+    "block/enchantment_table/enchant3",
+    "item/book/open_flip1",
+    "item/book/open_flip2",
+    "item/book/open_flip3",
+    "item/book/close_put1",
+    "item/book/close_put2"
   ]
 }

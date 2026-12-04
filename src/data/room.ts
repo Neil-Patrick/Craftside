@@ -5,7 +5,7 @@ export type LegendEntry = string | { texture: string; backdrop: string };
 
 export interface PropDef {
   id: string;
-  type: 'enchanting_table' | 'brewing_stand' | 'anvil';
+  type: 'door' | 'enchanting_table' | 'brewing_stand' | 'anvil';
   col: number;
   label: string;
   interactive?: boolean;
@@ -14,7 +14,8 @@ export interface PropDef {
 export interface RoomDef {
   tileSize: number;
   floorRow: number;
-  spawnCol: number;
+  /** Id of the prop the player starts in front of (the door). */
+  spawn: string;
   wallShade: string;
   legend: Record<string, LegendEntry>;
   props: PropDef[];

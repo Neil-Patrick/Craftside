@@ -51,10 +51,37 @@
   color: var(--color-prompt-text);
 }
 
-.hud-guide-button {
+.hud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
   margin-left: auto;
+}
+
+.hud-button {
+  gap: var(--space-2);
   font-size: var(--text-sm);
   padding-inline: var(--space-4);
+}
+
+/* Sound toggle: pressed (sound on) looks pushed in; the icon shows on or off. */
+.sound-toggle[aria-pressed='true'] {
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-dark),
+    inset -2px -2px 0 var(--color-button-bevel-light);
+}
+
+.sound-toggle[aria-pressed='true']:focus-visible {
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-dark),
+    inset -2px -2px 0 var(--color-button-bevel-light),
+    var(--focus-ring);
+}
+
+.sound-toggle[aria-pressed='true'] .icon-sound-off,
+.sound-toggle[aria-pressed='false'] .icon-sound-on {
+  display: none;
 }
 
 /* "Press E" prompt, positioned above the table by the game (transform set in main.ts) */

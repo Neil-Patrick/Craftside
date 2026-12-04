@@ -35,7 +35,6 @@ export function startGame(parent: HTMLElement, character: CharacterDef, onReady:
     banner: false,
     backgroundColor: cssVar('--color-world-bg'),
     pixelArt: true,
-    audio: { noAudio: true },
     scale: { mode: Phaser.Scale.NONE, width: size.width, height: size.height, zoom: size.zoom },
   });
   game.scene.add('room', RoomScene, true, { character, onReady });

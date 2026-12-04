@@ -49,6 +49,7 @@ test.describe('enchanting table', () => {
     await expectPanelOpen(page);
     s = await state(page);
     expect(s.tableState).toBe('open');
+    expect(s.soundsPlayed).toEqual(expect.arrayContaining(['enchant', 'book-open']));
     expect(s.bookFrame).toBe(2);
     await expect(prompt).toBeHidden();
     await expect(panel(page).getByRole('heading', { level: 3 })).toHaveCount(4);
@@ -60,6 +61,7 @@ test.describe('enchanting table', () => {
     await expect(page.locator('#hud-title')).toBeFocused();
     await expect.poll(async () => (await state(page)).bookFrame).toBe(0);
     expect((await state(page)).tableState).toBe('idle');
+    expect((await state(page)).soundsPlayed.at(-1)).toBe('book-close');
     expect(problems).toEqual([]);
   });
 
