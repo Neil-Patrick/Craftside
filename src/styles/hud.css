@@ -76,6 +76,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.table-prompt:hover {
+  background: var(--color-button-bg-hover);
+}
+
 .table-prompt[hidden] {
   display: none;
 }

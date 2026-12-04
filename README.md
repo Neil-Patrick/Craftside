@@ -4,7 +4,14 @@ A 2D side-scrolling website: choose a character, walk around a blocky, Minecraft
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures are **not included** in this repository; you extract them from your own Minecraft installation.
 
-> Status: work in progress (v1 scaffold). This README is completed in the final v1 step.
+## How to play
+
+1. Choose a character and press **Enter the room**.
+2. Walk with **A**/**D** or the arrow keys. On touch screens, hold the arrow buttons.
+3. Near the enchanting table, press **E** or tap the prompt: the book opens, glyphs fly in from the bookshelves, and the guide opens.
+4. Close the guide with **Esc**, the close button, or by walking away.
+
+Keyboard users can also Tab to the **Enchanting guide** button, which works from anywhere in the room. With reduced motion turned on in the system, the glyphs, the glow pulse and the panel slide are switched off.
 
 ## Stack
 
@@ -46,6 +53,49 @@ npm run dev
 | `npm run check` | Typecheck only |
 | `npm run lint` | ESLint |
 | `npm run test:ui` | Playwright UI checks against the production build |
+
+## Build and deploy
+
+```sh
+npm run build     # checks textures, typechecks, builds to dist/
+npm run preview   # serve dist/ at http://127.0.0.1:4173 to check it
+```
+
+Deploy by uploading the contents of `dist/` to any static host. Paths are relative (`base: './'`), so it also works from a subfolder. No server code or environment variables are needed. Hosting target: TBD.
+
+Note: `dist/` contains the Minecraft textures extracted on your machine. They are never committed, but uploading a build publishes them, so check [Mojang's usage guidelines](https://www.minecraft.net/en-us/usage-guidelines) before going public.
+
+## Testing
+
+`npm run test:ui` builds the site, starts the preview server on port 4173 (or reuses one already running there, so stop stale servers first) and runs the Playwright checks in `e2e/` in Chromium, on a desktop and a phone profile: layout at 320 to 1440 px (no sideways scroll, 44 px touch targets), keyboard-only use, focus handling, reduced motion, touch controls, and no console errors or requests to other sites. Screenshots go to `test-results/screenshots/`. First run: `npx playwright install chromium`.
+
+## Architecture
+
+- **Phaser draws the world** (room, player, props, particles, camera). The room is built from `src/data/room.json` and baked into one texture. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
+- **HTML and CSS draw the interface** (character select, prompts, touch controls, guide panel) on top of the canvas, so it works with keyboards, screen readers and zoom.
+- **Game and interface talk through events** in `src/bridge.ts` (for example `table:near`, `panel:open`, `panel:closed`), not by reaching into each other.
+- **Content is data.** Guide text lives in `src/content/` and is rendered as text (no HTML injection). Design values live in `src/styles/tokens.css`.
+- **Phaser loads only after a character is chosen**, so the select screen is small and fast.
+
+```
+src/
+  main.ts            wires the interface and the game together
+  bridge.ts          game <-> interface events
+  content/           guide text (data)
+  data/              room.json, characters
+  game/              Phaser: scene, player, room, textures, enchanting table
+  ui/                select screen, panel, guide renderer, touch controls
+  styles/            tokens, base, panel, select, hud, guide
+scripts/             texture extractor, character sprite generator
+e2e/                 Playwright checks
+```
+
+### Adding a station (brewing stand, anvil)
+
+1. Mark its prop as interactive in `src/data/room.json`.
+2. Add its guide content in `src/content/`.
+3. Add a panel in `index.html` and open it with `createPanel` (`src/ui/panel.ts`), like the enchanting guide in `src/main.ts`.
+4. Add its events to `src/bridge.ts` and its in-world effect next to `src/game/enchanting.ts`.
 
 ## Credits
 

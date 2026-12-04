@@ -100,6 +100,7 @@
 .side-panel-body {
   overflow-y: auto;
   overscroll-behavior: contain;
+  overflow-wrap: break-word;
   padding: var(--space-3) var(--panel-padding) var(--panel-padding);
 }
 
