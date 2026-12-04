@@ -1,0 +1,105 @@
+/*
+  Craftside design tokens. Every color, font, size, and timing used in CSS
+  comes from here. No one-off values in component styles.
+
+  Breakpoints (CSS variables cannot be used inside @media, so these are the
+  agreed values to write in media queries):
+    --bp-md: 40rem  (640px)  tablets / large phones landscape
+    --bp-lg: 64rem  (1024px) desktop
+*/
+
+@font-face {
+  font-family: 'Monocraft';
+  /* Latin subset of Monocraft v4.2.1, SIL OFL 1.1. See public/assets/fonts/Monocraft-OFL.txt */
+  src: url('/assets/fonts/monocraft-latin.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Fonts: pixel font for headings, buttons, and labels; system font for reading text */
+  --font-display: 'Monocraft', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Type scale (fluid, mobile first) */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: clamp(1.125rem, 1rem + 0.5vw, 1.25rem);
+  --text-xl: clamp(1.25rem, 1.05rem + 1vw, 1.625rem);
+  --text-2xl: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --leading-tight: 1.2;
+  --leading-body: 1.55;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* World / page */
+  --color-world-bg: #14111c;        /* behind the canvas */
+  --color-on-world: #f2eee6;        /* text on world bg, 16.1:1 */
+  --color-on-world-muted: #b9b2c7;  /* 9.1:1 on world bg */
+
+  /* Minecraft-inspired GUI panel (our own CSS, no Mojang UI images) */
+  --color-panel-bg: #c6c6c6;
+  --color-panel-bevel-light: #ffffff;
+  --color-panel-bevel-dark: #555555;
+  --color-panel-outline: #000000;
+  --color-panel-inset-bg: #8b8b8b;  /* slot / inset areas, decorative only */
+  --color-panel-text: #2b2b2b;      /* 8.3:1 on panel bg */
+  --color-panel-heading: #3a1a72;   /* enchant purple, 7.8:1 on panel bg */
+
+  /* Buttons */
+  --color-button-bg: #6f6f6f;
+  --color-button-bg-hover: #535ea3;
+  --color-button-text: #ffffff;     /* 5.0:1 on button bg, 6.0:1 on hover */
+  --color-button-bevel-light: #a8a8a8;
+  --color-button-bevel-dark: #383838;
+
+  /* Accent and state */
+  --color-enchant-glow: #b77cff;    /* decorative glow, not text */
+  --color-prompt-bg: rgb(0 0 0 / 0.75);
+  --color-prompt-text: #ffffff;
+
+  /* Focus ring: dark inner + yellow outer, visible on light panels and dark world */
+  --focus-inner: #111111;
+  --focus-outer: #ffde3b;
+  --focus-ring: 0 0 0 2px var(--focus-inner), 0 0 0 5px var(--focus-outer);
+
+  /* Panel shape */
+  --panel-border-width: 3px;
+  --panel-bevel: 3px;
+  --panel-max-width: 40rem;
+  --panel-padding: clamp(var(--space-4), 3vw, var(--space-6));
+  --panel-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
+
+  /* Touch */
+  --touch-target: 44px;
+  --touch-control-size: 3.5rem;     /* on-screen move/interact buttons, 56px */
+
+  /* Layers */
+  --z-game: 0;
+  --z-controls: 10;
+  --z-prompt: 20;
+  --z-panel: 30;
+  --z-screen: 40;                   /* full-screen overlays such as character select */
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --duration-panel: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-panel: 0ms;
+  }
+}

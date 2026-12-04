@@ -1,0 +1,94 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  /* The game fills the viewport; nothing may cause page-level scrolling. */
+  overflow: hidden;
+  background: var(--color-world-bg);
+  color: var(--color-on-world);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+button {
+  font-family: var(--font-display);
+  line-height: var(--leading-tight);
+}
+
+img,
+canvas {
+  display: block;
+  max-width: 100%;
+  /* Pixel art stays crisp */
+  image-rendering: pixelated;
+}
+
+button {
+  font-size: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.visually-hidden:not(:focus):not(:active) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-game);
+}
+
+#ui {
+  position: absolute;
+  inset: 0;
+  /* The overlay itself never blocks the canvas; its children opt back in. */
+  pointer-events: none;
+}
+
+#ui > * {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Craftside: walk a blocky room and open an enchanting guide. Unofficial fan project, not affiliated with Mojang." />
+    <meta name="theme-color" content="#14111c" />
+    <title>Craftside</title>
+    <link rel="preload" href="/assets/fonts/monocraft-latin.woff" as="font" type="font/woff" crossorigin />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Phaser canvas: the world (room, player, props, particles) -->
+      <div id="game" aria-hidden="true"></div>
+      <!-- HTML overlay: character select, prompts, controls, guide panel -->
+      <div id="ui">
+        <main id="screen-placeholder">
+          <h1>Craftside</h1>
+          <p>Scaffold only. The character select screen arrives in step 4.</p>
+        </main>
+      </div>
+    </div>
+    <noscript>Craftside needs JavaScript to run the game.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
