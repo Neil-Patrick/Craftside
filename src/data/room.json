@@ -1,0 +1,55 @@
+{
+  "$comment": "Side-view room. tiles: one string per row, one character per 16px tile, using legend. Rows above floorRow are back wall (drawn darker); the player walks on top of floorRow. Props stand on the floor at the given column.",
+  "tileSize": 16,
+  "floorRow": 10,
+  "spawnCol": 6,
+  "wallShade": "rgba(12, 8, 24, 0.4)",
+  "legend": {
+    "S": "stone_bricks",
+    "M": "mossy_stone_bricks",
+    "C": "cracked_stone_bricks",
+    "O": "oak_planks",
+    "P": "spruce_planks",
+    "D": "dark_oak_planks",
+    "B": "bookshelf",
+    "G": {
+      "texture": "glass",
+      "backdrop": "#1d2a4a"
+    }
+  },
+  "props": [
+    {
+      "id": "brewing-stand",
+      "type": "brewing_stand",
+      "col": 12,
+      "label": "Brewing stand"
+    },
+    {
+      "id": "enchanting-table",
+      "type": "enchanting_table",
+      "col": 30,
+      "label": "Enchanting table",
+      "interactive": true
+    },
+    {
+      "id": "anvil",
+      "type": "anvil",
+      "col": 47,
+      "label": "Anvil"
+    }
+  ],
+  "tiles": [
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DSMSSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMSD",
+    "DSSSMGGSSSCSSSSMSGGSSCSSSSMSSSSSCSSSSMSSSGGCSSSSMSSSSGGSSSSD",
+    "DCSSSGGSSSSSCSSSSGGSSSSCSSSSMSSSSSCSSSSMSGGSSCSSSSMSSGGSCSSD",
+    "DSSCSGGSMSSSSSCSSGGMSSSSSCSSSSMSSSSSCSSSSGGSSSSCSSSSMGGSSSCD",
+    "DSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMSSSSD",
+    "DMSSSSSCSSSSMSSSSSCSSSSMSSBBSCSSSBBSSSSSCSSSSMSSSSSCSSSSMSSD",
+    "DPPPPPPPPPPPPPPPPPPPPPPPPPBBPPPPPBBPPPPPPPPPPPPPPPPPPPPPPPPD",
+    "DPPPPPPPPPPPPPPPPPPPPPPPPPBBPPPPPBBPPPPPPPPPPPPPPPPPPPPPPPPD",
+    "DPPPPPPPPPPPPPPPPPPPPPPPPPBBPPPPPBBPPPPPPPPPPPPPPPPPPPPPPPPD",
+    "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ]
+}

@@ -184,14 +184,6 @@
   width: 100%;
 }
 
-.placeholder-status {
-  position: absolute;
-  inset: auto var(--space-4) var(--space-4);
-  margin: 0;
-  padding: var(--space-3);
-  background: var(--color-prompt-bg);
-  color: var(--color-prompt-text);
-}
 
 @media (min-width: 40rem) {
   .char-sprite {

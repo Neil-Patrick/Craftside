@@ -63,6 +63,8 @@ button {
   box-shadow: var(--focus-ring);
 }
 
+/* Hidden from view, available to screen readers (also when focused programmatically). */
+.sr-only,
 .visually-hidden:not(:focus):not(:active) {
   position: absolute;
   width: 1px;
@@ -85,6 +87,13 @@ button {
   position: absolute;
   inset: 0;
   z-index: var(--z-game);
+  /* The canvas is a whole-number multiple of world pixels and may overhang by a few px. */
+  overflow: hidden;
+}
+
+#game canvas {
+  /* Never shrink the game canvas: any squeeze makes the pixel scale non-integer (blurry). */
+  max-width: none;
 }
 
 #ui {

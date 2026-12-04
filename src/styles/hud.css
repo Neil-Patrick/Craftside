@@ -1,0 +1,96 @@
+/* In-room overlay: status line, key hint, touch controls. */
+
+.game-status:empty {
+  display: none;
+}
+
+.game-status {
+  position: absolute;
+  inset: auto var(--space-4) var(--space-4);
+  z-index: var(--z-prompt);
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-prompt-bg);
+  color: var(--color-prompt-text);
+}
+
+.hud {
+  /* The HUD layer passes pointer events through to the canvas except on its controls. */
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-controls);
+  pointer-events: none;
+}
+
+.hud[hidden] {
+  display: none;
+}
+
+.hud-hint {
+  position: absolute;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  left: max(var(--space-3), env(safe-area-inset-left));
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  background: var(--color-prompt-bg);
+  color: var(--color-prompt-text);
+}
+
+.hud-hint kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 var(--space-1);
+  font-family: var(--font-display);
+  text-align: center;
+  color: var(--color-panel-text);
+  background: var(--color-slot-bg);
+  border: 1px solid var(--color-panel-outline);
+  box-shadow: inset -1px -2px 0 var(--color-panel-bevel-dark);
+}
+
+.hint-touch,
+.touch-controls {
+  display: none;
+}
+
+.touch-controls {
+  position: absolute;
+  inset: auto max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.touch-button {
+  width: var(--touch-control-size);
+  height: var(--touch-control-size);
+  padding: 0;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* Pointer handling is ours (press and hold); no scrolling or zooming from these. */
+  touch-action: none;
+}
+
+.touch-button.is-pressed {
+  background: var(--color-button-bg-hover);
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-dark),
+    inset -2px -2px 0 var(--color-button-bevel-light);
+}
+
+@media (pointer: coarse) {
+  .hint-keys {
+    display: none;
+  }
+
+  .hint-touch {
+    display: inline;
+  }
+
+  .touch-controls {
+    display: flex;
+  }
+}

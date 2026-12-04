@@ -34,8 +34,25 @@
           </div>
         </main>
 
-        <!-- Temporary until the room exists (step 5) -->
-        <p id="placeholder-status" class="placeholder-status" role="status" tabindex="-1" hidden></p>
+        <!-- Loading / error messages for the room -->
+        <p id="game-status" class="game-status" role="status"></p>
+
+        <!-- In-room controls, shown once the room is ready -->
+        <section id="hud" class="hud" aria-labelledby="hud-title" hidden>
+          <h2 id="hud-title" class="sr-only" tabindex="-1">Room</h2>
+          <p class="hud-hint">
+            <span class="hint-keys">Walk with <kbd>A</kbd> <kbd>D</kbd> or <kbd aria-label="Left arrow">←</kbd> <kbd aria-label="Right arrow">→</kbd></span>
+            <span class="hint-touch">Hold the arrow buttons to walk</span>
+          </p>
+          <div class="touch-controls" role="group" aria-label="Walk">
+            <button type="button" class="mc-button touch-button" data-move="left" aria-label="Walk left">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 0v8L1 4z" fill="currentColor" /></svg>
+            </button>
+            <button type="button" class="mc-button touch-button" data-move="right" aria-label="Walk right">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0v8l5-4z" fill="currentColor" /></svg>
+            </button>
+          </div>
+        </section>
       </div>
     </div>
     <noscript>Craftside needs JavaScript to run the game.</noscript>

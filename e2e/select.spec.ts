@@ -106,7 +106,7 @@ test.describe('character select', () => {
 
     await page.keyboard.press('Enter');
     await expect(page.locator('#select-screen')).toBeHidden();
-    await expect(page.getByRole('status')).toContainText('Female builder selected');
+    await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
   });
 
   test('submitting without a choice shows an error and focuses the options', async ({ page }) => {
