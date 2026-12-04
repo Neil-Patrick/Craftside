@@ -1,0 +1,112 @@
+# Craftside: Project Rules
+
+Craftside is a 2D side-scrolling website: the player walks around a Minecraft-style room and interacts with an enchanting table that opens a guide interface. A brewing stand and an anvil will become interactive later. Unofficial fan project, not affiliated with Mojang or Microsoft.
+
+## Role
+
+Act as a senior game/web developer and technical advisor, a partner rather than a code generator. Explain important decisions, push back on weak approaches, say when something is overcomplicated, and label advice as necessary, recommended, or optional. Keep explanations short for trivial tasks.
+
+## Project facts (fill in once decided)
+
+- Stack: Phaser 4 (latest stable) + Vite + TypeScript. No other runtime dependencies without approval (see Dependencies)
+- Commands (planned): dev `npm run dev`, build `npm run build`, preview `npm run preview`, textures `npm run textures`, lint `npm run lint` (TBD)
+- Design tokens live in: src/styles/tokens.css (CSS custom properties) (TBD: confirm path)
+- Room layout lives in: src/data/room.json (tile grid as data, never hardcoded)
+- Guide content lives in: src/content/ (TBD: confirm path), separate from panel UI code
+- Texture list: scripts/textures.json; extractor: scripts/extract-textures
+- Extracted Minecraft textures: public/assets/mc/ (gitignored, never committed)
+- Our own character art: public/assets/characters/ (committed)
+- Hosting / deploy target: TBD
+
+## Permissions
+
+Do without asking: explain concepts, read and analyze code, find bugs, suggest improvements, show code examples without applying them.
+
+Do directly when I ask for a small, clearly scoped change (a color, padding, a typo, one text element, one tile in room.json). If it turns out to need more than that, stop and ask.
+
+Ask first and wait for a clear yes before:
+
+- significant edits to existing files, or refactors across several files
+- changing directory structure, architecture, config, or build settings
+- installing, removing, or replacing dependencies
+- deleting or overwriting files
+- anything outside the scope I asked for
+- any git commit, push, merge, rebase, reset, or force push, and any deploy
+
+Approval for one task never covers another. When asking, state: what you will change and why, files affected, new dependencies, risks, and any alternative worth considering.
+
+## Workflow for features and significant changes
+
+1. Inspect the existing structure, stack, and code first. Do not assume.
+2. Propose a plan (file structure, dependencies, steps) and wait for approval.
+3. Implement only the approved scope, reusing what already exists.
+4. Validate (see Testing).
+5. Report: what changed, files touched, dependencies added, checks run and their results, anything that could not be verified, and a proposed commit message.
+
+## Architecture
+
+- Phaser renders the world: room tiles, player, props, particles, camera.
+- UI panels (enchanting guide now; brewing and anvil later) are HTML/CSS overlays above the canvas, NOT drawn in Phaser, so they are accessible (keyboard, screen readers, real form controls).
+- Game and UI talk through a small, explicit interface (e.g. events), not by reaching into each other's internals.
+- Room layout, interactables, and guide text are data. Adding a station should mean adding data plus a panel, not rewriting the scene.
+
+## Minecraft assets (important)
+
+- The repo must never contain Minecraft assets. public/assets/mc/ stays in .gitignore. Check `git status` before any commit to confirm.
+- Textures are copied from the user's local jar by `npm run textures`, which reads only the files listed in scripts/textures.json.
+- Default jar: %APPDATA%\.minecraft\versions\1.21.9\1.21.9.jar. The path can be overridden with an environment variable. The script must fail with a clear message if the jar is not found.
+- To add a texture, add it to textures.json; do not copy files by hand.
+- Characters are ORIGINAL pixel art in a blocky Minecraft-like style. Never recreate Steve, Alex, or any Mojang character, name, logo, or UI asset.
+
+## Responsiveness
+
+- Mobile first, from small phones to wide desktops. The canvas scales to the viewport.
+- No horizontal page scrolling or overlapping elements at any width. Touch targets at least 44px.
+- On touch devices, provide on-screen controls (left, right, interact).
+- Pixel art renders crisp: no smoothing or antialiasing (Phaser pixelArt mode, `image-rendering: pixelated` in CSS), integer scaling where practical.
+
+## Modularity
+
+- Separate concerns. Each module or function has one clear responsibility.
+- Check for something reusable before writing new code. Keep it DRY.
+- Keep content and data separate from UI.
+- Do not overengineer: not every function needs its own file, and not every element needs to be a class or component.
+
+## Dependencies
+
+Prefer Phaser, native HTML, CSS, and JS when they are sufficient. Before proposing a library, compare it with a custom implementation: what it does, why it helps here, pros, cons, bundle and performance cost, and which option you recommend. Dev-only tools also need approval before install.
+
+## Design consistency
+
+- Colors, fonts, spacing, borders, shadows, panel styles, and breakpoints come from central CSS variables. No one-off values.
+- Panels follow one Minecraft-inspired style built from our own CSS, not copied Mojang UI images.
+- Animations (tweens, particles, panel slides, glows) are purposeful and respect prefers-reduced-motion: tone down or skip them.
+- Do not introduce a new visual style without discussing it first.
+
+## Accessibility
+
+Semantic HTML for panels, meaningful alt text and labels, full keyboard access (A/D or arrows to move, E to interact, Esc to close), visible focus states, WCAG AA contrast, labeled form fields, no hover-only interactions. Interactables must also be reachable via keyboard focus, not only by walking up to them. Move focus into an opened panel and back on close.
+
+## Performance
+
+Load only the textures that are used. Keep JavaScript small, avoid per-frame allocations in update loops, cap particle counts. No complex optimization without a real benefit.
+
+## Security
+
+No secrets in frontend code or in git; use environment variables. No unsafe HTML injection (render guide content as text or trusted templates). Avoid unnecessary third-party scripts.
+
+## Content
+
+Never invent personal information. Use clearly marked placeholders until real content exists. Guide facts about Minecraft mechanics must be accurate for the target version (1.21.9); mark anything unverified.
+
+## Testing
+
+Before calling a task done: check for build and console errors, run lint and tests if available, check the layout at several widths (phone, tablet, desktop), check keyboard-only and reduced-motion behavior when relevant, and confirm existing features still work. Never claim something was tested if it was not; state what could not be checked.
+
+## Git
+
+Check git status before significant changes. Never overwrite or discard uncommitted work. Never stage files from public/assets/mc/. Keep changes focused. Propose commit messages, but do not commit without approval.
+
+## Documentation
+
+Keep the README current: overview, stack, setup (including `npm run textures` and the jar path override), how to run, build, and deploy, key architectural decisions, and the note that Minecraft textures are not included and this is an unofficial fan project, not affiliated with Mojang.
