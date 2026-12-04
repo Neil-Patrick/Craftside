@@ -1,0 +1,212 @@
+/* Full-screen overlays (character select now). */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  background: var(--color-world-bg);
+}
+
+.screen[hidden] {
+  display: none;
+}
+
+.select-panel {
+  /* margin: auto centers without clipping the top when the panel is taller than the screen */
+  margin: auto;
+  width: 100%;
+  max-width: var(--panel-max-width);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.select-title {
+  font-size: var(--text-2xl);
+  text-align: center;
+}
+
+.select-intro,
+.select-note {
+  margin: 0;
+  text-align: center;
+}
+
+.select-note {
+  font-size: var(--text-sm);
+}
+
+.select-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.select-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* fieldsets default to min-content width, which can force horizontal overflow */
+  min-width: 0;
+}
+
+.select-legend {
+  padding: 0;
+  margin-bottom: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-panel-heading);
+}
+
+.char-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.char-option {
+  position: relative;
+  display: grid;
+}
+
+/* Real radio input: invisible but focusable; the card shows its state. */
+.char-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.char-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: var(--space-3);
+  text-align: center;
+  background: var(--color-slot-bg);
+  border: 3px solid var(--color-slot-border);
+  cursor: pointer;
+  /* Our own checked/focus styles show state; the mobile tap flash would hide them */
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.char-card:hover {
+  background: var(--color-slot-bg-hover);
+  border-color: var(--color-slot-border-hover);
+}
+
+.char-input:checked + .char-card {
+  background: var(--color-slot-bg-selected);
+  border-color: var(--color-slot-border-selected);
+}
+
+.char-input:focus-visible + .char-card {
+  box-shadow: var(--focus-ring);
+}
+
+.char-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--space-2);
+  background: var(--color-sprite-stage);
+}
+
+.char-sprite {
+  /* Whole-number scale keeps pixels crisp */
+  --s: 3;
+  display: block;
+  width: calc(16px * var(--s));
+  height: calc(32px * var(--s));
+  overflow: hidden;
+}
+
+.char-sprite img {
+  width: calc(96px * var(--s));
+  height: calc(32px * var(--s));
+  max-width: none;
+}
+
+/* Short walk when chosen, then back to the idle frame: no endless motion (WCAG 2.2.2). */
+.char-input:checked + .char-card .char-sprite img {
+  animation: char-walk 0.6s steps(4) 3;
+}
+
+@keyframes char-walk {
+  from { transform: translateX(calc(-32px * var(--s))); }
+  to { transform: translateX(calc(-96px * var(--s))); }
+}
+
+.char-name {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  line-height: var(--leading-tight);
+}
+
+.char-desc {
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+
+.char-badge {
+  visibility: hidden;
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--color-badge-text);
+  background: var(--color-badge-bg);
+}
+
+.char-input:checked + .char-card .char-badge {
+  visibility: visible;
+}
+
+.form-error {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+.form-error:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.select-submit {
+  width: 100%;
+}
+
+.placeholder-status {
+  position: absolute;
+  inset: auto var(--space-4) var(--space-4);
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-prompt-bg);
+  color: var(--color-prompt-text);
+}
+
+@media (min-width: 40rem) {
+  .char-sprite {
+    --s: 4;
+  }
+
+  .select-submit {
+    width: auto;
+    justify-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .char-sprite img,
+  .char-input:checked + .char-card .char-sprite img {
+    animation: none;
+  }
+}

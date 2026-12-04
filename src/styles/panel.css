@@ -1,0 +1,54 @@
+/* Shared Minecraft-inspired GUI pieces: panels, buttons. Built from tokens, no Mojang images. */
+
+.mc-panel {
+  background: var(--color-panel-bg);
+  color: var(--color-panel-text);
+  border: var(--panel-border-width) solid var(--color-panel-outline);
+  box-shadow:
+    inset var(--panel-bevel) var(--panel-bevel) 0 var(--color-panel-bevel-light),
+    inset calc(-1 * var(--panel-bevel)) calc(-1 * var(--panel-bevel)) 0 var(--color-panel-bevel-dark),
+    var(--panel-shadow);
+  padding: var(--panel-padding);
+}
+
+.mc-panel :is(h1, h2, h3) {
+  color: var(--color-panel-heading);
+  margin: 0;
+}
+
+.mc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  padding: var(--space-2) var(--space-5);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  color: var(--color-button-text);
+  background: var(--color-button-bg);
+  border: 2px solid var(--color-panel-outline);
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-light),
+    inset -2px -2px 0 var(--color-button-bevel-dark);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.mc-button:hover {
+  background: var(--color-button-bg-hover);
+}
+
+.mc-button:active {
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-dark),
+    inset -2px -2px 0 var(--color-button-bevel-light);
+}
+
+.mc-button:focus-visible {
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-light),
+    inset -2px -2px 0 var(--color-button-bevel-dark),
+    var(--focus-ring);
+}

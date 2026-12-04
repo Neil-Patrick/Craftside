@@ -12,12 +12,30 @@
     <div id="app">
       <!-- Phaser canvas: the world (room, player, props, particles) -->
       <div id="game" aria-hidden="true"></div>
+
       <!-- HTML overlay: character select, prompts, controls, guide panel -->
       <div id="ui">
-        <main id="screen-placeholder">
-          <h1>Craftside</h1>
-          <p>Scaffold only. The character select screen arrives in step 4.</p>
+        <main id="select-screen" class="screen" aria-labelledby="select-title">
+          <div class="mc-panel select-panel">
+            <h1 id="select-title" class="select-title" translate="no">Craftside</h1>
+            <p class="select-intro">Walk around a blocky room and use the enchanting table to open the enchanting guide.</p>
+
+            <form id="select-form" class="select-form" novalidate>
+              <fieldset class="select-fieldset">
+                <legend class="select-legend">Choose your character</legend>
+                <!-- Options are generated from src/data/characters.ts -->
+                <ul class="char-options" role="list"></ul>
+                <p id="char-error" class="form-error" role="alert"></p>
+              </fieldset>
+              <button type="submit" class="mc-button select-submit">Enter the room</button>
+            </form>
+
+            <p class="select-note">Unofficial fan project. Not affiliated with Mojang or Microsoft.</p>
+          </div>
         </main>
+
+        <!-- Temporary until the room exists (step 5) -->
+        <p id="placeholder-status" class="placeholder-status" role="status" tabindex="-1" hidden></p>
       </div>
     </div>
     <noscript>Craftside needs JavaScript to run the game.</noscript>

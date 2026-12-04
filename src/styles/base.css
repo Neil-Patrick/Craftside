@@ -4,6 +4,10 @@
   box-sizing: border-box;
 }
 
+html {
+  color-scheme: dark;
+}
+
 html,
 body {
   margin: 0;
@@ -27,6 +31,18 @@ h3,
 button {
   font-family: var(--font-display);
   line-height: var(--leading-tight);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+button,
+label,
+a {
+  touch-action: manipulation;
 }
 
 img,

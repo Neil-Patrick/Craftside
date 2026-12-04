@@ -54,6 +54,18 @@
   --color-panel-text: #2b2b2b;      /* 8.3:1 on panel bg */
   --color-panel-heading: #3a1a72;   /* enchant purple, 7.8:1 on panel bg */
 
+  /* Selectable slots / cards inside a panel */
+  --color-slot-bg: #dedede;                 /* panel text 10.5:1 */
+  --color-slot-border: #545454;             /* 5.6:1 vs slot bg */
+  --color-slot-bg-hover: #f0f0f0;           /* panel text 12.4:1 */
+  --color-slot-border-hover: #2b2b2b;
+  --color-slot-bg-selected: #ece3fb;        /* panel text 11.4:1 */
+  --color-slot-border-selected: #4a2590;    /* 8.7:1 vs selected bg */
+  --color-badge-bg: #4a2590;
+  --color-badge-text: #ffffff;              /* 10.7:1 */
+  --color-sprite-stage: #4a3f5c;            /* backdrop behind character previews */
+  --color-error: #8f1d1d;                   /* 5.2:1 on panel bg */
+
   /* Buttons */
   --color-button-bg: #6f6f6f;
   --color-button-bg-hover: #535ea3;
