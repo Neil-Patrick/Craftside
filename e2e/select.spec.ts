@@ -1,34 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
+import { FOCUS_RING_COLOR, smallTouchTargets, trackProblems, WIDTHS } from './helpers';
 
-const WIDTHS = [320, 375, 768, 1024, 1440];
-const FOCUS_RING_COLOR = 'rgb(255, 222, 59)'; // --focus-outer
-
-/** Collects console errors, page errors, and requests that leave the page origin. */
-function trackProblems(page: Page): string[] {
-  const problems: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
-  });
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  page.on('request', (r) => {
-    const url = new URL(r.url());
-    if (url.protocol.startsWith('http') && url.hostname !== '127.0.0.1') problems.push(`external request: ${r.url()}`);
-  });
-  return problems;
-}
-
-/** Visible interactive elements smaller than 44x44, by accessible text. */
-async function smallTouchTargets(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('button, a[href], summary, [role="button"], label')]
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return el.checkVisibility() && r.width > 1 && r.height > 1 && (r.width < 44 || r.height < 44);
-      })
-      .map((el) => `${(el.textContent ?? '').trim().slice(0, 40)} (${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)})`),
-  );
-}
-
+/** Page-level overflow, plus the select screen itself scrolling sideways. */
 async function hasHorizontalOverflow(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const screen = document.querySelector('#select-screen') as HTMLElement;

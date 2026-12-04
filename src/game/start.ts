@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { CharacterDef } from '../data/characters';
 import { ROOM, roomSize } from '../data/room';
+import { cssVar } from '../ui/dom';
 import { RoomScene } from './RoomScene';
 
 /** At least this many tiles stay visible across the screen, even on narrow phones. */
@@ -25,8 +26,6 @@ export function fitZoom(viewW: number, viewH: number) {
 }
 
 const fit = (parent: HTMLElement) => fitZoom(parent.clientWidth, parent.clientHeight);
-
-const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function startGame(parent: HTMLElement, character: CharacterDef, onReady: () => void): Phaser.Game {
   const size = fit(parent);

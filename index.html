@@ -40,10 +40,23 @@
         <!-- In-room controls, shown once the room is ready -->
         <section id="hud" class="hud" aria-labelledby="hud-title" hidden>
           <h2 id="hud-title" class="sr-only" tabindex="-1">Room</h2>
-          <p class="hud-hint">
-            <span class="hint-keys">Walk with <kbd>A</kbd> <kbd>D</kbd> or <kbd aria-label="Left arrow">←</kbd> <kbd aria-label="Right arrow">→</kbd></span>
-            <span class="hint-touch">Hold the arrow buttons to walk</span>
-          </p>
+          <div class="hud-top">
+            <p class="hud-hint">
+              <span class="hint-keys">Walk with <kbd>A</kbd> <kbd>D</kbd> or <kbd aria-label="Left arrow">←</kbd> <kbd aria-label="Right arrow">→</kbd>, use with <kbd>E</kbd></span>
+              <span class="hint-touch">Hold the arrow buttons to walk</span>
+            </p>
+            <!-- Keyboard and screen-reader route to the table, from anywhere in the room -->
+            <button id="open-guide" type="button" class="mc-button hud-guide-button" aria-haspopup="dialog" aria-controls="guide-panel" aria-expanded="false">
+              Enchanting guide
+            </button>
+          </div>
+
+          <!-- Pointer shortcut shown above the table when the player is near (keyboard uses E or the button above) -->
+          <button id="table-prompt" type="button" class="table-prompt" tabindex="-1" aria-label="Use the enchanting table" hidden>
+            <span class="prompt-keys">Press <kbd>E</kbd></span>
+            <span class="prompt-touch">Tap to use</span>
+          </button>
+
           <div class="touch-controls" role="group" aria-label="Walk">
             <button type="button" class="mc-button touch-button" data-move="left" aria-label="Walk left">
               <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 0v8L1 4z" fill="currentColor" /></svg>
@@ -53,6 +66,20 @@
             </button>
           </div>
         </section>
+
+        <!-- Enchanting guide: non-modal panel; content from src/content/enchanting.ts -->
+        <aside id="guide-panel" class="mc-panel side-panel" role="dialog" aria-labelledby="guide-title" data-state="closed" data-owns-keys inert>
+          <header class="side-panel-header">
+            <h2 id="guide-title" class="side-panel-title" tabindex="-1">Enchanting guide</h2>
+            <button type="button" class="mc-button side-panel-close" data-panel-close aria-label="Close the enchanting guide">
+              <svg viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" fill="none" /></svg>
+            </button>
+          </header>
+          <div id="guide-body" class="side-panel-body"></div>
+        </aside>
+
+        <!-- Screen-reader announcements from the game (e.g. "Enchanting table nearby") -->
+        <p id="announcer" class="sr-only" aria-live="polite"></p>
       </div>
     </div>
     <noscript>Craftside needs JavaScript to run the game.</noscript>

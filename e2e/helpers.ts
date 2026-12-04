@@ -1,0 +1,74 @@
+import { expect, type Page } from '@playwright/test';
+
+export const WIDTHS = [320, 375, 768, 1024, 1440];
+export const FOCUS_RING_COLOR = 'rgb(255, 222, 59)'; // --focus-outer
+
+export interface GameState {
+  playerX: number;
+  facingLeft: boolean;
+  anim: string | null;
+  missingTextures: string[];
+  glyphTextures: number;
+  zoom: number;
+  cameraLerp: number;
+  gameSize: { width: number; height: number };
+  near: boolean;
+  tableState: 'idle' | 'opening' | 'open';
+  bookFrame: number;
+  glyphsEmitted: number;
+  glowAlpha: number;
+  glowPulsing: boolean;
+}
+
+/** Collects console errors, page errors, and requests that leave the page origin. */
+export function trackProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.protocol.startsWith('http') && url.hostname !== '127.0.0.1') problems.push(`external request: ${r.url()}`);
+  });
+  return problems;
+}
+
+/** Visible interactive elements smaller than 44x44, by text and size. */
+export async function smallTouchTargets(page: Page, scope = 'body'): Promise<string[]> {
+  return page.evaluate(
+    (sel) =>
+      [...document.querySelectorAll<HTMLElement>(`${sel} :is(button, a[href], summary, [role="button"], label)`)]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          // visibilityProperty: closed panels are visibility:hidden, not display:none
+          // Rounded like the report below, so sub-pixel boxes (43.99) don't flake.
+          const w = Math.round(r.width);
+          const h = Math.round(r.height);
+          return el.checkVisibility({ visibilityProperty: true }) && w > 1 && h > 1 && (w < 44 || h < 44);
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          const name = el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 40);
+          return `${name} (${Math.round(r.width)}x${Math.round(r.height)})`;
+        }),
+    scope,
+  );
+}
+
+export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+}
+
+/** Game state exposed on ?e2e pages (see src/game/start.ts). */
+export const state = (page: Page): Promise<GameState> =>
+  page.evaluate(() => (window as unknown as { __craftside: { state: () => GameState } }).__craftside.state());
+
+export async function enterRoom(page: Page, name = 'Female builder'): Promise<void> {
+  await page.goto('/?e2e');
+  await page.getByText(name, { exact: true }).click();
+  await page.getByRole('button', { name: 'Enter the room' }).click();
+  // Phaser loads after the choice and WebGL runs in software in headless Chromium: allow time.
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
+  await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => unknown } }).__craftside?.state());
+}

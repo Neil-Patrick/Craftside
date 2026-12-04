@@ -26,15 +26,70 @@
   display: none;
 }
 
-.hud-hint {
+.hud-top {
   position: absolute;
   top: max(var(--space-3), env(safe-area-inset-top));
   left: max(var(--space-3), env(safe-area-inset-left));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.hud-hint {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
   background: var(--color-prompt-bg);
   color: var(--color-prompt-text);
+}
+
+.hud-guide-button {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  padding-inline: var(--space-4);
+}
+
+/* "Press E" prompt, positioned above the table by the game (transform set in main.ts) */
+.table-prompt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-prompt);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--color-prompt-text);
+  background: var(--color-prompt-bg);
+  border: 2px solid var(--color-enchant-glow);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.table-prompt[hidden] {
+  display: none;
+}
+
+.table-prompt kbd {
+  font-family: var(--font-display);
+  padding: 0 var(--space-1);
+  color: var(--color-panel-text);
+  background: var(--color-slot-bg);
+  border: 1px solid var(--color-panel-outline);
+}
+
+.prompt-touch {
+  display: none;
 }
 
 .hud-hint kbd {
@@ -82,8 +137,13 @@
 }
 
 @media (pointer: coarse) {
-  .hint-keys {
+  .hint-keys,
+  .prompt-keys {
     display: none;
+  }
+
+  .prompt-touch {
+    display: inline;
   }
 
   .hint-touch {

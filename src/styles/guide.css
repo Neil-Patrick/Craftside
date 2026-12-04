@@ -1,0 +1,43 @@
+/* Guide content inside a side panel (rendered by src/ui/guide.ts). */
+
+.guide-intro {
+  margin: 0 0 var(--space-3);
+}
+
+.guide-status {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background: var(--color-slot-bg-selected);
+  border: 2px solid var(--color-slot-border-selected);
+}
+
+.guide-section + .guide-section {
+  margin-top: var(--space-5);
+}
+
+.guide-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.guide-section p {
+  margin: 0 0 var(--space-2);
+}
+
+.guide-list {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.guide-list li + li {
+  margin-top: var(--space-1);
+}
+
+.guide-placeholder {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  background: var(--color-slot-bg);
+  border-left: 4px dashed var(--color-slot-border);
+}

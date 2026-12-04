@@ -1,42 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { enterRoom, hasHorizontalOverflow, state, trackProblems, WIDTHS } from './helpers';
 
-const WIDTHS = [320, 375, 768, 1024, 1440];
 const ROOM_HEIGHT_PX = 192; // 12 tiles x 16px, see src/data/room.json
-
-interface GameState {
-  playerX: number;
-  facingLeft: boolean;
-  anim: string | null;
-  missingTextures: string[];
-  zoom: number;
-  cameraLerp: number;
-  gameSize: { width: number; height: number };
-}
-
-function trackProblems(page: Page): string[] {
-  const problems: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
-  });
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  page.on('request', (r) => {
-    const url = new URL(r.url());
-    if (url.protocol.startsWith('http') && url.hostname !== '127.0.0.1') problems.push(`external request: ${r.url()}`);
-  });
-  return problems;
-}
-
-const state = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __craftside: { state: () => GameState } }).__craftside.state());
-
-async function enterRoom(page: Page, name = 'Female builder') {
-  await page.goto('/?e2e');
-  await page.getByText(name, { exact: true }).click();
-  await page.getByRole('button', { name: 'Enter the room' }).click();
-  // Phaser loads after the choice and WebGL runs in software in headless Chromium: allow time.
-  await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
-  await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => unknown } }).__craftside?.state());
-}
 
 test.describe('room', () => {
   test('loads with textures, no errors, focus moves to the room', async ({ page }) => {
@@ -69,8 +34,7 @@ test.describe('room', () => {
       }));
       expect(css.rendering).toBe('pixelated');
       expect(css.w).toBe(css.canvasW * s.zoom);
-      const hScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-      expect(hScroll, `h-scroll at ${width}px`).toBe(false);
+      expect(await hasHorizontalOverflow(page), `h-scroll at ${width}px`).toBe(false);
       await page.screenshot({ path: `test-results/screenshots/room-${width}x${height}.png` });
     }
   });

@@ -9,3 +9,8 @@ export function must<T extends Element = HTMLElement>(selector: string, root: Pa
 export function asset(path: string): string {
   return `${import.meta.env.BASE_URL}${path}`;
 }
+
+/** Reads a design token (CSS custom property) so the game uses the same values as the CSS. */
+export function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}

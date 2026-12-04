@@ -99,12 +99,8 @@ button {
 #ui {
   position: absolute;
   inset: 0;
-  /* The overlay itself never blocks the canvas; its children opt back in. */
+  /* The overlay never blocks the canvas; screens, panels, and controls opt back in. */
   pointer-events: none;
-}
-
-#ui > * {
-  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
