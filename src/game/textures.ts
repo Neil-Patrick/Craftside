@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { LegendEntry, PropDef, RoomDef } from '../data/room';
+import type { LayerDef, LegendEntry, PropDef, RoomDef } from '../data/room';
 import { asset } from '../ui/dom';
 
 /**
@@ -16,12 +16,21 @@ const MC_TEXTURES: Record<string, { color: string; w?: number; h?: number }> = {
   'block/bookshelf': { color: '#6b4a2b' },
   'block/glass': { color: '#c6e6f0' },
   'block/enchanting_table_side': { color: '#3a1030' },
-  'block/brewing_stand': { color: '#7d7d7d' },
-  'block/brewing_stand_base': { color: '#6d6466' },
-  'block/anvil': { color: '#4a4a4a' },
   'block/oak_door_top': { color: '#a2834f' },
   'block/oak_door_bottom': { color: '#8a6e40' },
   'entity/enchanting_table_book': { color: '#8a5a2b', w: 64, h: 32 },
+  'block/end_rod': { color: '#f3ece0' },
+  'block/candle_lit': { color: '#f0e3c4' },
+  'block/purple_candle_lit': { color: '#6c2a9c' },
+  'block/amethyst_cluster': { color: '#9a6fd6' },
+  'block/large_amethyst_bud': { color: '#9a6fd6' },
+  'block/medium_amethyst_bud': { color: '#9a6fd6' },
+  'block/small_amethyst_bud': { color: '#9a6fd6' },
+  'block/lantern': { color: '#e8a04c', w: 16, h: 48 },
+  'block/iron_chain': { color: '#3c4250' },
+  'block/dark_oak_log': { color: '#3c2a17' },
+  'particle/flame': { color: '#ffb02e', w: 8, h: 8 },
+  'particle/glow': { color: '#ffffff', w: 8, h: 8 },
 };
 
 const MANIFEST_KEY = 'mc:manifest';
@@ -32,10 +41,8 @@ export const blockKey = (name: string) => mcKey(`block/${name}`);
 export const PROP_TEXTURE: Record<PropDef['type'], string> = {
   door: 'prop:door',
   enchanting_table: blockKey('enchanting_table_side'),
-  brewing_stand: 'prop:brewing_stand',
-  anvil: 'prop:anvil',
 };
-export const ROOM_TEXTURE = 'room';
+export const layerKey = (id: LayerDef['id']) => `room:${id}`;
 export const BOOK_TEXTURE = 'prop:book';
 /** Door frames: 0 closed, 1 open (dark doorway). */
 export const DOOR_FRAME = { closed: 0, open: 1 } as const;
@@ -79,27 +86,28 @@ export function createFallbacks(scene: Phaser.Scene, missing: Set<string>): void
   }
 }
 
-const source = (scene: Phaser.Scene, key: string) =>
+export const source = (scene: Phaser.Scene, key: string) =>
   scene.textures.get(key).getSourceImage() as CanvasImageSource;
 
-function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number) {
+export function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number) {
   const tex = scene.textures.createCanvas(key, w, h);
   if (!tex) throw new Error(`Could not create texture ${key}`);
   tex.context.imageSmoothingEnabled = false;
   return tex;
 }
 
-/** Draws the whole tile grid into one texture (one draw call instead of hundreds of tiles). */
-export function bakeRoom(scene: Phaser.Scene, room: RoomDef): void {
+/** Draws one layer's tile grid into one texture (one draw call instead of hundreds of tiles). */
+export function bakeLayer(scene: Phaser.Scene, room: RoomDef, layer: LayerDef): void {
+  const tiles = layer.tiles;
+  if (!tiles?.length) return;
   const ts = room.tileSize;
-  const width = room.tiles[0].length * ts;
-  const tex = canvasTexture(scene, ROOM_TEXTURE, width, room.tiles.length * ts);
+  const tex = canvasTexture(scene, layerKey(layer.id), tiles[0].length * ts, tiles.length * ts);
   const ctx = tex.context;
 
-  room.tiles.forEach((line, row) => {
+  tiles.forEach((line, row) => {
     [...line].forEach((ch, col) => {
       const entry = room.legend[ch];
-      if (!entry) return;
+      if (!entry) return; // '.' and unknown characters stay empty
       if (typeof entry !== 'string') {
         ctx.fillStyle = entry.backdrop;
         ctx.fillRect(col * ts, row * ts, ts, ts);
@@ -108,45 +116,31 @@ export function bakeRoom(scene: Phaser.Scene, room: RoomDef): void {
     });
   });
 
-  // Darken the back wall so the player and props stand out.
-  ctx.fillStyle = room.wallShade;
-  ctx.fillRect(0, 0, width, room.floorRow * ts);
+  if (layer.shade) {
+    // Darken only the drawn tiles, so empty cells stay see-through.
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = layer.shade;
+    ctx.fillRect(0, 0, tex.width, tex.height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   tex.refresh();
 }
 
-/** Builds side-view prop sprites from the vanilla block textures. */
-export function composeProps(scene: Phaser.Scene, doorwayColor: string): void {
-  // Door, two blocks tall: frame 0 closed (top + bottom texture), frame 1 open (doorway, door edge on the hinge side).
+/** Door, two blocks tall: frame 0 closed (top + bottom texture), frame 1 open (doorway, door edge on the hinge side). */
+export function composeDoor(scene: Phaser.Scene, doorwayColor: string): void {
   const door = canvasTexture(scene, PROP_TEXTURE.door, 32, 32);
-  const dctx = door.context;
-  dctx.drawImage(source(scene, blockKey('oak_door_top')), 0, 0);
-  dctx.drawImage(source(scene, blockKey('oak_door_bottom')), 0, 16);
-  dctx.fillStyle = doorwayColor;
-  dctx.fillRect(16, 0, 16, 32);
-  dctx.drawImage(source(scene, blockKey('oak_door_top')), 0, 0, 3, 16, 16, 0, 3, 16);
-  dctx.drawImage(source(scene, blockKey('oak_door_bottom')), 0, 0, 3, 16, 16, 16, 3, 16);
+  const ctx = door.context;
+  const top = source(scene, blockKey('oak_door_top'));
+  const bottom = source(scene, blockKey('oak_door_bottom'));
+  ctx.drawImage(top, 0, 0);
+  ctx.drawImage(bottom, 0, 16);
+  ctx.fillStyle = doorwayColor;
+  ctx.fillRect(16, 0, 16, 32);
+  ctx.drawImage(top, 0, 0, 3, 16, 16, 0, 3, 16);
+  ctx.drawImage(bottom, 0, 0, 3, 16, 16, 16, 3, 16);
   door.refresh();
   door.add(DOOR_FRAME.closed, 0, 0, 0, 16, 32);
   door.add(DOOR_FRAME.open, 0, 16, 0, 16, 32);
-
-  // Brewing stand: the stand sprite on a 2px strip of its stone base.
-  const brew = canvasTexture(scene, PROP_TEXTURE.brewing_stand, 16, 16);
-  brew.context.drawImage(source(scene, blockKey('brewing_stand')), 0, 0);
-  brew.context.drawImage(source(scene, blockKey('brewing_stand_base')), 1, 0, 14, 2, 1, 14, 14, 2);
-  brew.refresh();
-
-  // Anvil seen from its long side: top (16x6), neck (8x5), foot (10x1), base (12x4).
-  const anvil = canvasTexture(scene, PROP_TEXTURE.anvil, 16, 16);
-  const a = source(scene, blockKey('anvil'));
-  const ctx = anvil.context;
-  ctx.drawImage(a, 0, 0, 16, 6, 0, 0, 16, 6);
-  ctx.drawImage(a, 4, 6, 8, 5, 4, 6, 8, 5);
-  ctx.drawImage(a, 3, 11, 10, 1, 3, 11, 10, 1);
-  ctx.drawImage(a, 2, 12, 12, 4, 2, 12, 12, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; // shadow under the top and the foot
-  ctx.fillRect(0, 5, 16, 1);
-  ctx.fillRect(2, 12, 12, 1);
-  anvil.refresh();
 }
 
 /**
@@ -196,10 +190,9 @@ export function composeGlyphs(scene: Phaser.Scene, state: TextureLoadState): str
   return frames;
 }
 
-/** Soft round glow, drawn additively behind the enchanting table. */
-export function composeGlow(scene: Phaser.Scene, color: string): void {
-  const size = 48;
-  const tex = canvasTexture(scene, GLOW_TEXTURE, size, size);
+/** Soft round glow, drawn additively (behind the enchanting table, around candles and lanterns). */
+export function composeGlow(scene: Phaser.Scene, color: string, key = GLOW_TEXTURE, size = 48): void {
+  const tex = canvasTexture(scene, key, size, size);
   const g = tex.context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   g.addColorStop(0, color);
   g.addColorStop(1, 'rgba(0, 0, 0, 0)');

@@ -17,7 +17,7 @@
       <div id="ui">
         <main id="select-screen" class="screen" aria-labelledby="select-title">
           <div class="mc-panel select-panel">
-            <h1 id="select-title" class="select-title" translate="no">Craftside</h1>
+            <h1 id="select-title" class="select-title" translate="no" tabindex="-1">Craftside</h1>
             <p class="select-intro">Walk around a blocky room and use the enchanting table to open the enchanting guide.</p>
 
             <form id="select-form" class="select-form" novalidate>
@@ -57,13 +57,16 @@
                 <svg class="icon-sound-off" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5 2.5l2.5 3M7.5 2.5L5 5.5" stroke="currentColor" stroke-width="0.9" fill="none" /></svg>
                 Sound
               </button>
+              <!-- Keyboard and screen-reader route to the door: back to character select -->
+              <button id="leave-room" type="button" class="mc-button hud-button">Leave room</button>
             </div>
           </div>
 
-          <!-- Pointer shortcut shown above the table when the player is near (keyboard uses E or the button above) -->
-          <button id="table-prompt" type="button" class="table-prompt" tabindex="-1" aria-label="Use the enchanting table" hidden>
-            <span class="prompt-keys">Press <kbd>E</kbd></span>
-            <span class="prompt-touch">Tap to use</span>
+          <!-- Pointer shortcut shown above the table or door when the player is near (keyboard uses E or the buttons above).
+               Text comes from src/content/interactables.ts; the visible text is the button's name. -->
+          <button id="interact-prompt" type="button" class="interact-prompt" tabindex="-1" hidden>
+            <span class="prompt-keys"></span>
+            <span class="prompt-touch"></span>
           </button>
 
           <div class="touch-controls" role="group" aria-label="Walk">

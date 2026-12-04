@@ -1,9 +1,8 @@
 {
-  "$comment": "Side-view room. tiles: one string per row, one character per 16px tile, using legend. Rows above floorRow are back wall (drawn darker); the player walks on top of floorRow. Props stand on the floor at the given column. spawn: id of the prop the player starts in front of.",
+  "$comment": "Side-view room in layers, drawn back to front. Each layer is a tile grid (one character per 16px tile, using legend; '.' is empty). scroll is the parallax factor (1 = moves with the player; below 1 farther away, above 1 nearer). originCol places a layer's first column in room columns (a far layer is wider so its edges never show). The main layer sets the room size; the player walks on top of floorRow. Props stand on the floor at the given column; decor x/y are in tiles (x = center, y = bottom edge). spawn: id of the prop the player starts in front of.",
   "tileSize": 16,
-  "floorRow": 10,
+  "floorRow": 6,
   "spawn": "door",
-  "wallShade": "rgba(12, 8, 24, 0.4)",
   "legend": {
     "S": "stone_bricks",
     "M": "mossy_stone_bricks",
@@ -17,6 +16,42 @@
       "backdrop": "#1d2a4a"
     }
   },
+  "layers": [
+    {
+      "id": "back",
+      "scroll": 0.85,
+      "originCol": -4,
+      "shade": "rgba(12, 8, 24, 0.45)",
+      "tiles": [
+        "..................................",
+        "SMSSSSSCSSGGMSSSSSCSSSSMSSGGSCSSSS",
+        "SSSCSSSSMSGGSSCSSSSMSSSSCSGGSSMSSS",
+        "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+        "PPPPPPPPPPPPPPPPPBBBBBBBPPPPPPPPPP",
+        "PPPPPPPPPPPPPPPPPBBBBBBBPPPPPPPPPP",
+        "..................................",
+        ".................................."
+      ]
+    },
+    {
+      "id": "main",
+      "scroll": 1,
+      "tiles": [
+        "DDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "D........................D",
+        "D........................D",
+        "D........................D",
+        "D............BB...BB.....D",
+        "D............BB...BB.....D",
+        "OOOOOOOOOOOOOOOOOOOOOOOOOO",
+        "DDDDDDDDDDDDDDDDDDDDDDDDDD"
+      ]
+    },
+    {
+      "id": "front",
+      "scroll": 1.2
+    }
+  ],
   "props": [
     {
       "id": "door",
@@ -25,37 +60,92 @@
       "label": "Door"
     },
     {
-      "id": "brewing-stand",
-      "type": "brewing_stand",
-      "col": 10,
-      "label": "Brewing stand"
-    },
-    {
       "id": "enchanting-table",
       "type": "enchanting_table",
-      "col": 18,
+      "col": 16,
       "label": "Enchanting table",
       "interactive": true
-    },
-    {
-      "id": "anvil",
-      "type": "anvil",
-      "col": 26,
-      "label": "Anvil"
     }
   ],
-  "tiles": [
-    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-    "DSMSSSSSCSSSSMSSSSSCSSSSMSSSSSCSSD",
-    "DSSSMSGGSSCSSSSMSGGSSCSSSSMSGGSSCD",
-    "DCSSSSGGSSSSCSSSSGGSSSSCSSSSGGSSSD",
-    "DSSCSSGGMSSSSSCSSGGMSSSSSCSSGGMSSD",
-    "DSSSSCSSSSMSSSSSCSSSSMSSSSSCSSSSMD",
-    "DMSSSSSCSSSSMSBBSSCSSBBMSSSSSCSSSD",
-    "DPPPPPPPPPPPPPBBPPPPPBBPPPPPPPPPPD",
-    "DPPPPPPPPPPPPPBBPPPPPBBPPPPPPPPPPD",
-    "DPPPPPPPPPPPPPBBPPPPPBBPPPPPPPPPPD",
-    "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
-    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  "decor": [
+    {
+      "type": "lantern",
+      "x": 1.8,
+      "y": 1,
+      "drop": 10
+    },
+    {
+      "type": "purple_candle",
+      "x": 13.4,
+      "y": 4
+    },
+    {
+      "type": "candle",
+      "x": 14.3,
+      "y": 4
+    },
+    {
+      "type": "candle",
+      "x": 18.7,
+      "y": 4
+    },
+    {
+      "type": "purple_candle",
+      "x": 19.6,
+      "y": 4
+    },
+    {
+      "type": "end_rod",
+      "x": 12.2,
+      "y": 3.1
+    },
+    {
+      "type": "end_rod",
+      "x": 16.5,
+      "y": 2.5
+    },
+    {
+      "type": "end_rod",
+      "x": 20.6,
+      "y": 2.9
+    },
+    {
+      "type": "amethyst_cluster",
+      "x": 11.5,
+      "y": 6
+    },
+    {
+      "type": "small_amethyst_bud",
+      "x": 12.4,
+      "y": 6
+    },
+    {
+      "type": "medium_amethyst_bud",
+      "x": 20.6,
+      "y": 6
+    },
+    {
+      "type": "large_amethyst_bud",
+      "x": 21.5,
+      "y": 6
+    },
+    {
+      "type": "candle",
+      "x": 17.2,
+      "y": 4,
+      "layer": "back"
+    },
+    {
+      "type": "pillar",
+      "x": 9,
+      "y": 8,
+      "layer": "front"
+    },
+    {
+      "type": "pillar",
+      "x": 24,
+      "y": 8,
+      "layer": "front"
+    }
   ]
 }

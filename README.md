@@ -1,16 +1,17 @@
 # Craftside
 
-A 2D side-scrolling website: choose a character, walk around a blocky, Minecraft-style room, and use the enchanting table to open an accessible enchanting guide. A brewing stand and an anvil are in the room as decoration and will become interactive later.
+A 2D side-scrolling website: choose a character, walk around a blocky, Minecraft-style room, and use the enchanting table to open an accessible enchanting guide. The room is drawn in parallax layers for a sense of depth, with candles, floating end rods and amethyst around the enchanting table. A brewing stand and an anvil are planned as later stations.
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
 ## How to play
 
-1. Choose a character and press **Enter the room**.
+1. Choose a character and press **Enter the room**. You come in through the door.
 2. Walk with **A**/**D** or the arrow keys. On touch screens, hold the arrow buttons.
 3. Near the enchanting table, press **E** or tap the prompt: the book opens, glyphs fly in from the bookshelves, and the guide opens.
 4. Close the guide with **Esc**, the close button, or by walking away.
-5. The **Sound** button in the top bar turns sound effects (door, footsteps, enchanting, book) on or off. The choice is remembered on this device.
+5. To leave, walk back to the door and press **E** (or tap the prompt), or use **Leave room** in the top bar. You return to character select.
+6. The **Sound** button in the top bar turns sound effects (door, footsteps, enchanting, book) on or off. The choice is remembered on this device.
 
 Keyboard users can also Tab to the **Enchanting guide** button, which works from anywhere in the room. With reduced motion turned on in the system, the glyphs, the glow pulse and the panel slide are switched off.
 
@@ -74,9 +75,10 @@ Note: `dist/` contains the Minecraft textures and sounds extracted on your machi
 
 ## Architecture
 
-- **Phaser draws the world** (room, player, props, particles, camera). The room is built from `src/data/room.json` and baked into one texture. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
+- **Phaser draws the world** (room, player, props, decor, particles, camera). The room is built from `src/data/room.json`: tile layers (each baked into one texture), props and decor. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
+- **Parallax**: each layer in `room.json` has a scroll factor: the back wall moves slower than the player (0.85), the front pillars faster (1.2). All layers line up when the enchanting table is centered. With reduced motion turned on, every layer moves together (no parallax).
 - **HTML and CSS draw the interface** (character select, prompts, touch controls, guide panel) on top of the canvas, so it works with keyboards, screen readers and zoom.
-- **Game and interface talk through events** in `src/bridge.ts` (for example `table:near`, `panel:open`, `panel:closed`), not by reaching into each other.
+- **Game and interface talk through events** in `src/bridge.ts` (for example `interactable:near`, `interact`, `panel:open`, `room:leave`), not by reaching into each other.
 - **Content is data.** Guide text lives in `src/content/` and is rendered as text (no HTML injection). Design values live in `src/styles/tokens.css`.
 - **Phaser loads only after a character is chosen**, so the select screen is small and fast.
 
@@ -86,7 +88,7 @@ src/
   bridge.ts          game <-> interface events
   content/           guide text (data)
   data/              room.json, characters
-  game/              Phaser: scene, player, room, textures, sounds, enchanting table
+  game/              Phaser: scene, player, door, enchanting table, decor, parallax, textures, sounds
   ui/                select screen, panel, guide renderer, touch controls
   styles/            tokens, base, panel, select, hud, guide
 scripts/             texture extractor, character sprite generator
@@ -95,10 +97,10 @@ e2e/                 Playwright checks
 
 ### Adding a station (brewing stand, anvil)
 
-1. Mark its prop as interactive in `src/data/room.json`.
-2. Add its guide content in `src/content/`.
+1. Add its prop to `src/data/room.json` (its type to `PropDef` in `src/data/room.ts`).
+2. Add its prompt text to `src/content/interactables.ts` and its guide content to `src/content/`.
 3. Add a panel in `index.html` and open it with `createPanel` (`src/ui/panel.ts`), like the enchanting guide in `src/main.ts`.
-4. Add its events to `src/bridge.ts` and its in-world effect next to `src/game/enchanting.ts`.
+4. Give it a `Proximity` (`src/game/interactable.ts`) for the "Press E" prompt, and its in-world effect next to `src/game/enchanting.ts`.
 
 ## Credits
 

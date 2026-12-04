@@ -18,8 +18,13 @@ export interface GameState {
   glyphsEmitted: number;
   glowAlpha: number;
   glowPulsing: boolean;
-  doorFrame: number | null;
-  doorX: number | null;
+  doorFrame: number;
+  doorX: number;
+  doorNear: boolean;
+  exiting: boolean;
+  scrollX: number;
+  layers: { id: 'back' | 'main' | 'front'; scroll: number; offset: number }[];
+  decorCount: number;
   muted: boolean;
   soundsMissing: number;
   soundsPlayed: string[];

@@ -34,9 +34,10 @@ test.describe('enchanting table', () => {
     expect((await state(page)).glyphTextures).toBe(26);
 
     await walkToTable(page);
-    const prompt = page.locator('#table-prompt');
+    const prompt = page.locator('#interact-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Press E');
+    await expect(prompt.locator('.prompt-keys')).toHaveText('Press E to use');
+    await expect(page.getByRole('button', { name: 'Press E to use' })).toBeVisible(); // visible text = name
     await expect(page.locator('#announcer')).toContainText('Enchanting table nearby');
     let s = await state(page);
     expect(s.glowAlpha).toBeGreaterThan(0);
@@ -143,7 +144,7 @@ test.describe('enchanting table', () => {
     await expect.poll(async () => (await state(page)).near, { timeout: 12_000, intervals: [100] }).toBe(true);
     await right.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true });
 
-    const prompt = page.locator('#table-prompt');
+    const prompt = page.locator('#interact-prompt');
     await expect(prompt).toContainText('Tap to use');
     const promptBox = (await prompt.boundingBox())!;
     expect(promptBox.width).toBeGreaterThanOrEqual(44);

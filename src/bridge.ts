@@ -1,18 +1,22 @@
 // The only channel between the Phaser game and the HTML UI. Neither side imports the other.
 
+import type { InteractableId } from './content/interactables';
+
 export interface BridgeEvents {
-  /** game → UI: the player came within reach of the enchanting table, or left it */
-  'table:near': { near: boolean };
-  /** game → UI: where to show the "Press E" prompt, in CSS px relative to #game */
-  'table:prompt': { visible: boolean; x: number; y: number };
-  /** UI → game: the player asked to use the table (prompt, HUD button) */
-  'table:interact': undefined;
+  /** game → UI: the player came within reach of something usable (table, door), or left it */
+  'interactable:near': { id: InteractableId; near: boolean };
+  /** game → UI: where to show the "Press E" prompt for an interactable, in CSS px relative to #game */
+  prompt: { id: InteractableId; visible: boolean; x: number; y: number };
+  /** UI → game: the player asked to use something (prompt, HUD button) */
+  interact: { id: InteractableId };
   /** game → UI: the opening animation finished; show the guide panel */
   'panel:open': undefined;
   /** game → UI: the player walked away; close the guide panel */
   'panel:request-close': undefined;
   /** UI → game: the guide panel closed (any reason) */
   'panel:closed': undefined;
+  /** game → UI: the player went out through the door; go back to character select */
+  'room:leave': undefined;
 }
 
 type Key = keyof BridgeEvents;

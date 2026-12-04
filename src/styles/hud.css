@@ -84,8 +84,8 @@
   display: none;
 }
 
-/* "Press E" prompt, positioned above the table by the game (transform set in main.ts) */
-.table-prompt {
+/* "Press E" prompt, positioned above the table or door by the game (transform set in main.ts) */
+.interact-prompt {
   position: absolute;
   top: 0;
   left: 0;
@@ -103,20 +103,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.table-prompt:hover {
+.interact-prompt:hover {
   background: var(--color-button-bg-hover);
 }
 
-.table-prompt[hidden] {
+.interact-prompt[hidden] {
   display: none;
-}
-
-.table-prompt kbd {
-  font-family: var(--font-display);
-  padding: 0 var(--space-1);
-  color: var(--color-panel-text);
-  background: var(--color-slot-bg);
-  border: 1px solid var(--color-panel-outline);
 }
 
 .prompt-touch {

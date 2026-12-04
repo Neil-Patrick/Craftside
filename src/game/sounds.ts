@@ -7,6 +7,7 @@ import { asset } from '../ui/dom';
  * Each sound picks one of its variants at random, like the game does.
  */
 const SOUNDS = {
+  'door-open': { volume: 0.6, variants: ['block/wooden_door/open1', 'block/wooden_door/open2'] },
   'door-close': { volume: 0.6, variants: ['block/wooden_door/close1', 'block/wooden_door/close2', 'block/wooden_door/close3'] },
   step: {
     volume: 0.25,

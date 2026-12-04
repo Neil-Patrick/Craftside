@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { enterRoom, hasHorizontalOverflow, state, trackProblems, WIDTHS } from './helpers';
 
-const ROOM_HEIGHT_PX = 192; // 12 tiles x 16px, see src/data/room.json
+const ROOM_HEIGHT_PX = 128; // 8 tiles x 16px, see src/data/room.json
 
 test.describe('room', () => {
   test('loads with textures, no errors, focus moves to the room', async ({ page }) => {
@@ -10,6 +10,7 @@ test.describe('room', () => {
     const s = await state(page);
     expect(s.missingTextures).toEqual([]);
     expect(s.soundsMissing).toBe(0);
+    expect(s.decorCount).toBeGreaterThan(0);
     expect(s.anim).toBe('builder-f-idle');
     await expect(page.locator('#hud-title')).toBeFocused();
     await expect(page.locator('#game canvas')).toHaveCount(1);
@@ -23,7 +24,22 @@ test.describe('room', () => {
     expect(s.playerX).toBe(s.doorX);
     await expect.poll(async () => (await state(page)).doorFrame).toBe(0); // closed
     expect((await state(page)).soundsPlayed).toContain('door-close');
+    // The player starts at the door, but "Press E to leave" waits until they have walked away.
+    expect(s.doorNear).toBe(false);
+    await expect(page.locator('#interact-prompt')).toBeHidden();
     await page.screenshot({ path: 'test-results/screenshots/room-spawn.png' });
+  });
+
+  test('parallax: far layer slower, near layer faster than the player', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    await enterRoom(page);
+    const s = await state(page);
+    const scroll = Object.fromEntries(s.layers.map((l) => [l.id, l.scroll]));
+    expect(scroll).toEqual({ back: 0.85, main: 1, front: 1.2 });
+    await page.keyboard.down('d');
+    await expect.poll(async () => (await state(page)).scrollX, { timeout: 5_000 }).toBeGreaterThan(40);
+    await page.keyboard.up('d');
+    await page.screenshot({ path: 'test-results/screenshots/room-parallax.png' });
   });
 
   test('crisp pixels: whole-number zoom, pixelated canvas, room fits the height', async ({ page }, testInfo) => {
@@ -132,5 +148,7 @@ test.describe('room', () => {
     const s = await state(page);
     expect(s.anim).toBeNull();
     expect(s.cameraLerp).toBe(1);
+    // Parallax is motion too: every layer moves with the player.
+    expect(s.layers.every((l) => l.scroll === 1 && l.offset === 0)).toBe(true);
   });
 });

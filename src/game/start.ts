@@ -27,7 +27,8 @@ export function fitZoom(viewW: number, viewH: number) {
 
 const fit = (parent: HTMLElement) => fitZoom(parent.clientWidth, parent.clientHeight);
 
-export function startGame(parent: HTMLElement, character: CharacterDef, onReady: () => void): Phaser.Game {
+/** Starts the room. Returns a function that stops it and removes the canvas (leaving through the door). */
+export function startGame(parent: HTMLElement, character: CharacterDef, onReady: () => void): () => void {
   const size = fit(parent);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -39,20 +40,24 @@ export function startGame(parent: HTMLElement, character: CharacterDef, onReady:
   });
   game.scene.add('room', RoomScene, true, { character, onReady });
 
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     const next = fit(parent);
     game.scale.setZoom(next.zoom);
     game.scale.resize(next.width, next.height);
     // Phaser 4.2.1 skips the CSS size update when zoom is 1, leaving the previous zoom's size.
     game.canvas.style.width = `${next.width * next.zoom}px`;
     game.canvas.style.height = `${next.height * next.zoom}px`;
-  }).observe(parent);
+  });
+  observer.observe(parent);
 
   // Automated UI checks open the page with ?e2e to read game state.
-  if (new URLSearchParams(window.location.search).has('e2e')) {
-    (window as unknown as { __craftside: unknown }).__craftside = {
-      state: () => (game.scene.getScene('room') as RoomScene | null)?.debugState?.() ?? null,
-    };
-  }
-  return game;
+  const e2e = new URLSearchParams(window.location.search).has('e2e');
+  const hook = window as unknown as { __craftside?: { state: () => unknown } };
+  if (e2e) hook.__craftside = { state: () => (game.scene.getScene('room') as RoomScene | null)?.debugState?.() ?? null };
+
+  return () => {
+    observer.disconnect();
+    game.destroy(true);
+    if (e2e) hook.__craftside = { state: () => null };
+  };
 }

@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { emit } from '../bridge';
-import type { PropDef, RoomDef } from '../data/room';
+import { mainTiles, type PropDef, type RoomDef } from '../data/room';
 import { prefersReducedMotion } from '../motion';
+import { Proximity } from './interactable';
 import type { SoundName } from './sounds';
 import { BOOK_FRAME, BOOK_TEXTURE, GLOW_TEXTURE, GLYPH_TEXTURE } from './textures';
 
-const NEAR_DISTANCE = 24; // px from the table's center: "Press E" range
 const WALK_AWAY_DISTANCE = 48; // px: walking beyond this closes the guide
 const OPEN_DELAY_MS = 900; // book + glyphs, then the panel
 const GLYPHS_PER_TICK = 2;
@@ -19,12 +19,11 @@ type State = 'idle' | 'opening' | 'open';
  */
 export class EnchantingTable {
   private state: State = 'idle';
-  private near = false;
   private closeRequested = false;
   private cameraMoved = false;
   private glyphsEmitted = 0;
-  private lastPrompt = '';
 
+  readonly proximity: Proximity;
   private readonly centerX: number;
   private readonly topY: number;
   private readonly book: Phaser.GameObjects.Sprite;
@@ -45,6 +44,7 @@ export class EnchantingTable {
   ) {
     const ts = room.tileSize;
     this.centerX = prop.col * ts + ts / 2;
+    this.proximity = new Proximity(scene, 'table', this.centerX);
     this.topY = room.floorRow * ts - 12; // the table block is 12px tall
 
     this.glow = scene.add.image(this.centerX, this.topY + 2, GLOW_TEXTURE).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(4);
@@ -57,9 +57,9 @@ export class EnchantingTable {
     this.bookRestY = this.topY - 3;
     this.book = scene.add.sprite(this.centerX, this.bookRestY, BOOK_TEXTURE, BOOK_FRAME.closed).setOrigin(0.5, 1).setDepth(6);
 
-    // Every bookshelf tile in the room is a glyph source.
+    // Every bookshelf tile of the main layer is a glyph source (far layers shift with parallax).
     this.shelves = [];
-    room.tiles.forEach((line, row) =>
+    mainTiles(room).forEach((line, row) =>
       [...line].forEach((ch, col) => {
         if (room.legend[ch] === 'bookshelf') this.shelves.push(new Phaser.Geom.Rectangle(col * ts, row * ts, ts, ts));
       }),
@@ -80,22 +80,17 @@ export class EnchantingTable {
 
   /** Called every frame by the scene. */
   update(playerX: number, moving: boolean): void {
-    const distance = Math.abs(playerX - this.centerX);
-    const near = distance <= NEAR_DISTANCE;
-    if (near !== this.near) {
-      this.near = near;
-      emit('table:near', { near });
-      this.refreshEffects();
-    }
+    const distance = this.proximity.distance(playerX);
+    if (this.proximity.update(playerX)) this.refreshEffects();
     if (this.state === 'open' && moving && distance > WALK_AWAY_DISTANCE && !this.closeRequested) {
       this.closeRequested = true;
       emit('panel:request-close');
     }
-    this.updatePrompt();
+    this.proximity.prompt(this.near && this.state === 'idle', this.bookRestY - BOOK_FRAME.height - 4);
   }
 
-  get isNear(): boolean {
-    return this.near;
+  private get near(): boolean {
+    return this.proximity.isNear;
   }
 
   /** While the book opens, the player stands still. */
@@ -211,18 +206,5 @@ export class EnchantingTable {
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-  }
-
-  /** Positions the HTML "Press E" prompt above the book, in CSS px. */
-  private updatePrompt(): void {
-    const visible = this.near && this.state === 'idle';
-    const cam = this.scene.cameras.main;
-    const zoom = this.scene.scale.zoom;
-    const x = Math.round((this.centerX - cam.worldView.x) * zoom);
-    const y = Math.round((this.bookRestY - BOOK_FRAME.height - 4 - cam.worldView.y) * zoom);
-    const key = visible ? `${x},${y}` : 'hidden';
-    if (key === this.lastPrompt) return;
-    this.lastPrompt = key;
-    emit('table:prompt', { visible, x, y });
   }
 }
