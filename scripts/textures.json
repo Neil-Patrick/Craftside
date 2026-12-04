@@ -1,0 +1,27 @@
+{
+  "minecraftVersion": "1.21.9",
+  "jarEnvVar": "CRAFTSIDE_MC_JAR",
+  "sourceDir": "assets/minecraft/textures/",
+  "outputDir": "public/assets/mc/",
+  "files": [
+    "block/enchanting_table_top",
+    "block/enchanting_table_side",
+    "block/enchanting_table_bottom",
+    "block/bookshelf",
+    "block/oak_planks",
+    "block/spruce_planks",
+    "block/dark_oak_planks",
+    "block/stone_bricks",
+    "block/mossy_stone_bricks",
+    "block/cracked_stone_bricks",
+    "block/glass",
+    "block/brewing_stand",
+    "block/brewing_stand_base",
+    "block/anvil",
+    "block/anvil_top",
+    "entity/enchanting_table_book"
+  ],
+  "patterns": [
+    "particle/sga_*"
+  ]
+}
