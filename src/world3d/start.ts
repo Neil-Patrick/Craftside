@@ -31,6 +31,8 @@ interface Options {
 
 /** Small screens: bloom at half resolution (it is blurred anyway) to spare phone GPUs. */
 const SMALL_SCREEN_PX = 900;
+/** Moon shadows on desktop only: touch devices (phones, tablets) skip them to stay smooth. */
+const wantShadows = () => !window.matchMedia('(pointer: coarse)').matches;
 
 function findAll(root: THREE.Object3D, name: string): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
@@ -103,7 +105,8 @@ export async function openIsland(container: HTMLElement, { characterModel, input
 
   const target = book ? book.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
   const portalCenter = portal ? new THREE.Box3().setFromObject(portal).getCenter(new THREE.Vector3()) : undefined;
-  const lightCount = addLights(scene, island, { book: target, portal: portalCenter }, flames);
+  const shadows = wantShadows();
+  const lightCount = addLights(scene, island, { book: target, portal: portalCenter }, flames, shadows);
   const effects = new Effects(scene, glyphs, flames, portal, amethystPoints(island));
 
   // Walking stops at every block but small and flat things; the camera also sees through leaves.
@@ -119,6 +122,8 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = shadows;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const canvas = renderer.domElement;
   canvas.classList.add('island-canvas');
   // Focusable, and focused when dragged: focus must never fall back to <body>, where the island's keys would be lost.
@@ -236,6 +241,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         glyphs: glyphs.length,
         flames: flames.length,
         lights: lightCount,
+        shadows,
         particles: effects.particleCount,
         damping: controls.enableDamping,
         frames,

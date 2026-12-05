@@ -23,10 +23,12 @@ export const ISLAND = {
     alphaTest: 0.5,
     /** Walking passes through these (small or flat things); everything else blocks, leaves included. */
     walkThrough: /grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|fx_book/,
+    /** Matte like Minecraft blocks: roughness 1, no specular (the export makes stone, obsidian and amethyst glossy). Not glass or the portal. */
+    matte: /^(?!.*(stained_glass|portal))/,
     /** Emissive strengths from Blender (flame 12, end rod 6, sea lantern 4) are tuned for Eevee's bloom; capped here. */
     maxEmissive: 1.6,
     /** Grayscale in vanilla, tinted in code. (short_grass and tall_grass_* are already tinted in the export.) */
-    tint: { grass_block_top: '#9ef26b' },
+    tint: { grass_block_top: '#7fb862' }, // a calmer green that reads as grass by moonlight
   },
 
   /** Nether portal texture: 32 frames stacked vertically, one per game tick. */
@@ -69,24 +71,34 @@ export const ISLAND = {
     zoomStep: 1.2,
   },
 
+  /**
+   * Night lighting: the moon is the main light (soft white, casts shadows), a dim night-sky fill, and the
+   * table, portal and light blocks as small colored accents. One preset, so a day/night cycle can add more.
+   */
   lights: {
-    moon: { color: '#b9c6ff', intensity: 1.4, position: [-25, 40, 15] },
-    ambient: { sky: '#40467e', ground: '#1b1026', intensity: 0.9 },
-    table: { color: '#a75cff', intensity: 18, distance: 10, offsetY: 0.6 },
-    portal: { color: '#8a3ff0', intensity: 14, distance: 9 },
+    moon: { color: '#c9d4ff', intensity: 2, position: [-22, 45, 18] },
+    ambient: { sky: '#56628f', ground: '#1d1a2a', intensity: 1 }, // keeps shadows readable, never pitch black
+    table: { color: '#a77ce8', intensity: 8, distance: 7, offsetY: 0.6 },
+    portal: { color: '#9a6ae0', intensity: 6, distance: 6 },
     /** Point lights at groups of light blocks. Each light costs on every pixel: keep this small. */
     groups: {
       max: 6,
       radius: 3, // blocks closer than this share one light
       sources: {
-        sea_lantern: { color: '#c8f0ff', intensity: 10, distance: 9 },
-        end_rod: { color: '#fff2e0', intensity: 6, distance: 7 },
-        candle: { color: '#ffb066', intensity: 6, distance: 6 }, // placed at the flames
+        sea_lantern: { color: '#d6f2ff', intensity: 5, distance: 7 },
+        end_rod: { color: '#fff2e0', intensity: 3, distance: 5 },
+        candle: { color: '#ffb877', intensity: 3.5, distance: 5 }, // placed at the flames
       },
     },
   },
 
-  bloom: { strength: 0.45, radius: 0.35, threshold: 0.9 },
+  /**
+   * Moon shadows, on desktop only (phones and small screens skip them to stay smooth). The shadow camera
+   * is fitted to the island's bounds; bias values keep blocks free of shadow stripes.
+   */
+  shadows: { mapSize: 2048, bias: -0.0004, normalBias: 0.03 },
+
+  bloom: { strength: 0.35, radius: 0.35, threshold: 0.9 },
 
   particles: {
     /** Amethyst sparkles: rise slowly from the amethyst blocks. */

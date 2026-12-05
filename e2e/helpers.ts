@@ -85,6 +85,8 @@ export interface IslandState {
   glyphs: number;
   flames: number;
   lights: number;
+  /** Moon shadows (desktop only). */
+  shadows: boolean;
   particles: number;
   damping: boolean;
   frames: number;

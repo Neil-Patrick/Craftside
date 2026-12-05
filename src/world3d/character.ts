@@ -30,7 +30,8 @@ function fixMaterials(root: THREE.Object3D): void {
       }
       mat.needsUpdate = true;
     }
-    obj.castShadow = false;
+    obj.castShadow = true; // under the moon (when the renderer has shadows on)
+    obj.receiveShadow = true;
   });
 }
 

@@ -29,6 +29,7 @@ test.describe('island', () => {
     expect(s.flames).toBe(48);
     expect(s.particles).toBeGreaterThan(0);
     expect(s.lights).toBeLessThanOrEqual(10); // each point light costs on every pixel
+    expect(s.shadows).toBe(true); // moon shadows on desktop
     expect(s.blocks).toBeGreaterThan(1000);
     expect(s.character.animation).toBe('Idle');
     expect(onSurface(s.character.y)).toBe(true);
@@ -142,6 +143,7 @@ test.describe('island', () => {
     expect(await hasHorizontalOverflow(page)).toBe(false);
     expect(await smallTouchTargets(page, '#portal-screen')).toEqual([]);
     await expect(page.locator('.island-help .hint-touch')).toBeVisible();
+    expect((await island(page)).shadows).toBe(false); // phones skip the moon shadows
 
     const forward = page.getByRole('button', { name: 'Walk forward' });
     await expect(forward).toBeVisible();
