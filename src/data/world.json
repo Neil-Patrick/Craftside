@@ -1,12 +1,10 @@
 {
-  "$comment": "Outdoor side view in parallax layers, drawn far to near (the sky gradient comes from the --color-sky-* tokens). Each layer is a tile grid: one character per 16px tile, using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: a texture name, or { texture, tint } (multiplied, for grayscale grass and leaves), or { color } (plain blocks, e.g. clouds). The main layer sets the world size; the player walks on top of floorRow. Props: the portal's inner area (col, row = its top-left tile).",
+  "$comment": "Outdoor side view. backdrop: our own painted images, drawn far to near behind the tile layers (480x160, ground line at y=112): fixed ones stay put sideways (viewX: share of the view width, centerY: in world px); the others repeat sideways and scroll at their scroll factor; drift: px per second (off under reduced motion). layers: tile grids, one character per 16px tile using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: a texture name, or { texture, tint } (multiplied, for grayscale grass and leaves), or { color }. The main layer sets the world size; the player walks on top of floorRow. Props: the portal's inner area (col, row = its top-left tile).",
   "tileSize": 16,
   "floorRow": 7,
   "spawnCol": 3,
   "legend": {
     "g": "grass_block_side",
-    "d": "dirt",
-    "s": "stone",
     "X": "obsidian",
     "L": "oak_log",
     "F": {
@@ -26,84 +24,56 @@
       "tint": "#9ef26b"
     },
     "r": "poppy",
-    "y": "dandelion",
-    "W": {
-      "color": "#ffffff"
-    },
-    "h": {
-      "texture": "grass_block_side",
-      "tint": "#cfe3b0"
-    },
-    "m": {
-      "texture": "dirt",
-      "tint": "#7aa04a"
-    }
+    "y": "dandelion"
   },
-  "layers": [
+  "backdrop": [
+    {
+      "id": "sky",
+      "image": "assets/background/bg-sky.png",
+      "fixed": true
+    },
+    {
+      "id": "sun",
+      "image": "assets/background/bg-sun.png",
+      "fixed": true,
+      "viewX": 0.67,
+      "centerY": 80
+    },
     {
       "id": "clouds",
-      "scroll": 0.15,
-      "tiles": [
-        "....WWW....................WWWWWWW..............",
-        "..WWWWW.........WWW..........WWWW........WW.....",
-        "..............WWWWWW...................WWWWW....",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................"
-      ]
+      "image": "assets/background/bg-clouds.png",
+      "scroll": 0.1,
+      "drift": 4
+    },
+    {
+      "id": "mountains-far",
+      "image": "assets/background/bg-mountains-far.png",
+      "scroll": 0.2
+    },
+    {
+      "id": "mountain",
+      "image": "assets/background/bg-mountain.png",
+      "scroll": 0.35
     },
     {
       "id": "hills",
-      "scroll": 0.4,
-      "shade": "rgba(160, 200, 240, 0.35)",
-      "tiles": [
-        "................................................",
-        "................................................",
-        "................................................",
-        "...............hh.................hhh...........",
-        "....hhh......hhmmhh.....hhhh.....hmmmh.....hh...",
-        "..hhmmmhh...hmmmmmmh..hhmmmmh...hmmmmmhh..hmmh..",
-        "hhmmmmmmmhhhmmmmmmmmhhmmmmmmmhhhmmmmmmmmhhmmmmhh",
-        "................................................",
-        "................................................",
-        "................................................"
-      ]
-    },
-    {
-      "id": "trees",
-      "scroll": 0.7,
-      "shade": "rgba(170, 200, 240, 0.3)",
-      "tiles": [
-        "................................................",
-        "...FFF................FFF..................FFF..",
-        "..FFFFF.........FFF..FFFFF.......FFF......FFFFF.",
-        "..FFLFF........FFFFF.FFLFF......FFFFF.....FFLFF.",
-        "....L..........FFLFF...L........FFLFF.......L...",
-        "....L............L.....L..........L.........L...",
-        "....L............L.....L..........L.........L...",
-        "................................................",
-        "................................................",
-        "................................................"
-      ]
-    },
+      "image": "assets/background/bg-hills.png",
+      "scroll": 0.6
+    }
+  ],
+  "layers": [
     {
       "id": "main",
       "scroll": 1,
       "tiles": [
         "................................................",
-        "...........FFF.............FFF..................",
-        "..........FFFFF...........FFFFF.....XXXX........",
-        "..........FFLFF...........FFLFF.....X..X........",
-        "............L...............L.......X..X........",
-        "............L.........t.....L.......X..X.t......",
-        ".....,..r,..L..,..y..,T.r.,.L..y.,..XXXX.T,.r.,.",
-        "gggggggggggggggggggggggggggggggggggggggggggggggg",
-        "dddddddddddddddddddddddddddddddddddddddddddddddd",
-        "ssssssssssssssssssssssssssssssssssssssssssssssss"
+        ".....FFF...............FFF...........FFF........",
+        "....FFFFF..XXXX.......FFFFF.........FFFFF.......",
+        "....FFLFF..X..X.......FFLFF.........FFLFF.......",
+        "......L....X..X.........L.............L.........",
+        "......L....X..X.t.......L....t........L..t......",
+        ".,..r.L..,.XXXX.T.y.,...L..r.T.,.y.,..L..T.r.,..",
+        "gggggggggggggggggggggggggggggggggggggggggggggggg"
       ]
     },
     {
@@ -117,8 +87,6 @@
         "..........................................................",
         ".......t.................t.................t.......t......",
         "..,....T...,........,....T....,.......,....T...,...T..,...",
-        "..........................................................",
-        "..........................................................",
         ".........................................................."
       ]
     }
@@ -127,7 +95,7 @@
     {
       "id": "portal",
       "type": "portal",
-      "col": 37,
+      "col": 12,
       "row": 3,
       "width": 2,
       "height": 3,

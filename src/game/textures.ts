@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { LayerDef, LegendEntry, WorldDef } from '../data/world';
+import type { LegendEntry, WorldDef } from '../data/world';
 import { asset } from '../ui/dom';
 
 /**
@@ -8,8 +8,6 @@ import { asset } from '../ui/dom';
  */
 const MC_TEXTURES: Record<string, { color: string; frames?: boolean }> = {
   'block/grass_block_side': { color: '#6d9b3a' },
-  'block/dirt': { color: '#866043' },
-  'block/stone': { color: '#7d7d7d' },
   'block/obsidian': { color: '#140f20' },
   'block/nether_portal': { color: '#7a2fd0', frames: true },
   'block/oak_log': { color: '#6b5332' },
@@ -24,8 +22,8 @@ const MC_TEXTURES: Record<string, { color: string; frames?: boolean }> = {
 export const mcKey = (path: string) => `mc:${path}`;
 export const blockKey = (name: string) => mcKey(`block/${name}`);
 export const PORTAL_TEXTURE = blockKey('nether_portal');
-export const layerKey = (id: LayerDef['id']) => `layer:${id}`;
-export const SKY_TEXTURE = 'sky';
+export const layerKey = (id: string) => `layer:${id}`;
+export const backdropKey = (id: string) => `backdrop:${id}`;
 export const GLOW_TEXTURE = 'glow';
 export const SPARK_TEXTURE = 'spark';
 
@@ -33,7 +31,7 @@ export interface TextureLoadState {
   missing: Set<string>;
 }
 
-/** Queues the Minecraft textures and records failures. */
+/** Queues the Minecraft textures and records failures (of every file the scene loads, backdrop included). */
 export function preloadTextures(scene: Phaser.Scene, state: TextureLoadState): void {
   for (const [path, { frames }] of Object.entries(MC_TEXTURES)) {
     const url = asset(`assets/mc/${path}.png`);
@@ -41,6 +39,11 @@ export function preloadTextures(scene: Phaser.Scene, state: TextureLoadState): v
     else scene.load.image(mcKey(path), url);
   }
   scene.load.on('loaderror', (file: Phaser.Loader.File) => state.missing.add(file.key));
+}
+
+/** Queues the painted background images (our own art, committed; not Minecraft textures). */
+export function preloadBackdrop(scene: Phaser.Scene, world: WorldDef): void {
+  for (const b of world.backdrop) scene.load.image(backdropKey(b.id), asset(b.image));
 }
 
 /** Replaces textures that failed to load with flat colored tiles so the world still renders. */
@@ -133,17 +136,6 @@ export function bakeLayers(scene: Phaser.Scene, world: WorldDef): void {
     }
     tex.refresh();
   }
-}
-
-/** Vertical sky gradient, 1px wide; stretched to the screen behind everything. */
-export function composeSky(scene: Phaser.Scene, top: string, bottom: string, height: number): void {
-  const tex = canvasTexture(scene, SKY_TEXTURE, 1, height);
-  const g = tex.context.createLinearGradient(0, 0, 0, height);
-  g.addColorStop(0, top);
-  g.addColorStop(1, bottom);
-  tex.context.fillStyle = g;
-  tex.context.fillRect(0, 0, 1, height);
-  tex.refresh();
 }
 
 /** Soft round glow, drawn additively (behind the portal). */

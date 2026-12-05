@@ -1,12 +1,12 @@
 import type Phaser from 'phaser';
-import { layer as layerDef, type LayerDef, type WorldDef } from '../data/world';
+import type { ParallaxLayer } from '../data/world';
 
 type Placeable = Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.ScrollFactor;
 
 interface Entry {
   obj: Placeable;
   baseX: number;
-  layer: LayerDef;
+  layer: ParallaxLayer;
 }
 
 /**
@@ -19,14 +19,20 @@ export class Parallax {
   private anchorScrollX = 0;
   private flat = false;
 
-  constructor(private readonly world: WorldDef) {}
-
   /** Puts an object on a layer; its current x is its position when the layers line up. */
-  add<T extends Placeable>(obj: T, id: LayerDef['id'] = 'main'): T {
-    const entry = { obj, baseX: obj.x, layer: layerDef(this.world, id) };
+  add<T extends Placeable>(obj: T, layer: ParallaxLayer): T {
+    const entry = { obj, baseX: obj.x, layer };
     this.entries.push(entry);
     this.place(entry);
     return obj;
+  }
+
+  /** Moves an object's lined-up position (e.g. a repeating background that grows with the view). */
+  setBaseX(obj: Placeable, baseX: number): void {
+    const entry = this.entries.find((e) => e.obj === obj);
+    if (!entry) return;
+    entry.baseX = baseX;
+    this.place(entry);
   }
 
   update(anchorScrollX: number, flat: boolean): void {
@@ -35,11 +41,11 @@ export class Parallax {
     for (const entry of this.entries) this.place(entry);
   }
 
-  private factor(layer: LayerDef): number {
+  private factor(layer: ParallaxLayer): number {
     return this.flat ? 1 : layer.scroll;
   }
 
-  private offset(layer: LayerDef): number {
+  private offset(layer: ParallaxLayer): number {
     // On screen: x - scrollX * f. Equal to the main layer at the anchor when x = base + (f - 1) * anchor.
     return Math.round((this.factor(layer) - 1) * this.anchorScrollX);
   }
@@ -50,6 +56,6 @@ export class Parallax {
   }
 
   debugState() {
-    return this.world.layers.map((l) => ({ id: l.id, scroll: this.factor(l), offset: this.offset(l) }));
+    return this.entries.map(({ layer: l }) => ({ id: l.id, scroll: this.factor(l), offset: this.offset(l) }));
   }
 }

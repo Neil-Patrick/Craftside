@@ -13,7 +13,8 @@ export interface GameState {
   scrollX: number;
   gameSize: { width: number; height: number };
   muted: boolean;
-  layers: { id: 'clouds' | 'hills' | 'trees' | 'main' | 'front'; scroll: number; offset: number }[];
+  layers: { id: string; scroll: number; offset: number }[];
+  backdrop: { id: string; loaded: boolean; tileX: number | null }[];
   portalX: number;
   portalNear: boolean;
   portalState: 'idle' | 'entering' | 'away';

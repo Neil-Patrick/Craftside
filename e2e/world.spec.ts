@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { enterWorld, hasHorizontalOverflow, state, trackProblems, WIDTHS } from './helpers';
 
-const WORLD_HEIGHT_PX = 160; // 10 tiles x 16px, see src/data/world.json
+const WORLD_HEIGHT_PX = 128; // 8 tiles x 16px, see src/data/world.json
 
 test.describe('world', () => {
   test('loads with textures, no errors, focus moves to the world', async ({ page }) => {
@@ -9,6 +9,8 @@ test.describe('world', () => {
     await enterWorld(page);
     const s = await state(page);
     expect(s.missingTextures).toEqual([]);
+    expect(s.backdrop.map((b) => b.id)).toEqual(['sky', 'sun', 'clouds', 'mountains-far', 'mountain', 'hills']);
+    expect(s.backdrop.every((b) => b.loaded)).toBe(true);
     expect(s.soundsMissing).toBe(0);
     expect(s.anim).toBe('builder-f-idle');
     await expect(page.locator('#hud-title')).toBeFocused();
@@ -22,7 +24,7 @@ test.describe('world', () => {
     await enterWorld(page);
     const s = await state(page);
     const scroll = Object.fromEntries(s.layers.map((l) => [l.id, l.scroll]));
-    expect(scroll).toEqual({ clouds: 0.15, hills: 0.4, trees: 0.7, main: 1, front: 1.2 });
+    expect(scroll).toEqual({ clouds: 0.1, 'mountains-far': 0.2, mountain: 0.35, hills: 0.6, main: 1, front: 1.2 });
     await page.keyboard.down('d');
     await expect.poll(async () => (await state(page)).scrollX, { timeout: 5_000 }).toBeGreaterThan(40);
     await page.keyboard.up('d');
@@ -137,5 +139,20 @@ test.describe('world', () => {
     expect(s.cameraLerp).toBe(1);
     // Parallax is motion too: every layer moves with the player.
     expect(s.layers.every((l) => l.scroll === 1 && l.offset === 0)).toBe(true);
+    // The clouds hold still.
+    const clouds = () => state(page).then((st) => st.backdrop.find((b) => b.id === 'clouds')!.tileX);
+    const before = await clouds();
+    await page.waitForTimeout(1_000);
+    expect(await clouds()).toBe(before);
+  });
+
+  test('the clouds drift slowly', async ({ page }) => {
+    await enterWorld(page);
+    const clouds = () => state(page).then((st) => st.backdrop.find((b) => b.id === 'clouds')!.tileX!);
+    const before = await clouds();
+    await page.waitForTimeout(1_500);
+    const drift = (await clouds()) - before;
+    expect(drift).toBeGreaterThan(1); // about 4 px per second
+    expect(drift).toBeLessThan(15);
   });
 });

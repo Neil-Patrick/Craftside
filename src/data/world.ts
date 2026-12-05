@@ -15,9 +15,14 @@ export interface PortalDef {
   label: string;
 }
 
-/** A parallax layer. scroll 1 moves with the player; below 1 is farther away, above 1 nearer. */
-export interface LayerDef {
-  id: 'clouds' | 'hills' | 'trees' | 'main' | 'front';
+/** Anything that scrolls with parallax: scroll 1 moves with the player; below 1 is farther away, above 1 nearer. */
+export interface ParallaxLayer {
+  id: string;
+  scroll: number;
+}
+
+/** A tile layer. */
+export interface LayerDef extends ParallaxLayer {
   scroll: number;
   /** Darkens or hazes the layer's tiles (CSS color with alpha). */
   shade?: string;
@@ -25,18 +30,26 @@ export interface LayerDef {
   tiles: string[];
 }
 
+/** A painted background image (ours, in public/assets/background/), drawn behind the tile layers. */
+export type BackdropDef =
+  /** Stays put sideways; viewX: share of the view width for its center (default: fills the view), centerY in world px. */
+  | { id: string; image: string; fixed: true; viewX?: number; centerY?: number }
+  /** Repeats sideways and scrolls at its factor; drift: px per second (off under reduced motion). */
+  | (ParallaxLayer & { image: string; fixed?: false; drift?: number });
+
 export interface WorldDef {
   tileSize: number;
   floorRow: number;
   spawnCol: number;
   legend: Record<string, LegendEntry>;
+  backdrop: BackdropDef[];
   layers: LayerDef[];
   props: PortalDef[];
 }
 
 export const WORLD = data as WorldDef;
 
-export function layer(world: WorldDef, id: LayerDef['id']): LayerDef {
+export function layer(world: WorldDef, id: string): LayerDef {
   const found = world.layers.find((l) => l.id === id);
   if (!found) throw new Error(`world.json: no "${id}" layer`);
   return found;

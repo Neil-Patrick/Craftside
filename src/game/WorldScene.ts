@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { keysBelongToUi, on } from '../bridge';
 import type { CharacterDef } from '../data/characters';
 import { SPRITE } from '../data/characters';
-import { WORLD, worldSize } from '../data/world';
+import { WORLD, worldSize, type BackdropDef } from '../data/world';
 import { virtualInput } from '../input-state';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
 import { isMuted, onMutedChange } from '../sound-setting';
@@ -12,14 +12,14 @@ import { Player } from './player';
 import { Portal } from './portal';
 import { Sounds } from './sounds';
 import {
+  backdropKey,
   bakeLayers,
   composeGlow,
-  composeSky,
   composeSpark,
   createFallbacks,
   layerKey,
+  preloadBackdrop,
   preloadTextures,
-  SKY_TEXTURE,
   type TextureLoadState,
 } from './textures';
 
@@ -32,18 +32,26 @@ type MoveKeys = Record<'left' | 'right' | 'a' | 'd', Phaser.Input.Keyboard.Key>;
 
 const CAMERA_LERP = 0.15;
 const STEP_INTERVAL_MS = 320; // one footstep sound per this much walking
-/** Far layers behind the player (depth 10), the front layer in front of them. */
-const LAYER_DEPTH = { clouds: -50, hills: -40, trees: -30, main: 0, front: 20 } as const;
+/** Backdrop images far behind (in their listed order), the main layer behind the player (depth 10), front in front. */
+const BACKDROP_DEPTH = -100;
+const LAYER_DEPTH: Record<string, number> = { main: 0, front: 20 };
+
+interface Backdrop {
+  def: BackdropDef;
+  obj: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image;
+}
 
 export class WorldScene extends Phaser.Scene {
   private character!: CharacterDef;
   private onReady!: () => void;
   private readonly textureState: TextureLoadState = { missing: new Set() };
   private readonly sounds = new Sounds(this);
-  private readonly parallax = new Parallax(WORLD);
+  private readonly parallax = new Parallax();
   private player!: Player;
   private portal?: Portal;
-  private sky!: Phaser.GameObjects.Image;
+  private readonly backdrop: Backdrop[] = [];
+  /** Above the world on tall screens: the sky image's top color, so the sky has no edge. */
+  private skyAbove?: Phaser.GameObjects.Rectangle;
   private keys?: MoveKeys;
   private stepTimer = 0;
 
@@ -58,6 +66,7 @@ export class WorldScene extends Phaser.Scene {
 
   preload(): void {
     preloadTextures(this, this.textureState);
+    preloadBackdrop(this, WORLD);
     this.sounds.preload();
     this.load.spritesheet(this.character.id, asset(this.character.sheet), {
       frameWidth: SPRITE.frameWidth,
@@ -69,18 +78,16 @@ export class WorldScene extends Phaser.Scene {
     createFallbacks(this, this.textureState.missing);
     this.sounds.reportMissing();
     const ts = WORLD.tileSize;
-    const { width, height } = worldSize(WORLD);
+    const { width } = worldSize(WORLD);
     bakeLayers(this, WORLD);
-    composeSky(this, cssVar('--color-sky-top'), cssVar('--color-sky-bottom'), height);
     composeGlow(this, cssVar('--color-portal-glow'));
     composeSpark(this);
 
-    // Sky: fixed horizontally, down to the ground line (sized in fitCamera). Below the world: underground color.
-    this.sky = this.add.image(0, 0, SKY_TEXTURE).setOrigin(0, 0).setScrollFactor(0, 1).setDepth(-100);
-    this.cameras.main.setBackgroundColor(cssVar('--color-underground'));
+    this.createBackdrop();
+    this.cameras.main.setBackgroundColor(cssVar('--color-underground')); // below the world on tall screens
     for (const layer of WORLD.layers) {
-      const img = this.add.image(0, 0, layerKey(layer.id)).setOrigin(0, 0).setDepth(LAYER_DEPTH[layer.id]);
-      this.parallax.add(img, layer.id);
+      const img = this.add.image(0, 0, layerKey(layer.id)).setOrigin(0, 0).setDepth(LAYER_DEPTH[layer.id] ?? 0);
+      this.parallax.add(img, layer);
     }
 
     const floorY = WORLD.floorRow * ts;
@@ -144,7 +151,64 @@ export class WorldScene extends Phaser.Scene {
     this.onReady();
   }
 
+  /**
+   * Painted background, far to near. Fixed images stay put sideways but move vertically with the world
+   * (scroll factor 0, 1), so they keep their place on the horizon on tall screens. The others repeat
+   * sideways (TileSprites, top at y = 0, as tall as the world) and scroll through the parallax.
+   */
+  private createBackdrop(): void {
+    const { height } = worldSize(WORLD);
+    WORLD.backdrop.forEach((def, i) => {
+      const depth = BACKDROP_DEPTH + i;
+      const key = backdropKey(def.id);
+      let obj: Backdrop['obj'];
+      if (def.fixed && def.viewX !== undefined) {
+        obj = this.add.image(0, def.centerY ?? height / 2, key).setScrollFactor(0, 1);
+      } else {
+        obj = this.add.tileSprite(0, 0, 1, height, key).setOrigin(0, 0);
+        if (def.fixed) obj.setScrollFactor(0, 1);
+        else this.parallax.add(obj, def);
+      }
+      this.backdrop.push({ def, obj: obj.setDepth(depth) });
+    });
+    const sky = WORLD.backdrop[0];
+    if (sky?.fixed && this.textures.exists(backdropKey(sky.id))) {
+      const top = this.textures.getPixel(0, 0, backdropKey(sky.id));
+      if (top) {
+        this.skyAbove = this.add
+          .rectangle(0, 0, 1, 1, top.color)
+          .setOrigin(0, 1)
+          .setScrollFactor(0, 1)
+          .setDepth(BACKDROP_DEPTH - 1);
+      }
+    }
+  }
+
+  /** Sizes the backdrop to the view (called on resize): fixed ones fill it, repeating ones cover every scroll position. */
+  private fitBackdrop(): void {
+    const cam = this.cameras.main;
+    const { width, height } = worldSize(WORLD);
+    for (const { def, obj } of this.backdrop) {
+      if (obj instanceof Phaser.GameObjects.Image) {
+        obj.x = Math.round(cam.width * (def.fixed ? (def.viewX ?? 0.5) : 0.5));
+      } else if (def.fixed) {
+        obj.setSize(cam.width, height);
+      } else {
+        // One view to the left and right of the world: enough at any zoom, parallax factor or centering.
+        obj.setSize(width + 2 * cam.width, height);
+        obj.tilePositionX = -cam.width; // keeps the pattern anchored to world x = 0
+        this.parallax.setBaseX(obj, -cam.width);
+      }
+    }
+    this.skyAbove?.setSize(cam.width, Math.max(0, cam.height));
+  }
+
   update(_time: number, delta: number): void {
+    if (!prefersReducedMotion()) {
+      for (const { def, obj } of this.backdrop) {
+        if (!def.fixed && def.drift && obj instanceof Phaser.GameObjects.TileSprite) obj.tilePositionX += (def.drift * delta) / 1000;
+      }
+    }
     // Walking keys are ignored while focus is in an overlay or a form control.
     const k = keysBelongToUi() ? undefined : this.keys;
     const left = virtualInput.left || !!(k && (k.left.isDown || k.a.isDown));
@@ -173,8 +237,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Camera stays inside the world; when the screen is larger than the world, the world is centered.
-   * Parallax layers line up at the start (camera at the left edge). The sky fills the screen.
+   * Camera stays inside the world; a screen wider than the world centers it, a taller one shows more sky.
+   * Parallax layers line up at the start (camera at the left edge). The backdrop is sized to the view.
    */
   private fitCamera(): void {
     const cam = this.cameras.main;
@@ -182,11 +246,11 @@ export class WorldScene extends Phaser.Scene {
     const extraX = Math.max(0, cam.width - width);
     const extraY = Math.max(0, cam.height - height);
     const left = -Math.floor(extraX / 2);
-    const top = -Math.floor(extraY / 2);
+    // Taller screens get more sky, never more ground: the world sits on the bottom edge.
+    const top = -extraY;
     cam.setBounds(left, top, width + extraX, height + extraY);
+    this.fitBackdrop();
     this.parallax.update(left, prefersReducedMotion());
-    // Sky from the top of the view down to the ground line, so the underground color shows only below.
-    this.sky.setPosition(0, top).setDisplaySize(cam.width, WORLD.floorRow * WORLD.tileSize - top);
   }
 
   private cameraLerp(): number {
@@ -201,6 +265,11 @@ export class WorldScene extends Phaser.Scene {
       facingLeft: s.flipX,
       anim: s.anims.isPlaying ? (s.anims.currentAnim?.key ?? null) : null,
       missingTextures: [...this.textureState.missing],
+      backdrop: this.backdrop.map(({ def, obj }) => ({
+        id: def.id,
+        loaded: obj.texture.key !== '__MISSING',
+        tileX: obj instanceof Phaser.GameObjects.TileSprite ? obj.tilePositionX : null,
+      })),
       zoom: this.scale.zoom,
       cameraLerp: this.cameras.main.lerp.x,
       scrollX: this.cameras.main.scrollX,

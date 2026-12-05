@@ -1,6 +1,6 @@
 # Craftside
 
-A 2D side-scrolling website: choose a character and walk through a blocky, Minecraft-style landscape drawn in parallax layers (clouds, hills, trees, grass) to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup (bookshelves, floating glyphs and candles, amethyst, a glowing portal), where your character walks around in third person.
+A 2D side-scrolling website: choose a character and walk along a blocky, Minecraft-style meadow at sunset, in front of painted parallax layers (sky, sun, drifting clouds, mountains, forest), to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup (bookshelves, floating glyphs and candles, amethyst, a glowing portal), where your character walks around in third person.
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
@@ -13,7 +13,7 @@ A 2D side-scrolling website: choose a character and walk through a blocky, Minec
 5. Come back with **Back through the portal** or **Esc**. You stand in the portal again.
 6. The **Sound** button in the top bar turns sound effects (footsteps, portal) on or off. The choice is remembered on this device.
 
-Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the portal swirl, particles, the fades and the island's glyph and flame animation, the character's idle sway and all camera easing are switched off.
+Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the cloud drift, the portal swirl, particles, the fades and the island's glyph and flame animation, the character's idle sway and all camera easing are switched off.
 
 ## Stack
 
@@ -78,7 +78,8 @@ Note: `dist/` contains the Minecraft textures and sounds extracted on your machi
 ## Architecture
 
 - **Phaser draws the world** (landscape, player, portal, particles, camera). The world is built from `src/data/world.json`: tile layers (each baked into one texture) and props. Legend entries are a texture name, a tinted texture (`{ "texture", "tint" }`, e.g. for grayscale grass and leaves) or a flat color. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
-- **Parallax**: each layer in `world.json` has a scroll factor: clouds 0.15, hills 0.4, trees 0.7, the ground 1 and the front grass 1.2. All layers line up at the left edge of the world. With reduced motion turned on, every layer moves together (no parallax).
+- **Backdrop**: our own painted images in `public/assets/background/` (480x160, ground line at y = 112), listed under `backdrop` in `world.json`. The sky and sun stay put sideways; clouds (0.1, drifting 4 px/s), far mountains (0.2), the mountain (0.35) and the forest (0.6) repeat sideways as TileSprites. Screens taller than the world show more sky above it (the sky's top color), never more ground.
+- **Parallax**: every backdrop and tile layer has a scroll factor: the ground (`main`) 1, the front grass 1.2, the backdrop as above. All layers line up at the left edge of the world. With reduced motion turned on, every layer moves together and the clouds stop.
 - **The portal** (`src/game/portal.ts`) animates the vanilla 32-frame texture, adds a glow and capped particles, and uses a shared `Proximity` helper (`src/game/interactable.ts`) for the "Press E" prompt.
 - **HTML and CSS draw the interface** (character select, prompt, touch controls, the screen behind the portal) on top of the canvas, so it works with keyboards, screen readers and zoom.
 - **Game and interface talk through events** in `src/bridge.ts` (`interactable:near`, `prompt`, `interact`, `portal:enter`, `portal:return`), not by reaching into each other.
@@ -113,4 +114,5 @@ e2e/                 Playwright checks
 ## Credits
 
 - Headings use [Monocraft](https://github.com/IdreesInc/Monocraft) by Idrees Hassan (SIL Open Font License 1.1), subset to Latin characters. License: `public/assets/fonts/Monocraft-OFL.txt`.
+- The background art (`public/assets/background/`) is original art made for this project.
 - Player characters are original pixel art made for this project: `public/assets/characters/skin-*.png` (64x64 source skins), the 2D sprite sheets `craftside-*.png` and the 3D models `public/models/character-*.glb`. The older generated sheets `builder-*.png` come from `scripts/make-characters.mjs`.
