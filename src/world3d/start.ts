@@ -8,18 +8,26 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ISLAND } from '../data/island';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
 import { asset, cssVar } from '../ui/dom';
+import { BlockGrid } from './blocks';
+import { Character, type MoveInput } from './character';
 import { Effects } from './effects';
 import { addLights } from './lights';
 import { fixMaterials } from './materials';
 
 export interface IslandView {
-  /** One key step: turn around the table (+1 = right) and tilt (+1 = look from higher up). */
-  look(turn: number, tilt: number): void;
+  /** One key step: turn the camera around the character (+1 = to the right). */
+  turn(steps: number): void;
+  /** One key step: zoom (+1 = closer). */
+  zoom(steps: number): void;
   dispose(): void;
 }
 
 interface Options {
-  /** 0..1 while the model and textures load. */
+  /** The chosen character's 3D model (path relative to the site base). */
+  characterModel: string;
+  /** Held movement directions, read every frame (keyboard and touch d-pad write into it). */
+  input: MoveInput;
+  /** 0..1 while the models and textures load. */
   onProgress?: (share: number) => void;
 }
 
@@ -34,6 +42,18 @@ function findAll(root: THREE.Object3D, name: string): THREE.Object3D[] {
     if (re.test(o.name)) out.push(o);
   });
   return out;
+}
+
+/** In front of the portal on the island side (the side nearer the book), facing the book. */
+function spawnPoint(portal: THREE.Object3D | undefined, book: THREE.Vector3): { at: THREE.Vector3; facing: number } {
+  if (!portal) return { at: book.clone(), facing: 0 };
+  const box = new THREE.Box3().setFromObject(portal);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  // The portal is a thin plane: its normal is the thinnest axis, pointing toward the book.
+  const normal = size.x < size.z ? new THREE.Vector3(Math.sign(book.x - center.x) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(book.z - center.z) || 1);
+  const at = center.addScaledVector(normal, ISLAND.character.spawnFromPortal).setY(box.min.y);
+  return { at, facing: Math.atan2(book.x - at.x, book.z - at.z) };
 }
 
 /** World positions of the amethyst blocks' vertices, thinned out: where sparkles start. */
@@ -52,13 +72,14 @@ function amethystPoints(root: THREE.Object3D): THREE.Vector3[] {
  * Opens the 3D island in `container` (own canvas, separate from the Phaser game).
  * Resolves once the model and its textures are loaded and the render loop runs.
  */
-export async function openIsland(container: HTMLElement, { onProgress }: Options = {}): Promise<IslandView> {
+export async function openIsland(container: HTMLElement, { characterModel, input, onProgress }: Options): Promise<IslandView> {
   const missing: string[] = [];
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => onProgress?.(total ? loaded / total : 0);
   manager.onError = (url) => missing.push(url.split('/').pop() ?? url);
 
-  const gltf = await new GLTFLoader(manager).loadAsync(asset(ISLAND.model));
+  const loader = new GLTFLoader(manager);
+  const [gltf, characterGltf] = await Promise.all([loader.loadAsync(asset(ISLAND.model)), loader.loadAsync(asset(characterModel))]);
   const island = gltf.scene;
   island.updateMatrixWorld(true);
 
@@ -87,6 +108,15 @@ export async function openIsland(container: HTMLElement, { onProgress }: Options
   const lightCount = addLights(scene, island, { book: target, portal: portalCenter }, flames);
   const effects = new Effects(scene, glyphs, flames, portal, amethystPoints(island));
 
+  // Walking stops at every block but small and flat things; the camera also sees through leaves.
+  const M = ISLAND.materials;
+  const grid = new BlockGrid(island, (name) => !M.walkThrough.test(name));
+  const viewGrid = new BlockGrid(island, (name) => !M.cutout.test(name));
+  const spawn = spawnPoint(portal, target);
+  const character = new Character(characterGltf, grid, spawn.at, spawn.facing);
+  scene.add(character.root);
+  if (character.missingAnimations.length) console.warn(`Craftside: ${characterModel} has no ${character.missingAnimations.join(' / ')} animation.`);
+
   // Renderer and camera
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -96,10 +126,11 @@ export async function openIsland(container: HTMLElement, { onProgress }: Options
 
   const C = ISLAND.camera;
   const camera = new THREE.PerspectiveCamera(C.fov, 1, 0.1, 400);
-  camera.position.copy(target).addScaledVector(new THREE.Vector3(...C.from).normalize(), C.distance);
+  const lookAt = (out: THREE.Vector3) => out.copy(character.root.position).setY(character.root.position.y + C.lookHeight);
 
+  // Third person: the camera orbits the character and follows it.
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.copy(target);
+  lookAt(controls.target);
   Object.assign(controls, {
     enablePan: false,
     minDistance: C.minDistance,
@@ -130,39 +161,66 @@ export async function openIsland(container: HTMLElement, { onProgress }: Options
   observer.observe(container);
   resize();
 
-  const setMotion = (reduced: boolean) => {
-    controls.enableDamping = !reduced;
-    effects.setReducedMotion(reduced);
+  let reduced = false;
+  const setMotion = (r: boolean) => {
+    reduced = r;
+    controls.enableDamping = !r;
+    effects.setReducedMotion(r);
+    character.setReducedMotion(r);
   };
   setMotion(prefersReducedMotion());
   const stopMotion = onReducedMotionChange(setMotion);
 
   const timer = new THREE.Timer();
   let frames = 0;
+  const follow = new THREE.Vector3();
+  const wanted = new THREE.Vector3();
+  const ray = new THREE.Vector3();
+  const probe = new THREE.Vector3();
+  /** Keeps solid blocks out from between the character and the camera: moves the camera in front of them. */
+  const avoidBlocks = () => {
+    ray.copy(camera.position).sub(controls.target);
+    const length = ray.length();
+    ray.divideScalar(length);
+    for (let t = C.collisionStep; t < length; t += C.collisionStep) {
+      probe.copy(controls.target).addScaledVector(ray, t);
+      if (viewGrid.solid(Math.round(probe.x), Math.round(probe.y), Math.round(probe.z))) {
+        camera.position.copy(controls.target).addScaledVector(ray, Math.max(C.collisionNear, t - C.collisionMargin));
+        return;
+      }
+    }
+  };
   renderer.setAnimationLoop((time) => {
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1); // a hidden tab must not make particles jump
+    character.update(dt, input, camera);
+    // Move target and camera together, so the view keeps its angle while following.
+    lookAt(follow).sub(controls.target);
+    if (!reduced) follow.multiplyScalar(Math.min(1, C.follow * dt));
+    controls.target.add(follow);
+    camera.position.add(follow);
     controls.update(dt);
+    // Draw from in front of any blocks in the way, but keep the chosen distance for the next frame.
+    wanted.copy(camera.position);
+    avoidBlocks();
     effects.update(dt, camera);
     composer.render(dt);
+    camera.position.copy(wanted);
     frames++;
   });
 
   const spherical = new THREE.Spherical();
   const offset = new THREE.Vector3();
-  const orbit = (dAzimuth: number, dPolar: number) => {
-    offset.copy(camera.position).sub(controls.target);
-    spherical.setFromVector3(offset);
-    spherical.theta += dAzimuth;
-    spherical.phi = THREE.MathUtils.clamp(spherical.phi - dPolar, C.minPolar, C.maxPolar);
+  const place = (theta: number, phi: number, radius: number) => {
+    spherical.set(THREE.MathUtils.clamp(radius, C.minDistance, C.maxDistance), THREE.MathUtils.clamp(phi, C.minPolar, C.maxPolar), theta);
     camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));
     controls.update();
   };
+  const current = () => spherical.setFromVector3(offset.copy(camera.position).sub(controls.target));
 
-  // Portrait screens see less sideways: start further back, and higher so the trees in front don't block it.
-  const narrow = THREE.MathUtils.clamp(1 / camera.aspect, 1, C.maxDistance / C.distance);
-  camera.position.sub(target).multiplyScalar(narrow).add(target);
-  orbit(0, (narrow - 1) * C.narrowTilt);
+  // Start behind the character, looking past it toward the table (blocks in between are avoided). Portrait screens see less sideways: further back.
+  const narrow = THREE.MathUtils.clamp(1 / camera.aspect, 1, 1.6);
+  place(spawn.facing + Math.PI, C.startPolar, C.distance * narrow);
 
   // Automated UI checks (?e2e) read the island's state.
   const e2e = new URLSearchParams(window.location.search).has('e2e');
@@ -178,15 +236,26 @@ export async function openIsland(container: HTMLElement, { onProgress }: Options
         particles: effects.particleCount,
         damping: controls.enableDamping,
         frames,
-        cameraAzimuth: spherical.setFromVector3(offset.copy(camera.position).sub(controls.target)).theta,
+        cameraAzimuth: current().theta,
+        cameraDistance: current().radius,
+        blocks: grid.size,
+        character: { x: character.position.x, y: character.position.y, z: character.position.z, animation: character.animation },
       }),
     };
   }
 
   return {
-    look: (turn, tilt) => orbit(turn * C.keyStep, tilt * C.keyStep),
+    turn: (steps) => {
+      const s = current();
+      place(s.theta + steps * C.keyStep, s.phi, s.radius);
+    },
+    zoom: (steps) => {
+      const s = current();
+      place(s.theta, s.phi, s.radius / C.zoomStep ** steps);
+    },
     dispose() {
       renderer.setAnimationLoop(null);
+      character.dispose();
       observer.disconnect();
       stopMotion();
       controls.dispose();

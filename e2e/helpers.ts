@@ -86,6 +86,9 @@ export interface IslandState {
   damping: boolean;
   frames: number;
   cameraAzimuth: number;
+  cameraDistance: number;
+  blocks: number;
+  character: { x: number; y: number; z: number; animation: 'Idle' | 'Walk' | null };
 }
 
 /** 3D island state on ?e2e pages (see src/world3d/start.ts); null when the island is not open. */

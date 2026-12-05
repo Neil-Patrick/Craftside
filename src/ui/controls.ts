@@ -1,15 +1,17 @@
 import { virtualInput } from '../input-state';
 
 const NUDGE_MS = 250;
+const MOVES = ['left', 'right', 'forward', 'back'] as const;
 
 /**
- * On-screen movement buttons (shown on touch screens by CSS).
+ * On-screen movement buttons ([data-move] = left, right, forward or back; shown on touch screens by CSS).
  * Press and hold to walk. A click without a pointer (keyboard or screen reader
  * activation) walks a short step instead.
  */
 export function mountTouchControls(root: HTMLElement): void {
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-move]')) {
-    const dir = button.dataset.move === 'left' ? 'left' : 'right';
+    const dir = MOVES.find((m) => m === button.dataset.move);
+    if (!dir) continue;
     const set = (on: boolean) => {
       virtualInput[dir] = on;
       button.classList.toggle('is-pressed', on);
@@ -35,7 +37,8 @@ export function mountTouchControls(root: HTMLElement): void {
     button.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  // Never keep walking after the page loses focus mid-press.
-  window.addEventListener('blur', () => virtualInput.reset());
-  document.addEventListener('visibilitychange', () => virtualInput.reset());
 }
+
+// Never keep walking after the page loses focus mid-press.
+window.addEventListener('blur', () => virtualInput.reset());
+document.addEventListener('visibilitychange', () => virtualInput.reset());

@@ -90,7 +90,7 @@ test.describe('world', () => {
   test('desktop shows the key hint, not touch buttons', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'desktop only');
     await enterWorld(page);
-    await expect(page.locator('.hint-keys')).toBeVisible();
+    await expect(page.locator('#hud .hint-keys')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Walk left' })).toBeHidden();
   });
 
@@ -99,8 +99,8 @@ test.describe('world', () => {
     await enterWorld(page, 'Male builder');
     const right = page.getByRole('button', { name: 'Walk right' });
     await expect(right).toBeVisible();
-    await expect(page.locator('.hint-touch')).toBeVisible();
-    for (const b of await page.locator('.touch-button').all()) {
+    await expect(page.locator('#hud .hint-touch')).toBeVisible();
+    for (const b of await page.locator('#hud .touch-button').all()) {
       const box = await b.boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);

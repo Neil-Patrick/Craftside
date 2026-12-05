@@ -82,14 +82,31 @@
             id="island-view"
             class="island-view"
             role="img"
-            aria-label="A floating island at night: an enchanting table with a floating book, surrounded by bookshelves, cherry trees, candles, amethyst and a Nether portal."
+            aria-label="Your character on a floating island at night: an enchanting table with a floating book, surrounded by bookshelves, cherry trees, candles, amethyst and a Nether portal."
           ></div>
           <div class="island-top">
             <div class="island-info">
               <h1 id="portal-title" class="island-title" tabindex="-1">The enchanting world</h1>
-              <p class="island-help">Drag, or use the arrow keys, to look around.</p>
+              <p class="island-help">
+                <span class="hint-keys">Walk with W A S D or arrows. Turn the camera with Q / R or by dragging, zoom with + / −.</span>
+                <span class="hint-touch">Walk with the arrow pad. Drag to look around, pinch to zoom.</span>
+              </p>
             </div>
             <button id="portal-back" type="button" class="mc-button">Back through the portal</button>
+          </div>
+          <div class="island-dpad" role="group" aria-label="Walk">
+            <button type="button" class="mc-button touch-button dpad-forward" data-move="forward" aria-label="Walk forward">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 6h8L4 1z" fill="currentColor" /></svg>
+            </button>
+            <button type="button" class="mc-button touch-button dpad-left" data-move="left" aria-label="Walk left">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 0v8L1 4z" fill="currentColor" /></svg>
+            </button>
+            <button type="button" class="mc-button touch-button dpad-right" data-move="right" aria-label="Walk right">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0v8l5-4z" fill="currentColor" /></svg>
+            </button>
+            <button type="button" class="mc-button touch-button dpad-back" data-move="back" aria-label="Walk back">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 2h8L4 7z" fill="currentColor" /></svg>
+            </button>
           </div>
           <p id="island-status" class="island-status" role="status"></p>
         </section>

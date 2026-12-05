@@ -28,6 +28,8 @@ async function expectBackOutside(page: Page) {
 }
 
 test.describe('portal', () => {
+  test.setTimeout(90_000); // entering loads the 3D island (software WebGL in tests)
+
   test('walk to the portal, press E, come back with Escape', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     const problems = trackProblems(page);

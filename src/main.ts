@@ -67,14 +67,18 @@ on('interactable:near', ({ id, near }) => {
 
 // Behind the portal: the 3D island (three.js, loaded only now; the Phaser game sleeps meanwhile).
 let island: IslandView | null = null;
+let chosen: CharacterDef | null = null; // walks around the island
 let visit = 0; // a return before loading finished must not leave a late island behind
 
 async function openIsland(): Promise<void> {
   const thisVisit = ++visit;
   islandStatus.textContent = 'Opening the portal…';
   try {
+    if (!chosen) throw new Error('No character chosen');
     const { openIsland } = await import('./world3d/start');
     const view = await openIsland(islandView, {
+      characterModel: chosen.model,
+      input: virtualInput,
       onProgress: (share) => {
         if (thisVisit === visit) islandStatus.textContent = `Opening the portal… ${Math.round(share * 100)}%`;
       },
@@ -104,6 +108,7 @@ function returnThroughPortal(): void {
   visit++;
   island?.dispose();
   island = null;
+  virtualInput.reset();
   islandStatus.textContent = '';
   portalScreen.hidden = true;
   hud.hidden = false;
@@ -112,23 +117,39 @@ function returnThroughPortal(): void {
 }
 must('#portal-back').addEventListener('click', returnThroughPortal);
 
-// Keys behind the portal: Esc goes back, arrows and A/D/W/S look around (unless a button wants them).
-const LOOK: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0],
-  ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1],
+// Keys behind the portal: Esc goes back; W/A/S/D or arrows walk (held); Q/R turn the camera, +/- zoom.
+type Held = 'forward' | 'back' | 'left' | 'right';
+const WALK: Record<string, Held> = {
+  w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back',
+  a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right',
+};
+const CAMERA: Record<string, () => void> = {
+  q: () => island?.turn(-1),
+  r: () => island?.turn(1),
+  '+': () => island?.zoom(1),
+  '=': () => island?.zoom(1),
+  '-': () => island?.zoom(-1),
 };
 portalScreen.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     returnThroughPortal();
     return;
   }
-  const look = LOOK[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (!look || !island || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (!island || e.altKey || e.ctrlKey || e.metaKey) return;
+  const key = e.key.toLowerCase();
+  const walk = WALK[key];
+  if (walk) virtualInput[walk] = true;
+  else if (CAMERA[key]) CAMERA[key]();
+  else return;
   e.preventDefault();
-  island.look(look[0], look[1]);
+});
+portalScreen.addEventListener('keyup', (e) => {
+  const walk = WALK[e.key.toLowerCase()];
+  if (walk) virtualInput[walk] = false;
 });
 
 async function enterWorld(character: CharacterDef): Promise<void> {
+  chosen = character;
   status.textContent = 'Loading the world…';
   try {
     // Phaser is loaded only once a character is chosen, so the select screen stays light.
@@ -145,4 +166,5 @@ async function enterWorld(character: CharacterDef): Promise<void> {
 }
 
 mountTouchControls(hud);
+mountTouchControls(portalScreen);
 mountCharacterSelect(must('#select-screen'), (character) => void enterWorld(character));

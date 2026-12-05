@@ -19,8 +19,10 @@ export const ISLAND = {
     /** See-through, sorted, no depth write. */
     blend: /stained_glass|portal/,
     /** Cut out at alphaTest (pixel edges, no sorting problems), both sides. */
-    cutout: /leaves|grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|book/,
+    cutout: /leaves|grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|fx_book/,
     alphaTest: 0.5,
+    /** Walking passes through these (small or flat things); everything else blocks, leaves included. */
+    walkThrough: /grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|fx_book/,
     /** Emissive strengths from Blender (flame 12, end rod 6, sea lantern 4) are tuned for Eevee's bloom; capped here. */
     maxEmissive: 1.6,
     /** Grayscale in vanilla, tinted in code. (short_grass and tall_grass_* are already tinted in the export.) */
@@ -31,20 +33,39 @@ export const ISLAND = {
   portalFrames: 32,
   portalFps: 20,
 
+  /** The chosen character (public/models/character-*.glb: ~2 blocks tall, facing +Z, "Idle" and "Walk"). */
+  character: {
+    /** Arrives this many blocks in front of the portal (on the island side), facing the table. */
+    spawnFromPortal: 4,
+    speed: 4.3, // blocks per second (about Minecraft's walking speed)
+    turnRate: 12, // how fast the model turns toward where it walks (per second)
+    stepEase: 14, // how fast the model follows a step up or a drop (per second)
+    crossFade: 0.2, // seconds between Idle and Walk
+    selfLight: 0.3, // the skin glows a little (emissive), so the character reads at night without an extra light
+    body: { radius: 0.3, height: 1.8, stepUp: 1 }, // stepUp 1: auto-jump onto single blocks, no jump button
+  },
+
   camera: {
     fov: 45,
-    /** Start: direction from the book (normalized in code) and distance. */
-    from: [0.55, 0.45, 1],
-    distance: 20,
-    minDistance: 7,
-    maxDistance: 34,
+    /** Third person: the camera orbits a point this high above the character's feet. */
+    lookHeight: 1.4,
+    /** Start: behind the character (which faces the table), this far away. */
+    distance: 9,
+    startPolar: 0.42 * Math.PI,
+    minDistance: 3,
+    maxDistance: 26,
     /** Polar angle limits (radians from straight up): never under the island. */
-    minPolar: 0.2 * Math.PI,
-    maxPolar: 0.47 * Math.PI,
-    /** Portrait screens: extra tilt (radians) per unit of narrowness, to look over the trees in front. */
-    narrowTilt: 0.35,
-    /** Arrow keys / A, D, W, S: radians per press. */
-    keyStep: Math.PI / 24,
+    minPolar: 0.15 * Math.PI,
+    maxPolar: 0.48 * Math.PI,
+    /** How fast the camera catches up with the character (per second); instant under reduced motion. */
+    follow: 10,
+    /** Camera collision: checks along the view line in these steps; stops this far before a block, never nearer than collisionNear. */
+    collisionStep: 0.2,
+    collisionMargin: 0.35,
+    collisionNear: 0.8,
+    /** Q / R: radians per press. +/-: zoom factor per press. */
+    keyStep: Math.PI / 16,
+    zoomStep: 1.2,
   },
 
   lights: {

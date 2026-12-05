@@ -16,8 +16,10 @@ export interface CharacterDef {
   label: string;
   /** Short visual description, read by screen readers with the option */
   description: string;
-  /** Path relative to the site base */
+  /** 2D sprite sheet, path relative to the site base */
   sheet: string;
+  /** 3D model for the island behind the portal (glTF binary with "Idle" and "Walk"), relative to the site base */
+  model: string;
 }
 
 export const CHARACTERS: readonly CharacterDef[] = [
@@ -26,11 +28,13 @@ export const CHARACTERS: readonly CharacterDef[] = [
     label: 'Male builder',
     description: 'Short brown hair, navy and cream varsity jacket, blue jeans.',
     sheet: 'assets/characters/craftside-m.png',
+    model: 'models/character-m.glb',
   },
   {
     id: 'builder-f',
     label: 'Female builder',
     description: 'Long blonde hair, pink top, light blue denim shorts.',
     sheet: 'assets/characters/craftside-f.png',
+    model: 'models/character-f.glb',
   },
 ];

@@ -66,3 +66,38 @@
 .island-status:empty {
   display: none;
 }
+
+/* Touch d-pad: forward on top, left and right, back below. Only on touch screens (key/touch hints: hud.css). */
+.island-dpad {
+  position: absolute;
+  left: max(var(--space-4), env(safe-area-inset-left));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  display: none;
+  grid-template-columns: repeat(3, var(--touch-control-size));
+  grid-template-rows: repeat(3, var(--touch-control-size));
+  gap: var(--space-1);
+  /* Only the buttons take touches; drags elsewhere turn the camera. */
+  pointer-events: none;
+}
+
+.dpad-forward {
+  grid-area: 1 / 2;
+}
+
+.dpad-left {
+  grid-area: 2 / 1;
+}
+
+.dpad-right {
+  grid-area: 2 / 3;
+}
+
+.dpad-back {
+  grid-area: 3 / 2;
+}
+
+@media (pointer: coarse) {
+  .island-dpad {
+    display: grid;
+  }
+}

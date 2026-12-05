@@ -1,6 +1,6 @@
 # Craftside
 
-A 2D side-scrolling website: choose a character and walk through a blocky, Minecraft-style landscape drawn in parallax layers (clouds, hills, trees, grass) to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup: bookshelves, floating glyphs and candles, amethyst and a glowing portal, which you can look around.
+A 2D side-scrolling website: choose a character and walk through a blocky, Minecraft-style landscape drawn in parallax layers (clouds, hills, trees, grass) to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup (bookshelves, floating glyphs and candles, amethyst, a glowing portal), where your character walks around in third person.
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
@@ -8,12 +8,12 @@ A 2D side-scrolling website: choose a character and walk through a blocky, Minec
 
 1. Choose a character and press **Enter the world**.
 2. Walk with **A**/**D** or the arrow keys. On touch screens, hold the arrow buttons.
-3. At the Nether portal, press **E**, tap the prompt, or click the portal itself. The screen fades to purple and the 3D island loads.
-4. Look around the island by dragging (one finger on touch screens, pinch or the mouse wheel to zoom) or with the arrow keys / **A**, **D**, **W**, **S**.
+3. At the Nether portal, press **E**, tap the prompt, or click the portal itself. The screen fades to purple and the 3D island loads; your character steps out of the portal there.
+4. On the island, walk with **W A S D** or the arrow keys (on touch screens, the arrow pad), relative to the camera. Single blocks are climbed automatically; the character never walks off the island. Turn the camera by dragging or with **Q** / **R**, zoom with the mouse wheel, pinch or **+** / **−**.
 5. Come back with **Back through the portal** or **Esc**. You stand in the portal again.
 6. The **Sound** button in the top bar turns sound effects (footsteps, portal) on or off. The choice is remembered on this device.
 
-Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the portal swirl, particles, the fades and the island's glyph and flame animation and camera easing are switched off.
+Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the portal swirl, particles, the fades and the island's glyph and flame animation, the character's idle sway and all camera easing are switched off.
 
 ## Stack
 
@@ -85,6 +85,7 @@ Note: `dist/` contains the Minecraft textures and sounds extracted on your machi
 - **Content is data.** Prompt texts live in `src/content/interactables.ts`. Design values live in `src/styles/tokens.css`.
 - **The 3D island** (`src/world3d/`) is separate from the Phaser game: it has its own canvas inside `#portal-screen` and is loaded (three.js and the model) only when the portal is entered. Meanwhile the Phaser game sleeps; going back disposes the island and frees its GPU memory. The two never import each other: `src/main.ts` opens the island on `portal:enter` and closes it before `portal:return`.
 - **What the glTF export cannot carry is code and data** (`src/data/island.ts`): material fixes by name (solid, cut-out or see-through; crisp nearest-neighbour pixels; grass tint; emissive caps), lights (moon, sky fill, table and portal lights, and at most 6 point lights placed at groups of light blocks), bloom, glyphs and flames that face the camera, the animated portal texture, and particles.
+- **Walking on the island:** `src/world3d/blocks.ts` rebuilds a block grid from the model when it loads (each face belongs to the block behind it). The character (`src/world3d/character.ts`, its model from `src/data/characters.ts`) stands on the first block below its feet, steps up at most one block, and stops at walls and at the island's edge; leaves block walking, plants do not. The camera uses a second grid (without leaves) to stay in front of blocks between it and the character.
 - **Committed vs. not:** the model (`public/models/`) and the flame texture (`public/assets/fx/fx_flame.png`) are our own and committed; the Minecraft textures they use are not (extracted by `npm run textures`).
 - **Phaser loads only after a character is chosen**, so the select screen is small and fast.
 
@@ -95,11 +96,11 @@ src/
   content/           prompt texts (data)
   data/              world.json, island.ts (3D settings), characters
   game/              Phaser: scene, player, portal, parallax, textures, sounds
-  world3d/           three.js island: loading, camera, bloom, materials, lights, effects
+  world3d/           three.js island: loading, camera, bloom, materials, lights, effects, block grid, character
   ui/                select screen, touch controls
   styles/            tokens, base, panel, select, hud, island
 scripts/             texture extractor, character sprite generator
-public/models/       the 3D island (glTF + bin, committed)
+public/models/       the 3D island (glTF + bin) and character models (.glb), committed
 e2e/                 Playwright checks
 ```
 
@@ -112,4 +113,4 @@ e2e/                 Playwright checks
 ## Credits
 
 - Headings use [Monocraft](https://github.com/IdreesInc/Monocraft) by Idrees Hassan (SIL Open Font License 1.1), subset to Latin characters. License: `public/assets/fonts/Monocraft-OFL.txt`.
-- Player characters are original pixel art made for this project, generated by `scripts/make-characters.mjs` (edit the palettes and head maps there).
+- Player characters are original pixel art made for this project: `public/assets/characters/skin-*.png` (64x64 source skins), the 2D sprite sheets `craftside-*.png` and the 3D models `public/models/character-*.glb`. The older generated sheets `builder-*.png` come from `scripts/make-characters.mjs`.
