@@ -23,7 +23,7 @@ test.describe('sound', () => {
     expect((await state(page)).muted).toBe(false);
   });
 
-  test('keyboard: the Sound button follows the guide button in Tab order', async ({ page }, testInfo) => {
+  test('keyboard: the Sound button follows the Enter portal button in Tab order', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await page.keyboard.press('Tab');

@@ -1,6 +1,6 @@
 # Craftside
 
-A 2D side-scrolling website: choose a character and walk through a blocky, Minecraft-style landscape drawn in parallax layers (clouds, hills, trees, grass) to a Nether portal. Stepping through the portal will lead to a 3D world with the enchanting setup; for now a placeholder screen stands in for it.
+A 2D side-scrolling website: choose a character and walk through a blocky, Minecraft-style landscape drawn in parallax layers (clouds, hills, trees, grass) to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup: bookshelves, floating glyphs and candles, amethyst and a glowing portal, which you can look around.
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
@@ -8,15 +8,17 @@ A 2D side-scrolling website: choose a character and walk through a blocky, Minec
 
 1. Choose a character and press **Enter the world**.
 2. Walk with **A**/**D** or the arrow keys. On touch screens, hold the arrow buttons.
-3. At the Nether portal, press **E**, tap the prompt, or click the portal itself. The screen fades to purple and you arrive on the other side (a placeholder until the 3D world exists).
-4. Come back with **Back through the portal** or **Esc**. You stand in the portal again.
-5. The **Sound** button in the top bar turns sound effects (footsteps, portal) on or off. The choice is remembered on this device.
+3. At the Nether portal, press **E**, tap the prompt, or click the portal itself. The screen fades to purple and the 3D island loads.
+4. Look around the island by dragging (one finger on touch screens, pinch or the mouse wheel to zoom) or with the arrow keys / **A**, **D**, **W**, **S**.
+5. Come back with **Back through the portal** or **Esc**. You stand in the portal again.
+6. The **Sound** button in the top bar turns sound effects (footsteps, portal) on or off. The choice is remembered on this device.
 
-Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the portal swirl, its particles and the fades are switched off.
+Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the portal swirl, particles, the fades and the island's glyph and flame animation and camera easing are switched off.
 
 ## Stack
 
 - [Phaser 4](https://phaser.io/) for the game world (landscape, player, portal, particles, camera)
+- [three.js](https://threejs.org/) for the 3D island behind the portal (glTF model, orbit camera, bloom), loaded only when the portal is entered
 - Plain HTML and CSS for the character select screen, HUD and overlay screens, so they work with keyboards and screen readers
 - [Vite](https://vite.dev/) + TypeScript
 - ESLint, Playwright (UI checks)
@@ -39,6 +41,7 @@ npm run dev
 - Use a jar somewhere else by setting `CRAFTSIDE_MC_JAR`:
   - PowerShell: `$env:CRAFTSIDE_MC_JAR="D:\path\to\1.21.9.jar"; npm run textures`
   - bash: `CRAFTSIDE_MC_JAR=/path/to/1.21.9.jar npm run textures`
+- The 3D island (`public/models/island.gltf`, exported from Blender as glTF Separate) refers to its textures as one flat folder, `public/assets/mc/block/`. Textures from other folders (the enchanting book, the `sga_*` glyphs) are listed under `flatten` in `scripts/textures.json` and copied there under their file name.
 - Use an assets folder somewhere else (the one containing `indexes/` and `objects/`) by setting `CRAFTSIDE_MC_ASSETS` the same way.
 - To add a sound, add its path (relative to `minecraft/sounds/`, without `.ogg`) to `sounds` in `scripts/textures.json`, then name it in `src/game/sounds.ts`.
 - To add a texture, add its path (relative to `assets/minecraft/textures/`, without `.png`) to `files` in `scripts/textures.json`, or a `*` pattern to `patterns`, then run `npm run textures` again.
@@ -80,7 +83,9 @@ Note: `dist/` contains the Minecraft textures and sounds extracted on your machi
 - **HTML and CSS draw the interface** (character select, prompt, touch controls, the screen behind the portal) on top of the canvas, so it works with keyboards, screen readers and zoom.
 - **Game and interface talk through events** in `src/bridge.ts` (`interactable:near`, `prompt`, `interact`, `portal:enter`, `portal:return`), not by reaching into each other.
 - **Content is data.** Prompt texts live in `src/content/interactables.ts`. Design values live in `src/styles/tokens.css`.
-- **Planned:** the 3D enchanting world behind the portal (three.js, a glTF model exported from Blender) replaces the placeholder screen.
+- **The 3D island** (`src/world3d/`) is separate from the Phaser game: it has its own canvas inside `#portal-screen` and is loaded (three.js and the model) only when the portal is entered. Meanwhile the Phaser game sleeps; going back disposes the island and frees its GPU memory. The two never import each other: `src/main.ts` opens the island on `portal:enter` and closes it before `portal:return`.
+- **What the glTF export cannot carry is code and data** (`src/data/island.ts`): material fixes by name (solid, cut-out or see-through; crisp nearest-neighbour pixels; grass tint; emissive caps), lights (moon, sky fill, table and portal lights, and at most 6 point lights placed at groups of light blocks), bloom, glyphs and flames that face the camera, the animated portal texture, and particles.
+- **Committed vs. not:** the model (`public/models/`) and the flame texture (`public/assets/fx/fx_flame.png`) are our own and committed; the Minecraft textures they use are not (extracted by `npm run textures`).
 - **Phaser loads only after a character is chosen**, so the select screen is small and fast.
 
 ```
@@ -88,11 +93,13 @@ src/
   main.ts            wires the interface and the game together
   bridge.ts          game <-> interface events
   content/           prompt texts (data)
-  data/              world.json, characters
+  data/              world.json, island.ts (3D settings), characters
   game/              Phaser: scene, player, portal, parallax, textures, sounds
+  world3d/           three.js island: loading, camera, bloom, materials, lights, effects
   ui/                select screen, touch controls
-  styles/            tokens, base, panel, select, hud
+  styles/            tokens, base, panel, select, hud, island
 scripts/             texture extractor, character sprite generator
+public/models/       the 3D island (glTF + bin, committed)
 e2e/                 Playwright checks
 ```
 

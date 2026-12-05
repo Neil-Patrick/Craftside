@@ -75,3 +75,29 @@ export async function enterWorld(page: Page, name = 'Female builder'): Promise<v
   await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
   await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => unknown } }).__craftside?.state());
 }
+
+export interface IslandState {
+  missingTextures: string[];
+  notFound: string[];
+  glyphs: number;
+  flames: number;
+  lights: number;
+  particles: number;
+  damping: boolean;
+  frames: number;
+  cameraAzimuth: number;
+}
+
+/** 3D island state on ?e2e pages (see src/world3d/start.ts); null when the island is not open. */
+export const islandState = (page: Page): Promise<IslandState | null> =>
+  page.evaluate(
+    () => (window as unknown as { __craftsideIsland?: { state: () => IslandState } }).__craftsideIsland?.state() ?? null,
+  );
+
+/** Opens the portal with the HUD button and waits until the island renders (software WebGL: slow). */
+export async function openIsland(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Enter portal' }).click();
+  await expect(page.locator('#portal-screen')).toBeVisible({ timeout: 5_000 });
+  await expect.poll(async () => (await islandState(page))?.frames ?? 0, { timeout: 60_000 }).toBeGreaterThan(2);
+  await expect(page.locator('#island-status')).toBeEmpty();
+}

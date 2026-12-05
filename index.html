@@ -75,13 +75,23 @@
           </div>
         </section>
 
-        <!-- Behind the portal. Placeholder until the 3D enchanting world is built (phase B). -->
-        <section id="portal-screen" class="screen" aria-labelledby="portal-title" data-owns-keys hidden>
-          <div class="mc-panel select-panel">
-            <h1 id="portal-title" class="select-title" tabindex="-1">The enchanting world</h1>
-            <p class="select-intro">Coming soon: a 3D enchanting setup to explore. (Placeholder)</p>
-            <button id="portal-back" type="button" class="mc-button select-submit">Back through the portal</button>
+        <!-- Behind the portal: the 3D enchanting island (src/world3d/). -->
+        <section id="portal-screen" class="screen island-screen" aria-labelledby="portal-title" data-owns-keys hidden>
+          <!-- The 3D island draws its own canvas in here (src/world3d/), separate from the Phaser game. -->
+          <div
+            id="island-view"
+            class="island-view"
+            role="img"
+            aria-label="A floating island at night: an enchanting table with a floating book, surrounded by bookshelves, cherry trees, candles, amethyst and a Nether portal."
+          ></div>
+          <div class="island-top">
+            <div class="island-info">
+              <h1 id="portal-title" class="island-title" tabindex="-1">The enchanting world</h1>
+              <p class="island-help">Drag, or use the arrow keys, to look around.</p>
+            </div>
+            <button id="portal-back" type="button" class="mc-button">Back through the portal</button>
           </div>
+          <p id="island-status" class="island-status" role="status"></p>
         </section>
 
         <!-- Screen-reader announcements from the game (e.g. "Nether portal nearby") -->

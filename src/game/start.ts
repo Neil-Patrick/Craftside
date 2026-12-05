@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { on } from '../bridge';
 import type { CharacterDef } from '../data/characters';
 import { WORLD, worldSize } from '../data/world';
 import { cssVar } from '../ui/dom';
@@ -50,6 +51,11 @@ export function startGame(parent: HTMLElement, character: CharacterDef, onReady:
   });
   observer.observe(parent);
 
+  // Behind the portal the 3D island has the screen: the game stops rendering until the player returns.
+  // (Registered before the scene's own portal:return handler, so the game is awake when that runs.)
+  const offEnter = on('portal:enter', () => game.loop.sleep());
+  const offReturn = on('portal:return', () => game.loop.wake());
+
   // Automated UI checks open the page with ?e2e to read game state.
   const e2e = new URLSearchParams(window.location.search).has('e2e');
   const hook = window as unknown as { __craftside?: { state: () => unknown } };
@@ -57,6 +63,8 @@ export function startGame(parent: HTMLElement, character: CharacterDef, onReady:
 
   return () => {
     observer.disconnect();
+    offEnter();
+    offReturn();
     game.destroy(true);
     if (e2e) hook.__craftside = { state: () => null };
   };
