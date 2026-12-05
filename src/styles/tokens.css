@@ -74,9 +74,14 @@
   --color-button-bevel-dark: #383838;
 
   /* Accent and state */
-  --color-enchant-glow: #b77cff;    /* decorative glow, not text */
-  --color-doorway: #0c0a12;
-  --color-candle-glow: #ffb347;     /* warm light around candles and lanterns (game) */         /* dark opening behind the spawn door (game) */
+  --color-enchant-glow: #b77cff;    /* decorative glow, not text (prompt border) */
+
+  /* Outdoor world (game) */
+  --color-sky-top: #6c9fff;
+  --color-sky-bottom: #c4dcff;
+  --color-underground: #2a1e17;     /* below the world on tall screens */
+  --color-portal: #5a1e9c;          /* fade color when entering the portal */
+  --color-portal-glow: #a75cff;     /* soft light around the portal */
   --color-prompt-bg: rgb(0 0 0 / 0.75);
   --color-prompt-text: #ffffff;
 

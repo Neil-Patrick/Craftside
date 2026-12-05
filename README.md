@@ -1,24 +1,23 @@
 # Craftside
 
-A 2D side-scrolling website: choose a character, walk around a blocky, Minecraft-style room, and use the enchanting table to open an accessible enchanting guide. The room is drawn in parallax layers for a sense of depth, with candles, floating end rods and amethyst around the enchanting table. A brewing stand and an anvil are planned as later stations.
+A 2D side-scrolling website: choose a character and walk through a blocky, Minecraft-style landscape drawn in parallax layers (clouds, hills, trees, grass) to a Nether portal. Stepping through the portal will lead to a 3D world with the enchanting setup; for now a placeholder screen stands in for it.
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
 ## How to play
 
-1. Choose a character and press **Enter the room**. You come in through the door.
+1. Choose a character and press **Enter the world**.
 2. Walk with **A**/**D** or the arrow keys. On touch screens, hold the arrow buttons.
-3. Near the enchanting table, press **E** or tap the prompt: the book opens, glyphs fly in from the bookshelves, and the guide opens.
-4. Close the guide with **Esc**, the close button, or by walking away.
-5. To leave, walk back to the door and press **E** (or tap the prompt), or use **Leave room** in the top bar. You return to character select.
-6. The **Sound** button in the top bar turns sound effects (door, footsteps, enchanting, book) on or off. The choice is remembered on this device.
+3. At the Nether portal, press **E**, tap the prompt, or click the portal itself. The screen fades to purple and you arrive on the other side (a placeholder until the 3D world exists).
+4. Come back with **Back through the portal** or **Esc**. You stand in the portal again.
+5. The **Sound** button in the top bar turns sound effects (footsteps, portal) on or off. The choice is remembered on this device.
 
-Keyboard users can also Tab to the **Enchanting guide** button, which works from anywhere in the room. With reduced motion turned on in the system, the glyphs, the glow pulse and the panel slide are switched off.
+Keyboard users can also Tab to the **Enter portal** button, which works from anywhere in the world. With reduced motion turned on in the system, parallax, the portal swirl, its particles and the fades are switched off.
 
 ## Stack
 
-- [Phaser 4](https://phaser.io/) for the game world (room, player, particles, camera)
-- Plain HTML and CSS for the character select screen and guide panels, so they work with keyboards and screen readers
+- [Phaser 4](https://phaser.io/) for the game world (landscape, player, portal, particles, camera)
+- Plain HTML and CSS for the character select screen, HUD and overlay screens, so they work with keyboards and screen readers
 - [Vite](https://vite.dev/) + TypeScript
 - ESLint, Playwright (UI checks)
 
@@ -75,32 +74,33 @@ Note: `dist/` contains the Minecraft textures and sounds extracted on your machi
 
 ## Architecture
 
-- **Phaser draws the world** (room, player, props, decor, particles, camera). The room is built from `src/data/room.json`: tile layers (each baked into one texture), props and decor. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
-- **Parallax**: each layer in `room.json` has a scroll factor: the back wall moves slower than the player (0.85), the front pillars faster (1.2). All layers line up when the enchanting table is centered. With reduced motion turned on, every layer moves together (no parallax).
-- **HTML and CSS draw the interface** (character select, prompts, touch controls, guide panel) on top of the canvas, so it works with keyboards, screen readers and zoom.
-- **Game and interface talk through events** in `src/bridge.ts` (for example `interactable:near`, `interact`, `panel:open`, `room:leave`), not by reaching into each other.
-- **Content is data.** Guide text lives in `src/content/` and is rendered as text (no HTML injection). Design values live in `src/styles/tokens.css`.
+- **Phaser draws the world** (landscape, player, portal, particles, camera). The world is built from `src/data/world.json`: tile layers (each baked into one texture) and props. Legend entries are a texture name, a tinted texture (`{ "texture", "tint" }`, e.g. for grayscale grass and leaves) or a flat color. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
+- **Parallax**: each layer in `world.json` has a scroll factor: clouds 0.15, hills 0.4, trees 0.7, the ground 1 and the front grass 1.2. All layers line up at the left edge of the world. With reduced motion turned on, every layer moves together (no parallax).
+- **The portal** (`src/game/portal.ts`) animates the vanilla 32-frame texture, adds a glow and capped particles, and uses a shared `Proximity` helper (`src/game/interactable.ts`) for the "Press E" prompt.
+- **HTML and CSS draw the interface** (character select, prompt, touch controls, the screen behind the portal) on top of the canvas, so it works with keyboards, screen readers and zoom.
+- **Game and interface talk through events** in `src/bridge.ts` (`interactable:near`, `prompt`, `interact`, `portal:enter`, `portal:return`), not by reaching into each other.
+- **Content is data.** Prompt texts live in `src/content/interactables.ts`. Design values live in `src/styles/tokens.css`.
+- **Planned:** the 3D enchanting world behind the portal (three.js, a glTF model exported from Blender) replaces the placeholder screen.
 - **Phaser loads only after a character is chosen**, so the select screen is small and fast.
 
 ```
 src/
   main.ts            wires the interface and the game together
   bridge.ts          game <-> interface events
-  content/           guide text (data)
-  data/              room.json, characters
-  game/              Phaser: scene, player, door, enchanting table, decor, parallax, textures, sounds
-  ui/                select screen, panel, guide renderer, touch controls
-  styles/            tokens, base, panel, select, hud, guide
+  content/           prompt texts (data)
+  data/              world.json, characters
+  game/              Phaser: scene, player, portal, parallax, textures, sounds
+  ui/                select screen, touch controls
+  styles/            tokens, base, panel, select, hud
 scripts/             texture extractor, character sprite generator
 e2e/                 Playwright checks
 ```
 
-### Adding a station (brewing stand, anvil)
+### Adding something to use in the world
 
-1. Add its prop to `src/data/room.json` (its type to `PropDef` in `src/data/room.ts`).
-2. Add its prompt text to `src/content/interactables.ts` and its guide content to `src/content/`.
-3. Add a panel in `index.html` and open it with `createPanel` (`src/ui/panel.ts`), like the enchanting guide in `src/main.ts`.
-4. Give it a `Proximity` (`src/game/interactable.ts`) for the "Press E" prompt, and its in-world effect next to `src/game/enchanting.ts`.
+1. Add its prop to `src/data/world.json` (and its type in `src/data/world.ts`).
+2. Add its prompt texts to `src/content/interactables.ts`.
+3. Give it a `Proximity` (`src/game/interactable.ts`) for the "Press E" prompt, like `src/game/portal.ts`, and handle its `interact` event in `src/game/WorldScene.ts`.
 
 ## Credits
 

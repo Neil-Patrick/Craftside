@@ -1,4 +1,4 @@
-// What the HTML overlay says about each thing the player can use in the room.
+// What the HTML overlay says about each thing the player can use in the world.
 // The prompt's visible text is also its accessible name, so they always match.
 
 export interface InteractableText {
@@ -11,15 +11,10 @@ export interface InteractableText {
 }
 
 export const INTERACTABLES = {
-  table: {
-    keys: 'Press E to use',
-    touch: 'Tap to use',
-    nearby: 'Enchanting table nearby. Press E, or use the Enchanting guide button.',
-  },
-  door: {
-    keys: 'Press E to leave',
-    touch: 'Tap to leave',
-    nearby: 'Door nearby. Press E to leave, or use the Leave room button.',
+  portal: {
+    keys: 'Press E to enter',
+    touch: 'Tap to enter',
+    nearby: 'Nether portal nearby. Press E to enter, or use the Enter portal button.',
   },
 } as const satisfies Record<string, InteractableText>;
 

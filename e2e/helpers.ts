@@ -8,24 +8,17 @@ export interface GameState {
   facingLeft: boolean;
   anim: string | null;
   missingTextures: string[];
-  glyphTextures: number;
   zoom: number;
   cameraLerp: number;
-  gameSize: { width: number; height: number };
-  near: boolean;
-  tableState: 'idle' | 'opening' | 'open';
-  bookFrame: number;
-  glyphsEmitted: number;
-  glowAlpha: number;
-  glowPulsing: boolean;
-  doorFrame: number;
-  doorX: number;
-  doorNear: boolean;
-  exiting: boolean;
   scrollX: number;
-  layers: { id: 'back' | 'main' | 'front'; scroll: number; offset: number }[];
-  decorCount: number;
+  gameSize: { width: number; height: number };
   muted: boolean;
+  layers: { id: 'clouds' | 'hills' | 'trees' | 'main' | 'front'; scroll: number; offset: number }[];
+  portalX: number;
+  portalNear: boolean;
+  portalState: 'idle' | 'entering' | 'away';
+  portalAnimating: boolean;
+  portalSparks: boolean;
   soundsMissing: number;
   soundsPlayed: string[];
 }
@@ -74,10 +67,10 @@ export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
 export const state = (page: Page): Promise<GameState> =>
   page.evaluate(() => (window as unknown as { __craftside: { state: () => GameState } }).__craftside.state());
 
-export async function enterRoom(page: Page, name = 'Female builder'): Promise<void> {
+export async function enterWorld(page: Page, name = 'Female builder'): Promise<void> {
   await page.goto('/?e2e');
   await page.getByText(name, { exact: true }).click();
-  await page.getByRole('button', { name: 'Enter the room' }).click();
+  await page.getByRole('button', { name: 'Enter the world' }).click();
   // Phaser loads after the choice and WebGL runs in software in headless Chromium: allow time.
   await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
   await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => unknown } }).__craftside?.state());

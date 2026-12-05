@@ -7,18 +7,13 @@ import { asset } from '../ui/dom';
  * Each sound picks one of its variants at random, like the game does.
  */
 const SOUNDS = {
-  'door-open': { volume: 0.6, variants: ['block/wooden_door/open1', 'block/wooden_door/open2'] },
-  'door-close': { volume: 0.6, variants: ['block/wooden_door/close1', 'block/wooden_door/close2', 'block/wooden_door/close3'] },
   step: {
     volume: 0.25,
-    variants: ['step/wood1', 'step/wood2', 'step/wood3', 'step/wood4', 'step/wood5', 'step/wood6'],
+    variants: ['step/grass1', 'step/grass2', 'step/grass3', 'step/grass4', 'step/grass5', 'step/grass6'],
   },
-  enchant: {
-    volume: 0.6,
-    variants: ['block/enchantment_table/enchant1', 'block/enchantment_table/enchant2', 'block/enchantment_table/enchant3'],
-  },
-  'book-open': { volume: 0.6, variants: ['item/book/open_flip1', 'item/book/open_flip2', 'item/book/open_flip3'] },
-  'book-close': { volume: 0.6, variants: ['item/book/close_put1', 'item/book/close_put2'] },
+  'portal-ambient': { volume: 0.35, variants: ['portal/portal'] },
+  'portal-trigger': { volume: 0.5, variants: ['portal/trigger'] },
+  'portal-travel': { volume: 0.35, variants: ['portal/travel'] },
 } as const satisfies Record<string, { volume: number; variants: readonly string[] }>;
 
 export type SoundName = keyof typeof SOUNDS;
@@ -43,7 +38,7 @@ export class Sounds {
     });
   }
 
-  /** Call after loading: one warning if sounds are missing (the room works silently without them). */
+  /** Call after loading: one warning if sounds are missing (the world works silently without them). */
   reportMissing(): void {
     if (this.missing.size) {
       console.warn(`Craftside: ${this.missing.size} sounds are missing and stay silent. Run "npm run textures" (see README).`);

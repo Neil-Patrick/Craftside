@@ -5,8 +5,8 @@ import type { InteractableId } from '../content/interactables';
 const NEAR_DISTANCE = 24; // px from the center: "Press E" range
 
 /**
- * Proximity for one usable thing in the room: tells the UI when the player is near and where to
- * draw the "Press E" prompt. Shared by the enchanting table and the door.
+ * Proximity for one usable thing in the world: tells the UI when the player is near and where to
+ * draw the "Press E" prompt. Used by the portal; future stations share it.
  */
 export class Proximity {
   private near = false;
@@ -14,7 +14,7 @@ export class Proximity {
 
   /**
    * @param armed false: only becomes usable after the player has stepped out of range once
-   * (the player starts at the door; "Press E to leave" should not greet them).
+   * (after coming back through the portal, "Press E to enter" should not greet the player).
    */
   constructor(
     private readonly scene: Phaser.Scene,
@@ -29,6 +29,15 @@ export class Proximity {
 
   distance(playerX: number): number {
     return Math.abs(playerX - this.centerX);
+  }
+
+  /** Not usable until the player has stepped out of range (they are standing in it). */
+  disarm(): void {
+    this.armed = false;
+    if (this.near) {
+      this.near = false;
+      emit('interactable:near', { id: this.id, near: false });
+    }
   }
 
   /** Returns true when the player came near or left. */

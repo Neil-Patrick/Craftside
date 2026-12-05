@@ -1,73 +1,49 @@
-// Typed access to room.json. Edit the JSON to change the room; this file only describes its shape.
-import data from './room.json';
+// Typed access to world.json. Edit the JSON to change the world; this file only describes its shape.
+import data from './world.json';
 
-export type LegendEntry = string | { texture: string; backdrop: string };
+/** A texture name, a tinted texture (grayscale grass and leaves), or a plain color block (clouds). */
+export type LegendEntry = string | { texture: string; tint?: string } | { color: string };
 
-export interface PropDef {
+export interface PortalDef {
   id: string;
-  type: 'door' | 'enchanting_table';
+  type: 'portal';
+  /** Top-left tile of the portal's inner area (inside the obsidian frame). */
   col: number;
+  row: number;
+  width: number;
+  height: number;
   label: string;
-  interactive?: boolean;
 }
 
 /** A parallax layer. scroll 1 moves with the player; below 1 is farther away, above 1 nearer. */
 export interface LayerDef {
-  id: 'back' | 'main' | 'front';
+  id: 'clouds' | 'hills' | 'trees' | 'main' | 'front';
   scroll: number;
-  /** Room column of the layer's first tile column (default 0). */
-  originCol?: number;
-  /** Darkens the layer's tiles (CSS color with alpha). */
+  /** Darkens or hazes the layer's tiles (CSS color with alpha). */
   shade?: string;
-  /** Tile rows using the legend; '.' is empty. A layer without tiles holds only decor. */
-  tiles?: string[];
+  /** Tile rows using the legend; '.' is empty. */
+  tiles: string[];
 }
 
-export type DecorType =
-  | 'end_rod'
-  | 'candle'
-  | 'purple_candle'
-  | 'amethyst_cluster'
-  | 'large_amethyst_bud'
-  | 'medium_amethyst_bud'
-  | 'small_amethyst_bud'
-  | 'lantern'
-  | 'pillar';
-
-export interface DecorDef {
-  type: DecorType;
-  /** Center, in tiles. */
-  x: number;
-  /** Bottom edge, in tiles (a hanging lantern: where its chain starts). */
-  y: number;
-  layer?: LayerDef['id'];
-  /** Lantern only: chain length in px. */
-  drop?: number;
-}
-
-export interface RoomDef {
+export interface WorldDef {
   tileSize: number;
   floorRow: number;
-  /** Id of the prop the player starts in front of (the door). */
-  spawn: string;
+  spawnCol: number;
   legend: Record<string, LegendEntry>;
   layers: LayerDef[];
-  props: PropDef[];
-  decor: DecorDef[];
+  props: PortalDef[];
 }
 
-export const ROOM = data as RoomDef;
+export const WORLD = data as WorldDef;
 
-export function layer(room: RoomDef, id: LayerDef['id']): LayerDef {
-  const found = room.layers.find((l) => l.id === id);
-  if (!found) throw new Error(`room.json: no "${id}" layer`);
+export function layer(world: WorldDef, id: LayerDef['id']): LayerDef {
+  const found = world.layers.find((l) => l.id === id);
+  if (!found) throw new Error(`world.json: no "${id}" layer`);
   return found;
 }
 
-/** The main layer's tiles: the room the player walks in. */
-export const mainTiles = (room: RoomDef): string[] => layer(room, 'main').tiles ?? [];
-
-export const roomSize = (room: RoomDef) => {
-  const tiles = mainTiles(room);
-  return { width: tiles[0].length * room.tileSize, height: tiles.length * room.tileSize };
+/** Size of the main layer: the ground the player walks on. */
+export const worldSize = (world: WorldDef) => {
+  const tiles = layer(world, 'main').tiles;
+  return { width: tiles[0].length * world.tileSize, height: tiles.length * world.tileSize };
 };

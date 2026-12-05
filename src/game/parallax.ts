@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { layer as layerDef, type LayerDef, type RoomDef } from '../data/room';
+import { layer as layerDef, type LayerDef, type WorldDef } from '../data/world';
 
 type Placeable = Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.ScrollFactor;
 
@@ -11,19 +11,19 @@ interface Entry {
 
 /**
  * Layered parallax: far layers move slower than the player, near layers faster. Every layer is
- * shifted so all of them line up when the camera is at the anchor scroll (the enchanting table
- * centered), so the room looks as designed there. Flat (all factors 1) under reduced motion.
+ * shifted so all of them line up when the camera is at the anchor scroll, so the world looks as
+ * designed there. Flat (all factors 1) under reduced motion.
  */
 export class Parallax {
   private readonly entries: Entry[] = [];
   private anchorScrollX = 0;
   private flat = false;
 
-  constructor(private readonly room: RoomDef) {}
+  constructor(private readonly world: WorldDef) {}
 
   /** Puts an object on a layer; its current x is its position when the layers line up. */
   add<T extends Placeable>(obj: T, id: LayerDef['id'] = 'main'): T {
-    const entry = { obj, baseX: obj.x, layer: layerDef(this.room, id) };
+    const entry = { obj, baseX: obj.x, layer: layerDef(this.world, id) };
     this.entries.push(entry);
     this.place(entry);
     return obj;
@@ -50,6 +50,6 @@ export class Parallax {
   }
 
   debugState() {
-    return this.room.layers.map((l) => ({ id: l.id, scroll: this.factor(l), offset: this.offset(l) }));
+    return this.world.layers.map((l) => ({ id: l.id, scroll: this.factor(l), offset: this.offset(l) }));
   }
 }

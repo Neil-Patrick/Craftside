@@ -53,13 +53,13 @@ test.describe('character select', () => {
     await page.setViewportSize({ width: 740, height: 360 });
     await page.goto('/');
     expect(await hasHorizontalOverflow(page)).toBe(false);
-    const button = page.getByRole('button', { name: 'Enter the room' });
+    const button = page.getByRole('button', { name: 'Enter the world' });
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport();
     await page.screenshot({ path: 'test-results/screenshots/select-740x360.png' });
   });
 
-  test('keyboard: choose with arrows, visible focus, enter the room', async ({ page }, testInfo) => {
+  test('keyboard: choose with arrows, visible focus, enter the world', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await page.goto('/');
 
@@ -73,7 +73,7 @@ test.describe('character select', () => {
     await expect(page.getByRole('radio', { name: 'Female builder', exact: true })).toBeChecked();
 
     await page.keyboard.press('Tab');
-    const button = page.getByRole('button', { name: 'Enter the room' });
+    const button = page.getByRole('button', { name: 'Enter the world' });
     await expect(button).toBeFocused();
     expect(await button.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(FOCUS_RING_COLOR);
 
@@ -84,7 +84,7 @@ test.describe('character select', () => {
 
   test('submitting without a choice shows an error and focuses the options', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Enter the room' }).click();
+    await page.getByRole('button', { name: 'Enter the world' }).click();
     await expect(page.getByRole('alert')).toHaveText('Choose a character to continue.');
     await expect(page.getByRole('radio', { name: 'Male builder', exact: true })).toBeFocused();
     await expect(page.locator('#select-screen')).toBeVisible();
@@ -102,7 +102,7 @@ test.describe('character select', () => {
     await expect(card.locator('.char-badge')).toBeVisible();
     await page.screenshot({ path: `test-results/screenshots/select-chosen-${testInfo.project.name}.png`, fullPage: true });
 
-    const button = page.getByRole('button', { name: 'Enter the room' });
+    const button = page.getByRole('button', { name: 'Enter the world' });
     if (testInfo.project.name === 'mobile') await button.tap();
     else await button.click();
     await expect(page.locator('#select-screen')).toBeHidden();
@@ -124,7 +124,7 @@ test.describe('character select', () => {
     const names = await page.$$eval('.char-sprite img', (imgs) => imgs.map((i) => getComputedStyle(i).animationName));
     expect(names).toEqual(['none', 'none']);
     const transition = await page
-      .locator('.select-submit')
+      .locator('#select-screen .select-submit')
       .evaluate((el) => getComputedStyle(el).transitionDuration);
     expect(transition).toBe('0s');
   });

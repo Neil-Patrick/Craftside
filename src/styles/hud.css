@@ -1,4 +1,4 @@
-/* In-room overlay: status line, key hint, touch controls. */
+/* World overlay: status line, key hint, buttons, prompt, touch controls. */
 
 .game-status:empty {
   display: none;

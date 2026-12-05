@@ -1,151 +1,137 @@
 {
-  "$comment": "Side-view room in layers, drawn back to front. Each layer is a tile grid (one character per 16px tile, using legend; '.' is empty). scroll is the parallax factor (1 = moves with the player; below 1 farther away, above 1 nearer). originCol places a layer's first column in room columns (a far layer is wider so its edges never show). The main layer sets the room size; the player walks on top of floorRow. Props stand on the floor at the given column; decor x/y are in tiles (x = center, y = bottom edge). spawn: id of the prop the player starts in front of.",
+  "$comment": "Outdoor side view in parallax layers, drawn far to near (the sky gradient comes from the --color-sky-* tokens). Each layer is a tile grid: one character per 16px tile, using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: a texture name, or { texture, tint } (multiplied, for grayscale grass and leaves), or { color } (plain blocks, e.g. clouds). The main layer sets the world size; the player walks on top of floorRow. Props: the portal's inner area (col, row = its top-left tile).",
   "tileSize": 16,
-  "floorRow": 6,
-  "spawn": "door",
+  "floorRow": 7,
+  "spawnCol": 3,
   "legend": {
-    "S": "stone_bricks",
-    "M": "mossy_stone_bricks",
-    "C": "cracked_stone_bricks",
-    "O": "oak_planks",
-    "P": "spruce_planks",
-    "D": "dark_oak_planks",
-    "B": "bookshelf",
-    "G": {
-      "texture": "glass",
-      "backdrop": "#1d2a4a"
+    "g": "grass_block_side",
+    "d": "dirt",
+    "s": "stone",
+    "X": "obsidian",
+    "L": "oak_log",
+    "F": {
+      "texture": "oak_leaves",
+      "tint": "#77ab2f"
+    },
+    ",": {
+      "texture": "short_grass",
+      "tint": "#9ef26b"
+    },
+    "T": {
+      "texture": "tall_grass_bottom",
+      "tint": "#9ef26b"
+    },
+    "t": {
+      "texture": "tall_grass_top",
+      "tint": "#9ef26b"
+    },
+    "r": "poppy",
+    "y": "dandelion",
+    "W": {
+      "color": "#ffffff"
+    },
+    "h": {
+      "texture": "grass_block_side",
+      "tint": "#cfe3b0"
+    },
+    "m": {
+      "texture": "dirt",
+      "tint": "#7aa04a"
     }
   },
   "layers": [
     {
-      "id": "back",
-      "scroll": 0.85,
-      "originCol": -4,
-      "shade": "rgba(12, 8, 24, 0.45)",
+      "id": "clouds",
+      "scroll": 0.15,
       "tiles": [
-        "..................................",
-        "SMSSSSSCSSGGMSSSSSCSSSSMSSGGSCSSSS",
-        "SSSCSSSSMSGGSSCSSSSMSSSSCSGGSSMSSS",
-        "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
-        "PPPPPPPPPPPPPPPPPBBBBBBBPPPPPPPPPP",
-        "PPPPPPPPPPPPPPPPPBBBBBBBPPPPPPPPPP",
-        "..................................",
-        ".................................."
+        "....WWW....................WWWWWWW..............",
+        "..WWWWW.........WWW..........WWWW........WW.....",
+        "..............WWWWWW...................WWWWW....",
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................"
+      ]
+    },
+    {
+      "id": "hills",
+      "scroll": 0.4,
+      "shade": "rgba(160, 200, 240, 0.35)",
+      "tiles": [
+        "................................................",
+        "................................................",
+        "................................................",
+        "...............hh.................hhh...........",
+        "....hhh......hhmmhh.....hhhh.....hmmmh.....hh...",
+        "..hhmmmhh...hmmmmmmh..hhmmmmh...hmmmmmhh..hmmh..",
+        "hhmmmmmmmhhhmmmmmmmmhhmmmmmmmhhhmmmmmmmmhhmmmmhh",
+        "................................................",
+        "................................................",
+        "................................................"
+      ]
+    },
+    {
+      "id": "trees",
+      "scroll": 0.7,
+      "shade": "rgba(170, 200, 240, 0.3)",
+      "tiles": [
+        "................................................",
+        "...FFF................FFF..................FFF..",
+        "..FFFFF.........FFF..FFFFF.......FFF......FFFFF.",
+        "..FFLFF........FFFFF.FFLFF......FFFFF.....FFLFF.",
+        "....L..........FFLFF...L........FFLFF.......L...",
+        "....L............L.....L..........L.........L...",
+        "....L............L.....L..........L.........L...",
+        "................................................",
+        "................................................",
+        "................................................"
       ]
     },
     {
       "id": "main",
       "scroll": 1,
       "tiles": [
-        "DDDDDDDDDDDDDDDDDDDDDDDDDD",
-        "D........................D",
-        "D........................D",
-        "D........................D",
-        "D............BB...BB.....D",
-        "D............BB...BB.....D",
-        "OOOOOOOOOOOOOOOOOOOOOOOOOO",
-        "DDDDDDDDDDDDDDDDDDDDDDDDDD"
+        "................................................",
+        "...........FFF.............FFF..................",
+        "..........FFFFF...........FFFFF.....XXXX........",
+        "..........FFLFF...........FFLFF.....X..X........",
+        "............L...............L.......X..X........",
+        "............L.........t.....L.......X..X.t......",
+        ".....,..r,..L..,..y..,T.r.,.L..y.,..XXXX.T,.r.,.",
+        "gggggggggggggggggggggggggggggggggggggggggggggggg",
+        "dddddddddddddddddddddddddddddddddddddddddddddddd",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss"
       ]
     },
     {
       "id": "front",
-      "scroll": 1.2
+      "scroll": 1.2,
+      "tiles": [
+        "..........................................................",
+        "..........................................................",
+        "..........................................................",
+        "..........................................................",
+        "..........................................................",
+        ".......t.................t.................t.......t......",
+        "..,....T...,........,....T....,.......,....T...,...T..,...",
+        "..........................................................",
+        "..........................................................",
+        ".........................................................."
+      ]
     }
   ],
   "props": [
     {
-      "id": "door",
-      "type": "door",
-      "col": 3,
-      "label": "Door"
-    },
-    {
-      "id": "enchanting-table",
-      "type": "enchanting_table",
-      "col": 16,
-      "label": "Enchanting table",
-      "interactive": true
-    }
-  ],
-  "decor": [
-    {
-      "type": "lantern",
-      "x": 1.8,
-      "y": 1,
-      "drop": 10
-    },
-    {
-      "type": "purple_candle",
-      "x": 13.4,
-      "y": 4
-    },
-    {
-      "type": "candle",
-      "x": 14.3,
-      "y": 4
-    },
-    {
-      "type": "candle",
-      "x": 18.7,
-      "y": 4
-    },
-    {
-      "type": "purple_candle",
-      "x": 19.6,
-      "y": 4
-    },
-    {
-      "type": "end_rod",
-      "x": 12.2,
-      "y": 3.1
-    },
-    {
-      "type": "end_rod",
-      "x": 16.5,
-      "y": 2.5
-    },
-    {
-      "type": "end_rod",
-      "x": 20.6,
-      "y": 2.9
-    },
-    {
-      "type": "amethyst_cluster",
-      "x": 11.5,
-      "y": 6
-    },
-    {
-      "type": "small_amethyst_bud",
-      "x": 12.4,
-      "y": 6
-    },
-    {
-      "type": "medium_amethyst_bud",
-      "x": 20.6,
-      "y": 6
-    },
-    {
-      "type": "large_amethyst_bud",
-      "x": 21.5,
-      "y": 6
-    },
-    {
-      "type": "candle",
-      "x": 17.2,
-      "y": 4,
-      "layer": "back"
-    },
-    {
-      "type": "pillar",
-      "x": 9,
-      "y": 8,
-      "layer": "front"
-    },
-    {
-      "type": "pillar",
-      "x": 24,
-      "y": 8,
-      "layer": "front"
+      "id": "portal",
+      "type": "portal",
+      "col": 37,
+      "row": 3,
+      "width": 2,
+      "height": 3,
+      "label": "Nether portal"
     }
   ]
 }
