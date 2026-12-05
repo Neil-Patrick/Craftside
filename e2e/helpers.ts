@@ -19,6 +19,8 @@ export interface GameState {
   portalNear: boolean;
   portalState: 'idle' | 'entering' | 'away';
   portalAnimating: boolean;
+  /** Current swirl frame (0 when still). */
+  portalFrame: number;
   portalSparks: boolean;
   soundsMissing: number;
   soundsPlayed: string[];

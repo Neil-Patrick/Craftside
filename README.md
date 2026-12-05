@@ -1,6 +1,6 @@
 # Craftside
 
-A 2D side-scrolling website: choose a character and walk along a blocky, Minecraft-style meadow at sunset, in front of painted parallax layers (sky, sun, drifting clouds, mountains, forest), to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup (bookshelves, floating glyphs and candles, amethyst, a glowing portal), where your character walks around in third person.
+A 2D side-scrolling website: choose a character and walk across grassy plains at sunset, in front of painted parallax layers (sky, sun, drifting clouds, mountains, forest), to a Nether portal. Stepping through the portal leads to a 3D floating island at night with an enchanting setup (bookshelves, floating glyphs and candles, amethyst, a glowing portal), where your character walks around in third person.
 
 > **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
@@ -54,6 +54,7 @@ npm run dev
 | `npm run dev` | Start the dev server |
 | `npm run textures` | Copy the listed Minecraft textures and sounds from your install into `public/assets/mc/` |
 | `npm run characters` | Regenerate the player sprite sheets from `scripts/make-characters.mjs` |
+| `npm run ground` | Redraw the ground tileset `public/assets/world/ground.png` from `scripts/make-ground.mjs` (add `-- --preview <file.png>` for an enlarged preview) |
 | `npm run build` | Check textures, typecheck, and build to `dist/` |
 | `npm run preview` | Serve the built `dist/` locally on port 4173 |
 | `npm run check` | Typecheck only |
@@ -77,10 +78,10 @@ Note: `dist/` contains the Minecraft textures and sounds extracted on your machi
 
 ## Architecture
 
-- **Phaser draws the world** (landscape, player, portal, particles, camera). The world is built from `src/data/world.json`: tile layers (each baked into one texture) and props. Legend entries are a texture name, a tinted texture (`{ "texture", "tint" }`, e.g. for grayscale grass and leaves) or a flat color. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
+- **Phaser draws the world** (landscape, player, portal, particles, camera). The world is built from `src/data/world.json`: tile layers (each baked into one texture) and props. The ground is our own Terraria-like tileset (`public/assets/world/ground.png`, drawn by `scripts/make-ground.mjs`: three grass tops and three dirt tiles); legend entries are `{ "sheet", "frame" }`. The 2D world loads no Minecraft textures. Pixel art stays crisp: the game renders at native size and the canvas is enlarged by a whole-number CSS zoom.
 - **Backdrop**: our own painted images in `public/assets/background/` (480x160, ground line at y = 112), listed under `backdrop` in `world.json`. The sky and sun stay put sideways; clouds (0.1, drifting 4 px/s), far mountains (0.2), the mountain (0.35) and the forest (0.6) repeat sideways as TileSprites. Screens taller than the world show more sky above it (the sky's top color), never more ground.
-- **Parallax**: every backdrop and tile layer has a scroll factor: the ground (`main`) 1, the front grass 1.2, the backdrop as above. All layers line up at the left edge of the world. With reduced motion turned on, every layer moves together and the clouds stop.
-- **The portal** (`src/game/portal.ts`) animates the vanilla 32-frame texture, adds a glow and capped particles, and uses a shared `Proximity` helper (`src/game/interactable.ts`) for the "Press E" prompt.
+- **Parallax**: every backdrop and tile layer has a scroll factor: the ground (`main`) 1, the backdrop as above (a layer above 1 would pass in front of the player). All layers line up at the left edge of the world. With reduced motion turned on, every layer moves together and the clouds stop.
+- **The portal** (`src/game/portal.ts`) is our own art from `public/assets/portal/` (paths in the portal prop in `world.json`): a stone archway drawn over an 8-frame swirl (10 fps; frame 0 only under reduced motion), plus a glow and capped particles. It uses a shared `Proximity` helper (`src/game/interactable.ts`) for the "Press E" prompt.
 - **HTML and CSS draw the interface** (character select, prompt, touch controls, the screen behind the portal) on top of the canvas, so it works with keyboards, screen readers and zoom.
 - **Game and interface talk through events** in `src/bridge.ts` (`interactable:near`, `prompt`, `interact`, `portal:enter`, `portal:return`), not by reaching into each other.
 - **Content is data.** Prompt texts live in `src/content/interactables.ts`. Design values live in `src/styles/tokens.css`.
@@ -114,5 +115,5 @@ e2e/                 Playwright checks
 ## Credits
 
 - Headings use [Monocraft](https://github.com/IdreesInc/Monocraft) by Idrees Hassan (SIL Open Font License 1.1), subset to Latin characters. License: `public/assets/fonts/Monocraft-OFL.txt`.
-- The background art (`public/assets/background/`) is original art made for this project.
+- The background art (`public/assets/background/`) and the ground tileset (`public/assets/world/`) are original art made for this project. So is the portal art (`public/assets/portal/`). The 2D world uses no Minecraft textures; the 3D island does.
 - Player characters are original pixel art made for this project: `public/assets/characters/skin-*.png` (64x64 source skins), the 2D sprite sheets `craftside-*.png` and the 3D models `public/models/character-*.glb`. The older generated sheets `builder-*.png` come from `scripts/make-characters.mjs`.

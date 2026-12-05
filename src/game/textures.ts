@@ -2,28 +2,11 @@ import type Phaser from 'phaser';
 import type { LegendEntry, WorldDef } from '../data/world';
 import { asset } from '../ui/dom';
 
-/**
- * Minecraft textures the game uses (paths under public/assets/mc/, without .png), each with a
- * plain color used when `npm run textures` has not been run. `frames`: a vertical animation strip.
- */
-const MC_TEXTURES: Record<string, { color: string; frames?: boolean }> = {
-  'block/grass_block_side': { color: '#6d9b3a' },
-  'block/obsidian': { color: '#140f20' },
-  'block/nether_portal': { color: '#7a2fd0', frames: true },
-  'block/oak_log': { color: '#6b5332' },
-  'block/oak_leaves': { color: '#9a9a9a' },
-  'block/short_grass': { color: '#8a8a8a' },
-  'block/tall_grass_bottom': { color: '#8a8a8a' },
-  'block/tall_grass_top': { color: '#8a8a8a' },
-  'block/poppy': { color: '#c42a1c' },
-  'block/dandelion': { color: '#f2d21b' },
-};
-
-export const mcKey = (path: string) => `mc:${path}`;
-export const blockKey = (name: string) => mcKey(`block/${name}`);
-export const PORTAL_TEXTURE = blockKey('nether_portal');
 export const layerKey = (id: string) => `layer:${id}`;
 export const backdropKey = (id: string) => `backdrop:${id}`;
+export const sheetKey = (id: string) => `sheet:${id}`;
+export const portalFrameKey = (id: string) => `portal-frame:${id}`;
+export const portalSwirlKey = (id: string) => `portal-swirl:${id}`;
 export const GLOW_TEXTURE = 'glow';
 export const SPARK_TEXTURE = 'spark';
 
@@ -31,40 +14,23 @@ export interface TextureLoadState {
   missing: Set<string>;
 }
 
-/** Queues the Minecraft textures and records failures (of every file the scene loads, backdrop included). */
-export function preloadTextures(scene: Phaser.Scene, state: TextureLoadState): void {
-  for (const [path, { frames }] of Object.entries(MC_TEXTURES)) {
-    const url = asset(`assets/mc/${path}.png`);
-    if (frames) scene.load.spritesheet(mcKey(path), url, { frameWidth: 16, frameHeight: 16 });
-    else scene.load.image(mcKey(path), url);
-  }
+/** Records files that fail to load (all of them are our own art; reported in the e2e state). */
+export function trackLoadErrors(scene: Phaser.Scene, state: TextureLoadState): void {
   scene.load.on('loaderror', (file: Phaser.Loader.File) => state.missing.add(file.key));
 }
 
-/** Queues the painted background images (our own art, committed; not Minecraft textures). */
-export function preloadBackdrop(scene: Phaser.Scene, world: WorldDef): void {
+/** Queues our own art (committed; the 2D world uses no Minecraft textures): backdrop, tilesets, portal. */
+export function preloadWorldArt(scene: Phaser.Scene, world: WorldDef): void {
   for (const b of world.backdrop) scene.load.image(backdropKey(b.id), asset(b.image));
-}
-
-/** Replaces textures that failed to load with flat colored tiles so the world still renders. */
-export function createFallbacks(scene: Phaser.Scene, missing: Set<string>): void {
-  for (const [path, { color }] of Object.entries(MC_TEXTURES)) {
-    const key = mcKey(path);
-    if (!missing.has(key)) continue;
-    if (scene.textures.exists(key)) scene.textures.remove(key);
-    const tex = canvasTexture(scene, key, 16, 16);
-    tex.context.fillStyle = color;
-    tex.context.fillRect(0, 0, 16, 16);
-    tex.refresh();
+  const size = world.tileSize;
+  for (const [id, image] of Object.entries(world.sheets)) {
+    scene.load.spritesheet(sheetKey(id), asset(image), { frameWidth: size, frameHeight: size });
   }
-  if (missing.size) {
-    console.warn(
-      `Craftside: ${missing.size} Minecraft textures are missing, showing plain colors instead. Run "npm run textures" (see README).`,
-    );
+  for (const p of world.props) {
+    scene.load.image(portalFrameKey(p.id), asset(p.frame));
+    scene.load.spritesheet(portalSwirlKey(p.id), asset(p.swirl), { frameWidth: p.width * size, frameHeight: p.height * size });
   }
 }
-
-const source = (scene: Phaser.Scene, key: string) => scene.textures.get(key).getSourceImage() as CanvasImageSource;
 
 function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number) {
   const tex = scene.textures.createCanvas(key, w, h);
@@ -73,58 +39,22 @@ function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number) {
   return tex;
 }
 
-/** A 16x16 block texture multiplied by a color, keeping its transparency (Minecraft's biome tint). */
-function tinted(scene: Phaser.Scene, texture: string, color: string, cache: Map<string, HTMLCanvasElement>) {
-  const id = `${texture}|${color}`;
-  let canvas = cache.get(id);
-  if (!canvas) {
-    canvas = document.createElement('canvas');
-    canvas.width = 16;
-    canvas.height = 16;
-    const ctx = canvas.getContext('2d')!;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(source(scene, blockKey(texture)), 0, 0, 16, 16);
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 16, 16);
-    ctx.globalCompositeOperation = 'destination-in'; // restore the texture's transparent pixels
-    ctx.drawImage(source(scene, blockKey(texture)), 0, 0, 16, 16);
-    cache.set(id, canvas);
-  }
-  return canvas;
-}
-
-function drawTile(
-  scene: Phaser.Scene,
-  ctx: CanvasRenderingContext2D,
-  entry: LegendEntry,
-  x: number,
-  y: number,
-  ts: number,
-  cache: Map<string, HTMLCanvasElement>,
-) {
-  if (typeof entry === 'string') {
-    ctx.drawImage(source(scene, blockKey(entry)), x, y, ts, ts);
-  } else if ('color' in entry) {
-    ctx.fillStyle = entry.color;
-    ctx.fillRect(x, y, ts, ts);
-  } else {
-    const img = entry.tint ? tinted(scene, entry.texture, entry.tint, cache) : source(scene, blockKey(entry.texture));
-    ctx.drawImage(img, x, y, ts, ts);
-  }
+function drawTile(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, entry: LegendEntry, x: number, y: number, ts: number) {
+  const frame = scene.textures.getFrame(sheetKey(entry.sheet), entry.frame);
+  if (!frame) return; // sheet failed to load (reported as missing)
+  ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, x, y, ts, ts);
 }
 
 /** Draws each layer's tile grid into one texture (one draw call per layer instead of hundreds of tiles). */
 export function bakeLayers(scene: Phaser.Scene, world: WorldDef): void {
   const ts = world.tileSize;
-  const cache = new Map<string, HTMLCanvasElement>();
   for (const layer of world.layers) {
     const tex = canvasTexture(scene, layerKey(layer.id), layer.tiles[0].length * ts, layer.tiles.length * ts);
     const ctx = tex.context;
     layer.tiles.forEach((line, row) => {
       [...line].forEach((ch, col) => {
         const entry = world.legend[ch];
-        if (entry) drawTile(scene, ctx, entry, col * ts, row * ts, ts, cache); // '.' stays empty
+        if (entry) drawTile(scene, ctx, entry, col * ts, row * ts, ts); // '.' stays empty
       });
     });
     if (layer.shade) {

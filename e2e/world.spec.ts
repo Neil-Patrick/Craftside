@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { enterWorld, hasHorizontalOverflow, state, trackProblems, WIDTHS } from './helpers';
 
-const WORLD_HEIGHT_PX = 128; // 8 tiles x 16px, see src/data/world.json
+const WORLD_HEIGHT_PX = 144; // 9 tiles x 16px, see src/data/world.json
 
 test.describe('world', () => {
   test('loads with textures, no errors, focus moves to the world', async ({ page }) => {
@@ -19,12 +19,12 @@ test.describe('world', () => {
     expect(problems).toEqual([]);
   });
 
-  test('parallax: far layer slower, near layer faster than the player', async ({ page }, testInfo) => {
+  test('parallax: backdrop layers slower than the ground', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     const s = await state(page);
     const scroll = Object.fromEntries(s.layers.map((l) => [l.id, l.scroll]));
-    expect(scroll).toEqual({ clouds: 0.1, 'mountains-far': 0.2, mountain: 0.35, hills: 0.6, main: 1, front: 1.2 });
+    expect(scroll).toEqual({ clouds: 0.1, 'mountains-far': 0.2, mountain: 0.35, hills: 0.6, main: 1 });
     await page.keyboard.down('d');
     await expect.poll(async () => (await state(page)).scrollX, { timeout: 5_000 }).toBeGreaterThan(40);
     await page.keyboard.up('d');

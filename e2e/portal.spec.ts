@@ -96,6 +96,7 @@ test.describe('portal', () => {
     await enterWorld(page);
     const s = await state(page);
     expect(s.portalAnimating).toBe(false);
+    expect(s.portalFrame).toBe(0);
     expect(s.portalSparks).toBe(false);
     expect(s.layers.every((l) => l.scroll === 1 && l.offset === 0)).toBe(true);
     await page.getByRole('button', { name: 'Enter portal' }).click();

@@ -16,10 +16,9 @@ import {
   bakeLayers,
   composeGlow,
   composeSpark,
-  createFallbacks,
   layerKey,
-  preloadBackdrop,
-  preloadTextures,
+  preloadWorldArt,
+  trackLoadErrors,
   type TextureLoadState,
 } from './textures';
 
@@ -65,8 +64,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   preload(): void {
-    preloadTextures(this, this.textureState);
-    preloadBackdrop(this, WORLD);
+    trackLoadErrors(this, this.textureState);
+    preloadWorldArt(this, WORLD);
     this.sounds.preload();
     this.load.spritesheet(this.character.id, asset(this.character.sheet), {
       frameWidth: SPRITE.frameWidth,
@@ -75,7 +74,6 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
-    createFallbacks(this, this.textureState.missing);
     this.sounds.reportMissing();
     const ts = WORLD.tileSize;
     const { width } = worldSize(WORLD);

@@ -11,6 +11,7 @@
     "dev": "vite",
     "textures": "node scripts/extract-textures.mjs",
     "characters": "node scripts/make-characters.mjs",
+    "ground": "node scripts/make-ground.mjs",
     "prebuild": "node scripts/extract-textures.mjs --check",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

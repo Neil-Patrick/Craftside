@@ -49,8 +49,12 @@ export function createCanvas(width, height) {
     data[i + 2] = parseInt(hex.slice(5, 7), 16);
     data[i + 3] = 255;
   };
+  const clear = (x, y) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    data.fill(0, (y * width + x) * 4, (y * width + x) * 4 + 4);
+  };
   const rect = (x, y, w, h, hex) => {
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) set(xx, yy, hex);
   };
-  return { width, height, data, set, rect, toPng: () => encodePng(width, height, data) };
+  return { width, height, data, set, clear, rect, toPng: () => encodePng(width, height, data) };
 }

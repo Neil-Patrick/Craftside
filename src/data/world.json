@@ -1,30 +1,36 @@
 {
-  "$comment": "Outdoor side view. backdrop: our own painted images, drawn far to near behind the tile layers (480x160, ground line at y=112): fixed ones stay put sideways (viewX: share of the view width, centerY: in world px); the others repeat sideways and scroll at their scroll factor; drift: px per second (off under reduced motion). layers: tile grids, one character per 16px tile using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: a texture name, or { texture, tint } (multiplied, for grayscale grass and leaves), or { color }. The main layer sets the world size; the player walks on top of floorRow. Props: the portal's inner area (col, row = its top-left tile).",
+  "$comment": "Outdoor side view. backdrop: our own painted images, drawn far to near behind the tile layers (480x160, ground line at y=112): fixed ones stay put sideways (viewX: share of the view width, centerY: in world px); the others repeat sideways and scroll at their scroll factor; drift: px per second (off under reduced motion). sheets: our own 16px tilesets (ground.png is drawn by scripts/make-ground.mjs). layers: tile grids, one character per 16px tile using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: { sheet, frame } (one of our tiles). The main layer sets the world size; the player walks on top of floorRow. Props: the portal's opening (col, row = its top-left tile); frame: our archway image, one tile larger on every side; swirl: one row of frames the size of the opening.",
   "tileSize": 16,
   "floorRow": 7,
   "spawnCol": 3,
+  "sheets": {
+    "ground": "assets/world/ground.png"
+  },
   "legend": {
-    "g": "grass_block_side",
-    "X": "obsidian",
-    "L": "oak_log",
-    "F": {
-      "texture": "oak_leaves",
-      "tint": "#77ab2f"
+    "g": {
+      "sheet": "ground",
+      "frame": 0
     },
-    ",": {
-      "texture": "short_grass",
-      "tint": "#9ef26b"
+    "G": {
+      "sheet": "ground",
+      "frame": 1
     },
-    "T": {
-      "texture": "tall_grass_bottom",
-      "tint": "#9ef26b"
+    "H": {
+      "sheet": "ground",
+      "frame": 2
     },
-    "t": {
-      "texture": "tall_grass_top",
-      "tint": "#9ef26b"
+    "d": {
+      "sheet": "ground",
+      "frame": 3
     },
-    "r": "poppy",
-    "y": "dandelion"
+    "e": {
+      "sheet": "ground",
+      "frame": 4
+    },
+    "f": {
+      "sheet": "ground",
+      "frame": 5
+    }
   },
   "backdrop": [
     {
@@ -67,27 +73,14 @@
       "scroll": 1,
       "tiles": [
         "................................................",
-        ".....FFF...............FFF...........FFF........",
-        "....FFFFF..XXXX.......FFFFF.........FFFFF.......",
-        "....FFLFF..X..X.......FFLFF.........FFLFF.......",
-        "......L....X..X.........L.............L.........",
-        "......L....X..X.t.......L....t........L..t......",
-        ".,..r.L..,.XXXX.T.y.,...L..r.T.,.y.,..L..T.r.,..",
-        "gggggggggggggggggggggggggggggggggggggggggggggggg"
-      ]
-    },
-    {
-      "id": "front",
-      "scroll": 1.2,
-      "tiles": [
-        "..........................................................",
-        "..........................................................",
-        "..........................................................",
-        "..........................................................",
-        "..........................................................",
-        ".......t.................t.................t.......t......",
-        "..,....T...,........,....T....,.......,....T...,...T..,...",
-        ".........................................................."
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................",
+        "................................................",
+        "GgGGggHggggGGHGGgHHgHGGgGGgGgggHgggGGgHHgGHgHgGH",
+        "edeeddefedddefffddddeedfeeeddddffddfeefedfefdedf"
       ]
     }
   ],
@@ -99,7 +92,9 @@
       "row": 3,
       "width": 2,
       "height": 3,
-      "label": "Nether portal"
+      "label": "Nether portal",
+      "frame": "assets/portal/portal-frame.png",
+      "swirl": "assets/portal/portal-swirl.png"
     }
   ]
 }

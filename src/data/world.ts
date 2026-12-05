@@ -1,18 +1,25 @@
 // Typed access to world.json. Edit the JSON to change the world; this file only describes its shape.
 import data from './world.json';
 
-/** A texture name, a tinted texture (grayscale grass and leaves), or a plain color block (clouds). */
-export type LegendEntry = string | { texture: string; tint?: string } | { color: string };
+/** One frame of our own tileset (see sheets). */
+export interface LegendEntry {
+  sheet: string;
+  frame: number;
+}
 
 export interface PortalDef {
   id: string;
   type: 'portal';
-  /** Top-left tile of the portal's inner area (inside the obsidian frame). */
+  /** Top-left tile of the portal's opening (inside the frame). */
   col: number;
   row: number;
   width: number;
   height: number;
   label: string;
+  /** Our archway image: one tile larger than the opening on every side. */
+  frame: string;
+  /** Swirl animation: one row of frames, each the size of the opening. */
+  swirl: string;
 }
 
 /** Anything that scrolls with parallax: scroll 1 moves with the player; below 1 is farther away, above 1 nearer. */
@@ -41,6 +48,8 @@ export interface WorldDef {
   tileSize: number;
   floorRow: number;
   spawnCol: number;
+  /** Our own 16px tilesets (one row of frames), by id: image path under public/. */
+  sheets: Record<string, string>;
   legend: Record<string, LegendEntry>;
   backdrop: BackdropDef[];
   layers: LayerDef[];
