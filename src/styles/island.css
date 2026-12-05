@@ -96,8 +96,24 @@
   grid-area: 3 / 2;
 }
 
+/* Jump: bottom right, under the other thumb. */
+.island-jump {
+  position: absolute;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  display: none;
+  min-width: calc(var(--touch-control-size) * 1.5);
+  min-height: calc(var(--touch-control-size) * 1.5);
+}
+
 @media (pointer: coarse) {
   .island-dpad {
     display: grid;
+  }
+
+  .island-jump {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }

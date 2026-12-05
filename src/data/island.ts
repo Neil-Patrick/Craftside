@@ -39,10 +39,12 @@ export const ISLAND = {
     spawnFromPortal: 4,
     speed: 4.3, // blocks per second (about Minecraft's walking speed)
     turnRate: 12, // how fast the model turns toward where it walks (per second)
-    stepEase: 14, // how fast the model follows a step up or a drop (per second)
+    stepEase: 14, // how fast the model follows a step up stairs (per second)
+    gravity: 32, // blocks per second², about Minecraft's
+    jumpSpeed: 9, // blocks per second upward: a jump of about 1.25 blocks, onto one full block
     crossFade: 0.2, // seconds between Idle and Walk
     selfLight: 0.3, // the skin glows a little (emissive), so the character reads at night without an extra light
-    body: { radius: 0.3, height: 1.8, stepUp: 1 }, // stepUp 1: auto-jump onto single blocks, no jump button
+    body: { radius: 0.3, height: 1.8, stepUp: 0.5 }, // stepUp 0.5: stairs and slabs without jumping; full blocks need Space
   },
 
   camera: {
@@ -63,8 +65,7 @@ export const ISLAND = {
     collisionStep: 0.2,
     collisionMargin: 0.35,
     collisionNear: 0.8,
-    /** Q / R: radians per press. +/-: zoom factor per press. */
-    keyStep: Math.PI / 16,
+    /** + / -: zoom factor per press. (Turning is by dragging only.) */
     zoomStep: 1.2,
   },
 

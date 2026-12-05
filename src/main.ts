@@ -117,35 +117,37 @@ function returnThroughPortal(): void {
 }
 must('#portal-back').addEventListener('click', returnThroughPortal);
 
-// Keys behind the portal: Esc goes back; W/A/S/D or arrows walk (held); Q/R turn the camera, +/- zoom.
-type Held = 'forward' | 'back' | 'left' | 'right';
-const WALK: Record<string, Held> = {
+// Keys behind the portal, listened to on the whole document so they keep working wherever focus is (and a
+// key released after a click on the 3D view is never missed): Esc goes back; W/A/S/D or arrows walk (held);
+// Space jumps (held: keeps hopping); +/- zoom. Turning the camera is by dragging.
+type Held = 'forward' | 'back' | 'left' | 'right' | 'jump';
+const HELD: Record<string, Held> = {
   w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back',
   a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right',
+  ' ': 'jump',
 };
-const CAMERA: Record<string, () => void> = {
-  q: () => island?.turn(-1),
-  r: () => island?.turn(1),
-  '+': () => island?.zoom(1),
-  '=': () => island?.zoom(1),
-  '-': () => island?.zoom(-1),
-};
-portalScreen.addEventListener('keydown', (e) => {
+const ZOOM: Record<string, number> = { '+': 1, '=': 1, '-': -1 };
+/** Space on a focused button presses that button, as everywhere else. */
+const isControl = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('button, a, input, select, textarea');
+
+document.addEventListener('keydown', (e) => {
+  if (portalScreen.hidden) return;
   if (e.key === 'Escape') {
     returnThroughPortal();
     return;
   }
   if (!island || e.altKey || e.ctrlKey || e.metaKey) return;
   const key = e.key.toLowerCase();
-  const walk = WALK[key];
-  if (walk) virtualInput[walk] = true;
-  else if (CAMERA[key]) CAMERA[key]();
+  const held = HELD[key];
+  if (held === 'jump' && isControl(e.target)) return;
+  if (held) virtualInput[held] = true;
+  else if (ZOOM[key]) island.zoom(ZOOM[key]);
   else return;
   e.preventDefault();
 });
-portalScreen.addEventListener('keyup', (e) => {
-  const walk = WALK[e.key.toLowerCase()];
-  if (walk) virtualInput[walk] = false;
+document.addEventListener('keyup', (e) => {
+  const held = HELD[e.key.toLowerCase()];
+  if (held) virtualInput[held] = false;
 });
 
 async function enterWorld(character: CharacterDef): Promise<void> {

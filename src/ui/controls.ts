@@ -1,12 +1,12 @@
 import { virtualInput } from '../input-state';
 
 const NUDGE_MS = 250;
-const MOVES = ['left', 'right', 'forward', 'back'] as const;
+const MOVES = ['left', 'right', 'forward', 'back', 'jump'] as const;
 
 /**
- * On-screen movement buttons ([data-move] = left, right, forward or back; shown on touch screens by CSS).
- * Press and hold to walk. A click without a pointer (keyboard or screen reader
- * activation) walks a short step instead.
+ * On-screen movement buttons ([data-move] = left, right, forward, back or jump; shown on touch screens by CSS).
+ * Press and hold to walk (or keep hopping). A click without a pointer (keyboard or screen reader
+ * activation) walks a short step (or jumps once) instead.
  */
 export function mountTouchControls(root: HTMLElement): void {
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-move]')) {

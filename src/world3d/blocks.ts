@@ -1,22 +1,35 @@
 import * as THREE from 'three';
 
-// Block cells are whole units: cell (x, y, z) is the cube centered on those integers, so its top is y + 0.5.
-const OFFSET = 512; // cell coordinates from -512 to 511 per axis
-const pack = (x: number, y: number, z: number) => ((x + OFFSET) * 1024 + (y + OFFSET)) * 1024 + (z + OFFSET);
-const MAX_DROP = 64; // cells scanned downward before a column counts as empty (the void)
+// The grid works in half blocks, so stairs and slabs are exact: half-cell index k covers [k / 2, (k + 1) / 2]
+// on each axis. Block boundaries in the export sit at n + 0.5, which are half-cell boundaries too.
+const RES = 2; // half-cells per block
+const OFFSET = 1024; // half-cell indices from -1024 to 1023 per axis (±512 blocks)
+const SPAN = 2048;
+const pack = (x: number, y: number, z: number) => ((x + OFFSET) * SPAN + (y + OFFSET)) * SPAN + (z + OFFSET);
+const cell = (v: number) => Math.floor(v * RES);
+const MAX_DROP = 64 * RES; // half-cells scanned downward before a column counts as empty (the void)
+/** Samples across each face at most this far apart (well under a half-cell, so none is skipped). */
+const SAMPLE = 0.2;
+/** Samples move this far behind the face (into the solid side) and inward from the face's edges. */
+const INSET = 0.01;
 
 /**
- * Which cells of the island hold a solid block, rebuilt from the exported meshes: every face belongs to
- * the block behind it (face center minus half a unit along its normal). The export only has visible
- * faces, so the inside of the island is hollow here: movement only ever stands on the first block below.
+ * Which half-cells of the island are solid, rebuilt from the exported meshes. The export merges faces into
+ * large quads, so every triangle is sampled across its whole area: each sample marks the half-cell just
+ * behind the face. The export only has visible faces, so the inside of the island stays hollow; the
+ * surface has no holes, so movement only ever stands on the first surface below.
  */
 export class BlockGrid {
   private readonly cells = new Set<number>();
 
   constructor(root: THREE.Object3D, isSolid: (materialName: string) => boolean) {
     const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
     const n = new THREE.Vector3();
     const v = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    const p = new THREE.Vector3();
     const normalMatrix = new THREE.Matrix3();
     root.updateMatrixWorld(true);
     root.traverse((obj) => {
@@ -34,42 +47,55 @@ export class BlockGrid {
         const mat = materials[group.materialIndex ?? 0];
         if (!mat || !isSolid(mat.name)) continue;
         for (let t = group.start; t < group.start + group.count; t += 3) {
-          a.set(0, 0, 0);
+          const at = (k: number) => (index ? index.getX(t + k) : t + k);
+          a.fromBufferAttribute(pos, at(0)).applyMatrix4(obj.matrixWorld);
+          b.fromBufferAttribute(pos, at(1)).applyMatrix4(obj.matrixWorld);
+          c.fromBufferAttribute(pos, at(2)).applyMatrix4(obj.matrixWorld);
           n.set(0, 0, 0);
-          for (let k = 0; k < 3; k++) {
-            const i = index ? index.getX(t + k) : t + k;
-            a.add(v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld));
-            n.add(v.fromBufferAttribute(nor, i));
+          for (let k = 0; k < 3; k++) n.add(v.fromBufferAttribute(nor, at(k)));
+          n.applyMatrix3(normalMatrix).normalize();
+          center.copy(a).add(b).add(c).divideScalar(3);
+          const steps = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / SAMPLE));
+          for (let i = 0; i <= steps; i++) {
+            for (let j = 0; j <= steps - i; j++) {
+              // a + (b - a) i/s + (c - a) j/s, nudged toward the middle (edges on block boundaries
+              // must not spill into the neighbor) and behind the face.
+              p.copy(a).addScaledVector(v.subVectors(b, a), i / steps).addScaledVector(v.subVectors(c, a), j / steps);
+              const d = p.distanceTo(center);
+              if (d > INSET) p.addScaledVector(v.subVectors(center, p), INSET / d);
+              p.addScaledVector(n, -INSET);
+              this.cells.add(pack(cell(p.x), cell(p.y), cell(p.z)));
+            }
           }
-          a.divideScalar(3).addScaledVector(n.applyMatrix3(normalMatrix).normalize(), -0.5);
-          this.cells.add(pack(Math.round(a.x), Math.round(a.y), Math.round(a.z)));
         }
       }
     });
   }
 
+  /** Number of solid half-cells. */
   get size(): number {
     return this.cells.size;
   }
 
-  solid(x: number, y: number, z: number): boolean {
-    return this.cells.has(pack(x, y, z));
+  /** True when the point (world units) is inside a solid half-cell. */
+  solidAt(x: number, y: number, z: number): boolean {
+    return this.cells.has(pack(cell(x), cell(y), cell(z)));
   }
 
-  /** Height of the first block top at or below `maxY` in the column containing (x, z); null over the void. */
+  /** Height of the first surface at or below `maxY` in the column containing (x, z); null over the void. */
   groundAt(x: number, z: number, maxY: number): number | null {
-    const cx = Math.round(x);
-    const cz = Math.round(z);
-    const start = Math.floor(maxY - 0.5 + 1e-4);
-    for (let y = start; y > start - MAX_DROP; y--) if (this.solid(cx, y, cz)) return y + 0.5;
+    const cx = cell(x);
+    const cz = cell(z);
+    const start = Math.floor(maxY * RES + 1e-4) - 1; // the highest half-cell whose top is at or below maxY
+    for (let y = start; y > start - MAX_DROP; y--) if (this.cells.has(pack(cx, y, cz))) return (y + 1) / RES;
     return null;
   }
 
-  /** True when no block overlaps the vertical span [bottom, top] in the column containing (x, z). */
+  /** True when no solid half-cell overlaps the vertical span (bottom, top) in the column containing (x, z). */
   clear(x: number, z: number, bottom: number, top: number): boolean {
-    const cx = Math.round(x);
-    const cz = Math.round(z);
-    for (let y = Math.floor(bottom - 0.5) + 1; y <= Math.ceil(top + 0.5) - 1; y++) if (this.solid(cx, y, cz)) return false;
+    const cx = cell(x);
+    const cz = cell(z);
+    for (let y = Math.floor(bottom * RES); y < Math.ceil(top * RES); y++) if (this.cells.has(pack(cx, y, cz))) return false;
     return true;
   }
 }
@@ -77,6 +103,7 @@ export class BlockGrid {
 export interface Body {
   radius: number;
   height: number;
+  /** Highest ledge walked onto without jumping (stairs and slabs). */
   stepUp: number;
 }
 
@@ -87,19 +114,21 @@ const CORNERS = [
   [1, 1],
 ] as const;
 
-/**
- * Where the feet end up when standing at (x, z) after coming from height `feet`: the highest ground under
- * the body's four corners, at most `stepUp` higher; null when blocked (wall, low ceiling, void edge).
- */
-export function standAt(grid: BlockGrid, body: Body, x: number, z: number, feet: number): number | null {
+/** Highest ground under the body's four corners, at or below `maxY`; null when a corner is over the void. */
+export function groundUnder(grid: BlockGrid, body: Body, x: number, z: number, maxY: number): number | null {
   let ground = -Infinity;
   for (const [sx, sz] of CORNERS) {
-    const g = grid.groundAt(x + sx * body.radius, z + sz * body.radius, feet + body.stepUp);
-    if (g === null) return null; // a corner over the void: stay on the island
+    const g = grid.groundAt(x + sx * body.radius, z + sz * body.radius, maxY);
+    if (g === null) return null;
     if (g > ground) ground = g;
   }
-  for (const [sx, sz] of CORNERS) {
-    if (!grid.clear(x + sx * body.radius, z + sz * body.radius, ground + 0.01, ground + body.height)) return null;
-  }
   return ground;
+}
+
+/** True when the body fits with its feet at `feet` (nothing solid from just above the feet to the head). */
+export function fits(grid: BlockGrid, body: Body, x: number, z: number, feet: number): boolean {
+  for (const [sx, sz] of CORNERS) {
+    if (!grid.clear(x + sx * body.radius, z + sz * body.radius, feet + 0.01, feet + body.height)) return false;
+  }
+  return true;
 }

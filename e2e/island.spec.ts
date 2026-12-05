@@ -6,6 +6,10 @@ import { enterWorld, hasHorizontalOverflow, islandState, openIsland, smallTouchT
 
 const island = async (page: Page): Promise<IslandState> => (await islandState(page))!;
 const moved = (a: IslandState['character'], b: IslandState['character']) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Standing heights are block tops, stairs and slabs: whole or half blocks. */
+const onSurface = (y: number) => Math.abs(y * 2 - Math.round(y * 2)) < 1e-6;
+/** Software WebGL under parallel load can drop to a few frames per second; game time then runs slow. */
+const GAME_TIME = { timeout: 30_000 };
 
 test.describe('island', () => {
   test.setTimeout(120_000); // two WebGL contexts in software rendering
@@ -27,13 +31,24 @@ test.describe('island', () => {
     expect(s.lights).toBeLessThanOrEqual(10); // each point light costs on every pixel
     expect(s.blocks).toBeGreaterThan(1000);
     expect(s.character.animation).toBe('Idle');
-    expect((((s.character.y % 1) + 1) % 1)).toBeCloseTo(0.5); // standing on top of a block (block tops are at n + 0.5)
+    expect(onSurface(s.character.y)).toBe(true);
+    expect(s.character.airborne).toBe(false);
     await page.screenshot({ path: 'test-results/screenshots/island.png' });
 
-    // Q/R turn the camera; walking keys never reach the side-scroller here.
-    await page.keyboard.press('r');
-    await page.keyboard.press('r');
+    // Dragging turns the camera and focuses the 3D view; walking keys keep working after the click
+    // (they used to be lost with focus) and stop on release. They never reach the side-scroller here.
+    const canvas = page.locator('#island-view canvas');
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 200, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
     await expect.poll(async () => (await island(page)).cameraAzimuth).not.toBeCloseTo(s.cameraAzimuth, 2);
+    await expect(canvas).toBeFocused();
+    await page.keyboard.down('d');
+    await expect.poll(async () => (await island(page)).character.animation, GAME_TIME).toBe('Walk');
+    await page.keyboard.up('d');
+    await expect.poll(async () => (await island(page)).character.animation, GAME_TIME).toBe('Idle');
     expect((await state(page)).portalState).toBe('away');
 
     await page.keyboard.press('Escape');
@@ -49,7 +64,7 @@ test.describe('island', () => {
     expect(problems).toEqual([]);
   });
 
-  test('walking: W walks toward the table and climbs, the portal is a wall, Idle when stopped', async ({ page }, testInfo) => {
+  test('walking: W and Space climb toward the table, the portal is a wall, Idle when stopped', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await openIsland(page);
@@ -57,9 +72,13 @@ test.describe('island', () => {
 
     await page.keyboard.down('w');
     await expect.poll(async () => (await island(page)).character.animation).toBe('Walk');
-    // The island rises toward the table: single blocks are stepped up automatically.
+    // The island rises toward the table in full blocks: no auto-jump, so holding Space hops up them.
+    await page.keyboard.down(' ');
     await expect.poll(async () => (await island(page)).character.y, { timeout: 60_000 }).toBeGreaterThan(start.y + 1);
+    await page.keyboard.up(' ');
     await page.keyboard.up('w');
+    await expect.poll(async () => (await island(page)).character.airborne, GAME_TIME).toBe(false);
+    expect(onSurface((await island(page)).character.y)).toBe(true);
     await expect.poll(async () => (await island(page)).character.animation).toBe('Idle');
     await page.screenshot({ path: 'test-results/screenshots/island-walk.png' });
 
@@ -73,6 +92,28 @@ test.describe('island', () => {
     expect(moved(before, after)).toBeGreaterThan(1);
     expect(after.y).toBeGreaterThanOrEqual(start.y); // never dropped off the island (its lowest walkable ring)
     expect(after.z).toBeGreaterThanOrEqual(-16.5 + 0.3 - 0.01); // still on the island
+  });
+
+  test('Space jumps and lands; Space on a focused button presses the button instead', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    await enterWorld(page);
+    await openIsland(page);
+    const start = (await island(page)).character;
+    let highest = start.y;
+    await page.keyboard.down(' ');
+    await expect
+      .poll(async () => {
+        highest = Math.max(highest, (await island(page)).character.y);
+        return highest;
+      }, GAME_TIME)
+      .toBeGreaterThan(start.y + 0.3);
+    await page.keyboard.up(' ');
+    await expect.poll(async () => (await island(page)).character.airborne, GAME_TIME).toBe(false);
+    expect((await island(page)).character.y).toBeCloseTo(start.y); // landed where it stood
+
+    await page.getByRole('button', { name: 'Back through the portal' }).focus();
+    await page.keyboard.press(' ');
+    await expect(page.locator('#portal-screen')).toBeHidden();
   });
 
   test('going back before it finished loading leaves nothing behind', async ({ page }) => {
@@ -110,6 +151,20 @@ test.describe('island', () => {
     expect((await island(page)).character.animation).toBe('Walk');
     await forward.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     await expect.poll(async () => (await island(page)).character.animation).toBe('Idle');
+
+    // Jump: a large touch button; holding it jumps.
+    const jump = page.getByRole('button', { name: 'Jump' });
+    await expect(jump).toBeVisible();
+    const ground = (await island(page)).character.y;
+    let highest = ground;
+    await jump.dispatchEvent('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: false });
+    await expect
+      .poll(async () => {
+        highest = Math.max(highest, (await island(page)).character.y);
+        return highest;
+      }, { timeout: 30_000 })
+      .toBeGreaterThan(ground + 0.3);
+    await jump.dispatchEvent('pointerup', { pointerId: 2, pointerType: 'touch', isPrimary: false });
     await page.screenshot({ path: 'test-results/screenshots/island-mobile.png' });
   });
 });

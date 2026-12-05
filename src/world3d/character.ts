@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { ISLAND } from '../data/island';
-import { standAt, type BlockGrid } from './blocks';
+import { fits, groundUnder, type BlockGrid } from './blocks';
 
-/** Held movement directions (keyboard and touch d-pad), relative to the camera. */
+/** Held movement directions (keyboard and touch d-pad), relative to the camera, and jump (held: keeps hopping). */
 export interface MoveInput {
   forward: boolean;
   back: boolean;
   left: boolean;
   right: boolean;
+  jump: boolean;
 }
 
 type Anim = 'Idle' | 'Walk';
@@ -34,8 +35,9 @@ function fixMaterials(root: THREE.Object3D): void {
 }
 
 /**
- * The chosen character on the island: walks where the camera looks (W = away from the camera),
- * steps up single blocks, drops down any height, never walks off the island or through blocks.
+ * The chosen character on the island: walks where the camera looks (W = away from the camera), walks up
+ * stairs and slabs (half blocks), jumps onto full blocks, falls with gravity, never walks off the island
+ * or through blocks.
  */
 export class Character {
   readonly root: THREE.Object3D;
@@ -46,6 +48,8 @@ export class Character {
   private current: Anim | null = null;
   private facing = 0;
   private reduced = false;
+  private velocityY = 0;
+  private grounded = true;
   private readonly forward = new THREE.Vector3();
   private readonly right = new THREE.Vector3();
   private readonly move = new THREE.Vector3();
@@ -112,30 +116,67 @@ export class Character {
     if (walking) {
       this.move.normalize().multiplyScalar(C.speed * dt);
       // One axis at a time, so the character slides along walls instead of sticking.
-      const { x, z } = this.position;
-      const feetX = standAt(this.grid, C.body, x + this.move.x, z, this.position.y);
-      if (feetX !== null) {
-        this.position.x += this.move.x;
-        this.position.y = feetX;
-      }
-      const feetZ = standAt(this.grid, C.body, this.position.x, z + this.move.z, this.position.y);
-      if (feetZ !== null) {
-        this.position.z += this.move.z;
-        this.position.y = feetZ;
-      }
+      this.stepTo(this.position.x + this.move.x, this.position.z);
+      this.stepTo(this.position.x, this.position.z + this.move.z);
       const target = Math.atan2(this.move.x, this.move.z); // the model faces +Z
       const turn = Math.atan2(Math.sin(target - this.facing), Math.cos(target - this.facing));
       this.facing += this.reduced ? turn : turn * Math.min(1, C.turnRate * dt);
     }
+    this.fall(dt, input.jump);
     this.play(walking ? 'Walk' : 'Idle');
 
-    // The model follows the feet: instantly sideways, eased up and down (steps and drops).
+    // The model follows the feet: instantly sideways and in the air, eased up stairs.
     this.root.position.x = this.position.x;
     this.root.position.z = this.position.z;
     const dy = this.position.y - this.root.position.y;
-    this.root.position.y += this.reduced ? dy : dy * Math.min(1, C.stepEase * dt);
+    this.root.position.y += this.reduced || !this.grounded || dy < 0 ? dy : dy * Math.min(1, C.stepEase * dt);
     this.root.rotation.y = this.facing;
     this.mixer.update(dt);
+  }
+
+  /** Moves sideways to (x, z) if the body fits there: onto ground at most stepUp higher when standing. */
+  private stepTo(x: number, z: number): void {
+    const { body } = ISLAND.character;
+    const feet = this.position.y;
+    const ground = groundUnder(this.grid, body, x, z, feet + (this.grounded ? body.stepUp : 0));
+    if (ground === null) return; // a corner over the void: stay on the island
+    const stand = this.grounded ? Math.max(ground, feet) : feet;
+    if (!fits(this.grid, body, x, z, stand)) return; // wall, too high a ledge, or a low ceiling
+    this.position.x = x;
+    this.position.z = z;
+    if (this.grounded) this.position.y = stand; // up stairs; walking off a ledge starts a fall below
+  }
+
+  /** Jump (when standing), gravity, landing and ceilings. */
+  private fall(dt: number, jump: boolean): void {
+    const C = ISLAND.character;
+    const { x, z } = this.position;
+    // Search from a little above the feet: in the air the body may graze a ledge by fits()' 0.01 tolerance.
+    const ground = groundUnder(this.grid, C.body, x, z, this.position.y + 0.05) ?? this.position.y;
+    if (this.grounded && ground < this.position.y - 1e-3) this.grounded = false; // walked off a ledge
+    if (this.grounded && jump) {
+      this.grounded = false;
+      this.velocityY = C.jumpSpeed;
+    }
+    if (this.grounded) return;
+    // Exact for constant gravity, so the jump is just as high at any frame rate.
+    const next = this.position.y + this.velocityY * dt - 0.5 * C.gravity * dt * dt;
+    this.velocityY -= C.gravity * dt;
+    if (next > this.position.y && !fits(this.grid, C.body, x, z, next)) {
+      this.velocityY = 0; // head against a ceiling
+      return;
+    }
+    if (next <= ground) {
+      this.position.y = ground;
+      this.velocityY = 0;
+      this.grounded = true;
+    } else {
+      this.position.y = next;
+    }
+  }
+
+  get airborne(): boolean {
+    return !this.grounded;
   }
 
   dispose(): void {

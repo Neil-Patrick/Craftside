@@ -15,8 +15,6 @@ import { addLights } from './lights';
 import { fixMaterials } from './materials';
 
 export interface IslandView {
-  /** One key step: turn the camera around the character (+1 = to the right). */
-  turn(steps: number): void;
   /** One key step: zoom (+1 = closer). */
   zoom(steps: number): void;
   dispose(): void;
@@ -25,7 +23,7 @@ export interface IslandView {
 interface Options {
   /** The chosen character's 3D model (path relative to the site base). */
   characterModel: string;
-  /** Held movement directions, read every frame (keyboard and touch d-pad write into it). */
+  /** Held movement directions and jump, read every frame (keyboard and touch buttons write into it). */
   input: MoveInput;
   /** 0..1 while the models and textures load. */
   onProgress?: (share: number) => void;
@@ -121,15 +119,20 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.domElement.classList.add('island-canvas');
-  container.append(renderer.domElement);
+  const canvas = renderer.domElement;
+  canvas.classList.add('island-canvas');
+  // Focusable, and focused when dragged: focus must never fall back to <body>, where the island's keys would be lost.
+  canvas.tabIndex = -1;
+  const takeFocus = () => canvas.focus({ preventScroll: true });
+  canvas.addEventListener('pointerdown', takeFocus);
+  container.append(canvas);
 
   const C = ISLAND.camera;
   const camera = new THREE.PerspectiveCamera(C.fov, 1, 0.1, 400);
   const lookAt = (out: THREE.Vector3) => out.copy(character.root.position).setY(character.root.position.y + C.lookHeight);
 
-  // Third person: the camera orbits the character and follows it.
-  const controls = new OrbitControls(camera, renderer.domElement);
+  // Third person: the camera orbits the character and follows it (drag to turn, wheel to zoom).
+  const controls = new OrbitControls(camera, canvas);
   lookAt(controls.target);
   Object.assign(controls, {
     enablePan: false,
@@ -184,7 +187,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     ray.divideScalar(length);
     for (let t = C.collisionStep; t < length; t += C.collisionStep) {
       probe.copy(controls.target).addScaledVector(ray, t);
-      if (viewGrid.solid(Math.round(probe.x), Math.round(probe.y), Math.round(probe.z))) {
+      if (viewGrid.solidAt(probe.x, probe.y, probe.z)) {
         camera.position.copy(controls.target).addScaledVector(ray, Math.max(C.collisionNear, t - C.collisionMargin));
         return;
       }
@@ -239,22 +242,25 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         cameraAzimuth: current().theta,
         cameraDistance: current().radius,
         blocks: grid.size,
-        character: { x: character.position.x, y: character.position.y, z: character.position.z, animation: character.animation },
+        character: {
+          x: character.position.x,
+          y: character.position.y,
+          z: character.position.z,
+          animation: character.animation,
+          airborne: character.airborne,
+        },
       }),
     };
   }
 
   return {
-    turn: (steps) => {
-      const s = current();
-      place(s.theta + steps * C.keyStep, s.phi, s.radius);
-    },
     zoom: (steps) => {
       const s = current();
       place(s.theta, s.phi, s.radius / C.zoomStep ** steps);
     },
     dispose() {
       renderer.setAnimationLoop(null);
+      canvas.removeEventListener('pointerdown', takeFocus);
       character.dispose();
       observer.disconnect();
       stopMotion();
@@ -272,7 +278,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       });
       for (const t of textures) t.dispose();
       renderer.dispose();
-      renderer.domElement.remove();
+      canvas.remove();
       if (e2e) delete hook.__craftsideIsland;
     },
   };
