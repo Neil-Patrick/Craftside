@@ -1,6 +1,6 @@
 /* Loading screen (index.html #loader, hidden by src/ui/loader.ts): the logo is built block by block from the top
    (yellow) to the bottom (purple); each block lands with a small bounce and a puff of dust. Then a light sweeps
-   over it, and the wordmark's letters rise one by one.
+   over it.
    Around it: a pulsing glow, sparkles drifting up, now and then a shooting star. All of it stops under reduced
    motion. The styles are linked from the head so the logo is sized before any script runs. */
 .loader {
@@ -191,33 +191,7 @@
   }
 }
 
-.loader-word {
-  display: flex;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  line-height: var(--leading-tight);
-  color: var(--color-on-world);
-  text-shadow: var(--text-outline);
-}
-
-.loader-letter {
-  animation: loader-letter-rise var(--duration-loader-word) var(--ease-out)
-    calc(31 * var(--duration-loader-step) + var(--duration-loader-block) + var(--i) * var(--duration-loader-letter)) both;
-}
-
-@keyframes loader-letter-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.6em);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-:root[data-motion='reduce'] :is(.loader-logo rect, .loader-logo .loader-star, .loader-letter, .loader-glow) {
+:root[data-motion='reduce'] :is(.loader-logo rect, .loader-logo .loader-star, .loader-glow) {
   animation: none;
 }
 

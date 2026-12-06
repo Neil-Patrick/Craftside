@@ -106,12 +106,13 @@ test.describe('enchanting table', () => {
       expect(box.x, `dialog inside the view at ${width}px`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(await smallTouchTargets(page, '#enchanting'), `small targets at ${width}px`).toEqual([]);
-      // The tabs: beside the pages from 30rem (480px), above them on phones; the selected one meets the page.
+      // The tabs stand above the pages (the selected one meets them); the arrows lie under the pages, never over them.
       const tab = (await dialog(page).getByRole('tab', { name: 'Enchanting Table' }).boundingBox())!;
       const pagesBox = (await dialog(page).locator('.book-pages').boundingBox())!;
-      if (width >= 480) expect(Math.round(tab.x + tab.width), `side tab at ${width}px`).toBeGreaterThanOrEqual(Math.round(pagesBox.x));
-      else expect(Math.round(tab.y + tab.height), `top tab at ${width}px`).toBeGreaterThanOrEqual(Math.round(pagesBox.y));
-      expect(tab.x, `tab inside the book at ${width}px`).toBeLessThan(pagesBox.x + 4);
+      expect(Math.round(tab.y + tab.height), `tab meets the page at ${width}px`).toBeGreaterThanOrEqual(Math.round(pagesBox.y));
+      expect(tab.y, `tab above the page at ${width}px`).toBeLessThan(pagesBox.y);
+      const next = (await dialog(page).getByRole('button', { name: 'Next Page' }).boundingBox())!;
+      expect(next.y, `arrows under the pages at ${width}px`).toBeGreaterThanOrEqual(pagesBox.y + pagesBox.height);
       // The book stays inside the view (nothing cut off at the bottom); its pages scroll without a scrollbar.
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height, `dialog inside the view at ${width}px`).toBeLessThanOrEqual(800);

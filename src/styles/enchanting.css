@@ -68,7 +68,10 @@
   --color-slot-bg-selected: var(--color-paper-selected);
   --color-slot-border-selected: var(--color-paper-border-strong);
   --page-padding: var(--space-4);
-  --pages-left: var(--book-frame); /* where the pages start (the tabs stand left of them from 30rem) */
+  /* Focus in the book's colors: a paper band (seen on the leather) and an ink ring (seen on the paper). */
+  --focus-inner: var(--color-page);
+  --focus-outer: var(--color-ink-heading);
+  --focus-ring: 0 0 0 2px var(--focus-inner), 0 0 0 5px var(--focus-outer); /* re-read here: the root's is already computed */
 
   width: min(var(--dialog-max-width), calc(100vw - 2 * var(--space-3)));
   max-width: none;
@@ -116,10 +119,22 @@
   display: grid;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-top: var(--space-2); /* focused fields are not hidden under the strip */
   scrollbar-width: none;
   background: var(--color-page);
   outline: 2px solid var(--color-paper-border);
   outline-offset: -2px;
+}
+
+/* A strip of paper stays at the top while the pages scroll, so nothing is cut off right where the selected tab
+   joins the page (it would look clipped by the tab). It inherits the pages' background (the spine, when wide). */
+.book-pages::before {
+  content: '';
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: var(--space-2);
+  background: inherit;
 }
 
 .book-pages::-webkit-scrollbar {
@@ -152,14 +167,8 @@
   padding: var(--page-padding);
 }
 
-/* The last page leaves room under its last line for the arrows at the bottom. */
-.book-page:last-child {
-  padding-bottom: calc(var(--touch-target) + 2 * var(--space-3));
-}
-
 /* Tabs for the two spreads, like the creative inventory's: square, with a small block on each (CSS boxes).
-   Phones: in a row above the pages, Close at the right. From 30rem: in a column on the cover beside the pages'
-   left edge, Close above the pages. An unselected tab is dark leather, a little apart from the page; the
+   In a row above the pages, Close at the right. An unselected tab is dark leather, a little apart from the page; the
    selected one is paper and joins the page (it covers the page's edge where they meet). */
 .book-top {
   display: flex;
@@ -220,59 +229,6 @@
 @media (hover: none) {
   .book-tab:not(:focus-visible)::after {
     opacity: 0;
-  }
-}
-
-@media (min-width: 30rem) {
-  .enchanting {
-    --pages-left: calc(var(--book-frame) + var(--book-tab-size) + var(--space-1));
-  }
-
-  .enchanting[open] {
-    display: grid;
-    grid-template-columns: calc(var(--book-tab-size) + var(--space-1)) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .book-top {
-    display: contents;
-  }
-
-  .book-tabs {
-    grid-column: 1;
-    grid-row: 2;
-    flex-direction: column;
-    align-items: flex-end;
-    padding-top: var(--space-3);
-  }
-
-  .book-tab {
-    margin: 0 var(--space-1) 0 0;
-  }
-
-  .book-tab[aria-selected='true'] {
-    width: calc(var(--book-tab-size) + var(--space-1) + 2px);
-    height: var(--book-tab-size);
-    margin: 0 -2px 0 0;
-    border-bottom-color: var(--color-paper-border);
-    border-right-color: var(--color-page);
-  }
-
-  .book-tab[data-tip]::after {
-    top: 50%;
-    left: calc(100% + var(--space-2));
-    transform: translateY(-50%);
-  }
-
-  .book-close {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-  }
-
-  .book-pages {
-    grid-column: 2;
-    grid-row: 2;
   }
 }
 
@@ -368,7 +324,7 @@
 }
 
 /* Close (top right, beside the tabs), the scroll arrow (bottom center) and the page-turn arrows (bottom corners):
-   paper tabs; the arrows lie over the pages. */
+   paper tabs. The arrows stand in a strip on the cover under the pages, so they never cover the text. */
 :is(.book-close, .book-scroll, .book-turn) {
   flex: none;
   display: grid;
@@ -382,10 +338,12 @@
   cursor: pointer;
 }
 
-:is(.book-scroll, .book-turn) {
-  position: absolute;
-  z-index: 2;
-  bottom: calc(var(--book-frame) + var(--space-2));
+.book-bottom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin-top: var(--space-2);
+  min-height: var(--touch-target);
 }
 
 :is(.book-close, .book-scroll, .book-turn):hover {
@@ -398,23 +356,23 @@
   box-shadow: var(--focus-ring);
 }
 
-/* Phones: at the right of the tabs' row. */
+/* At the right of the tabs' row. */
 .book-close {
   margin-left: auto;
 }
 
-/* Centered under the pages (they start further right when the tabs stand beside them). */
-.book-scroll {
-  left: calc(50% + (var(--pages-left) - var(--book-frame)) / 2);
-  transform: translateX(-50%);
+.book-turn.is-prev {
+  grid-column: 1;
+  justify-self: start;
 }
 
-.book-turn.is-prev {
-  left: calc(var(--pages-left) + var(--space-2));
+.book-scroll {
+  grid-column: 2;
 }
 
 .book-turn.is-next {
-  right: calc(var(--book-frame) + var(--space-2));
+  grid-column: 3;
+  justify-self: end;
 }
 
 :is(.book-scroll, .book-turn)[hidden] {
@@ -446,8 +404,8 @@
   position: absolute;
   z-index: 1;
   top: calc(var(--book-frame) + var(--book-tab-size) + var(--space-3));
-  bottom: calc(var(--book-frame) + var(--space-2));
-  left: calc(var(--pages-left) + var(--space-1));
+  bottom: calc(var(--book-frame) + var(--touch-target) + 2 * var(--space-2));
+  left: calc(var(--book-frame) + var(--space-1));
   width: 3px;
   background: repeating-linear-gradient(to bottom, var(--color-ribbon) 0 var(--space-2), transparent var(--space-2) var(--space-3));
   pointer-events: none;
@@ -949,7 +907,7 @@
   }
 
   .book-page {
-    padding: var(--page-padding) var(--space-5) calc(var(--touch-target) + 2 * var(--space-3));
+    padding: var(--page-padding) var(--space-5) calc(var(--page-padding) + var(--space-6));
   }
 
   .book-page + .book-page {

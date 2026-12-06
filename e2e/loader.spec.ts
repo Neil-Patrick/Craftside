@@ -21,7 +21,7 @@ test.describe('loading screen', () => {
     await expect(loader.locator('svg rect')).toHaveCount(34);
     await expect(loader.locator('svg rect.loader-star')).toHaveCount(3);
     await expect(loader.locator('svg')).toHaveAttribute('aria-hidden', 'true');
-    await expect(loader.locator('.loader-word')).toHaveText('Craftside');
+    await expect(loader.locator('.loader-word')).toHaveCount(0); // the logo only, no wordmark
     await expect(loader.getByRole('progressbar')).toHaveCount(0); // no progress bar
 
     await expect(loader).toBeHidden({ timeout: 10_000 });
@@ -58,7 +58,7 @@ test.describe('loading screen', () => {
     await page.goto('/?e2e&loader');
     const loader = page.locator('#loader');
     await expect(loader).toBeVisible();
-    const names = await loader.locator('svg rect, svg path, .loader-letter, .loader-glow').evaluateAll((els) => els.map((e) => getComputedStyle(e).animationName));
+    const names = await loader.locator('svg rect, svg path, .loader-glow').evaluateAll((els) => els.map((e) => getComputedStyle(e).animationName));
     expect(new Set(names)).toEqual(new Set(['none']));
     const opacity = await loader.locator('svg rect').first().evaluate((e) => getComputedStyle(e).opacity);
     expect(opacity).toBe('1');

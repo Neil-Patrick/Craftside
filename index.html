@@ -97,7 +97,6 @@
         <span class="loader-sparkle" style="--x: 50%; --y: 85%; --d: 3100ms"></span>
         <span class="loader-sparkle" style="--x: 92%; --y: 80%; --d: 600ms"></span>
       </div>
-      <p class="loader-word" aria-hidden="true"><span class="loader-letter" style="--i: 0">C</span><span class="loader-letter" style="--i: 1">r</span><span class="loader-letter" style="--i: 2">a</span><span class="loader-letter" style="--i: 3">f</span><span class="loader-letter" style="--i: 4">t</span><span class="loader-letter" style="--i: 5">s</span><span class="loader-letter" style="--i: 6">i</span><span class="loader-letter" style="--i: 7">d</span><span class="loader-letter" style="--i: 8">e</span></p>
     </div>
     <div id="app">
       <!-- Phaser canvas: the world (sky, layers, player, portal, particles); also the title screen's backdrop -->
@@ -500,9 +499,12 @@
               </div>
             </div>
           </div>
-          <button type="button" class="book-turn is-prev" aria-label="Previous Page" data-turn="-1" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 0h1v8H5zM4 1h1v6H4zM3 2h1v4H3zM2 3h1v2H2z" fill="currentColor" /></svg></button>
-          <button type="button" class="book-turn is-next" aria-label="Next Page" data-turn="1"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h1v8H2zM3 1h1v6H3zM4 2h1v4H4zM5 3h1v2H5z" fill="currentColor" /></svg></button>
-          <button type="button" class="book-scroll" aria-controls="enchanting-pages" aria-label="Scroll Down" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 2h8v1H0zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3z" fill="currentColor" /></svg></button>
+          <!-- below the pages, on the cover: turn back, scroll, turn forward -->
+          <div class="book-bottom">
+            <button type="button" class="book-turn is-prev" aria-label="Previous Page" data-turn="-1" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 0h1v8H5zM4 1h1v6H4zM3 2h1v4H3zM2 3h1v2H2z" fill="currentColor" /></svg></button>
+            <button type="button" class="book-scroll" aria-controls="enchanting-pages" aria-label="Scroll Down" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 2h8v1H0zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3z" fill="currentColor" /></svg></button>
+            <button type="button" class="book-turn is-next" aria-label="Next Page" data-turn="1"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h1v8H2zM3 1h1v6H3zM4 2h1v4H4zM5 3h1v2H5z" fill="currentColor" /></svg></button>
+          </div>
         </dialog>
 
         <!-- Screen-reader announcements from the game (e.g. "Nether portal nearby") -->
