@@ -81,6 +81,17 @@
   font-size: var(--text-sm);
 }
 
+.island-clock {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+/* Empty until the island's clock is read (while loading). */
+.island-clock:has(time:empty) {
+  display: none;
+}
+
 .island-status {
   position: absolute;
   inset: auto var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));

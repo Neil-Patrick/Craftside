@@ -140,7 +140,8 @@ test.describe('island', () => {
     let s = await island(page);
     expect(s.book).toEqual({ near: false, open: 0 }); // closed while nobody is near
     expect(s.glyphsFlying).toBe(0); // no runes while it is closed
-    expect(s.floating).toBeGreaterThan(50); // candles, end rods and glass panes, each its own piece
+    expect(s.floating).toBeGreaterThan(50); // hanging candles, end rods and glass panes, each its own piece
+    expect(s.resting).toBeGreaterThan(0); // candles standing on the shelves stay put
 
     await teleport(page, ...BY_THE_TABLE);
     await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);
@@ -181,18 +182,23 @@ test.describe('island', () => {
     await page.screenshot({ path: 'test-results/screenshots/island-far.png' });
   });
 
-  test('lighting follows the island clock (?time overrides it)', async ({ page }, testInfo) => {
+  test('lighting follows the island clock, which is shown (?time overrides it)', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
     await enterWorld(page, 'Female builder', 'time=12:00');
     await openIsland(page);
     expect((await island(page)).timeOfDay).toEqual({ minutes: 720, phase: 'day' });
     await expect(page.locator('#island-view')).toHaveAttribute('aria-label', /in daylight/);
+    const clock = page.locator('#island-time');
+    await expect(clock).toHaveText('Day · 12:00 PM, Philippine time');
+    await expect(clock).toHaveAttribute('datetime', '12:00');
     await page.screenshot({ path: 'test-results/screenshots/island-day.png' });
 
     await enterWorld(page, 'Female builder', 'time=23:00');
     await openIsland(page);
     expect((await island(page)).timeOfDay).toEqual({ minutes: 1380, phase: 'night' });
     await expect(page.locator('#island-view')).toHaveAttribute('aria-label', /at night/);
+    await expect(clock).toHaveText('Night · 11:00 PM, Philippine time');
+    await expect(clock).toHaveAttribute('datetime', '23:00');
   });
 
   test('sounds: footsteps by surface, and the island sound toggle mutes the whole site', async ({ page }, testInfo) => {

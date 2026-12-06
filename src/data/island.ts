@@ -79,8 +79,23 @@ export const ISLAND = {
   /** Runes fly from the bookshelves into the book, shrink away there, and start again from a shelf. */
   glyphFlight: { minDuration: 1.6, maxDuration: 2.6, arc: 0.6, grow: 0.15, shrinkFrom: 0.75 },
 
-  /** Floating decor bobs up and down, each piece in its own rhythm (on the GPU; still under reduced motion). */
-  float: { materials: /end_rod|candle|stained_glass/, amplitude: 0.12, period: 3.5 },
+  /**
+   * Floating decor: candles, end rods and glass that hang in the air (not those standing on a block) bob,
+   * drift in a small loop, sway and slowly turn, each column in its own rhythm (on the GPU; still under
+   * reduced motion). Lengths in blocks, angles in radians, periods in seconds.
+   */
+  float: {
+    materials: /end_rod|candle|stained_glass/,
+    bob: 0.14,
+    bob2: 0.05, // a faster second wave (2.3x), so the bob is uneven
+    period: 3.5,
+    drift: 0.07,
+    driftPeriod: 7,
+    tilt: 0.07, // about 4 degrees
+    tiltPeriod: 5,
+    spinPeriod: 30, // one turn, give or take 30% per column, either way round
+    speedRange: [0.75, 1.25], // each column's pace
+  },
 
   /**
    * Walking up into the island's portal goes back to the 2D world: the opening's area reaches this far out

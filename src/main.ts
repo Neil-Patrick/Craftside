@@ -9,7 +9,8 @@ import { emit, on } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
 import type { CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
-import { ISLAND_DESCRIPTION } from './content/island';
+import { ISLAND_CLOCK, ISLAND_DESCRIPTION } from './content/island';
+import type { DayPhase } from './data/island';
 import { isMuted, setMuted } from './sound-setting';
 import { mountTouchControls } from './ui/controls';
 import { cssVar, must } from './ui/dom';
@@ -28,6 +29,7 @@ const portalScreen = must('#portal-screen');
 const portalTitle = must('#portal-title');
 const islandView = must('#island-view');
 const islandStatus = must('#island-status');
+const islandTime = must<HTMLTimeElement>('#island-time');
 // Sound on/off: one toggle in the 2D HUD, one on the island; remembered on this device (the 2D game and
 // the island listen to the setting).
 const soundToggles = [...document.querySelectorAll<HTMLButtonElement>('.sound-toggle')];
@@ -75,6 +77,15 @@ let island: IslandView | null = null;
 let chosen: CharacterDef | null = null; // walks around the island
 let visit = 0; // a return before loading finished must not leave a late island behind
 
+/** The island's clock and its view's description (which changes with the time of day). */
+async function showIslandTime({ minutes, phase }: { minutes: number; phase: DayPhase }): Promise<void> {
+  const { formatIslandTime } = await import('./world3d/time-of-day');
+  const time = formatIslandTime(minutes);
+  islandTime.dateTime = time.datetime;
+  islandTime.textContent = `${ISLAND_CLOCK.phase[phase]} · ${time.text}, ${ISLAND_CLOCK.zone}`;
+  islandView.setAttribute('aria-label', ISLAND_DESCRIPTION[phase]);
+}
+
 async function openIsland(): Promise<void> {
   const thisVisit = ++visit;
   islandStatus.textContent = 'Opening the portal…';
@@ -85,7 +96,7 @@ async function openIsland(): Promise<void> {
       characterModel: chosen.model,
       input: virtualInput,
       onPortal: travelBack,
-      onPhase: (phase) => islandView.setAttribute('aria-label', ISLAND_DESCRIPTION[phase]),
+      onTime: showIslandTime,
       onProgress: (share) => {
         if (thisVisit === visit) islandStatus.textContent = `Opening the portal… ${Math.round(share * 100)}%`;
       },

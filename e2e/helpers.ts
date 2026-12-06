@@ -97,8 +97,9 @@ export interface IslandState {
   character: { x: number; y: number; z: number; animation: 'Idle' | 'Walk' | null; airborne: boolean };
   /** Runes in the air, flying from the shelves into the open book (0 while it is closed and under reduced motion). */
   glyphsFlying: number;
-  /** Floating pieces that bob (candles, end rods, glass panes). */
+  /** Decor pieces hanging in the air that move (candles, end rods, glass), and those standing on a block (still). */
   floating: number;
+  resting: number;
   book: { near: boolean; open: number } | null;
   bookAt: { x: number; y: number; z: number };
   portalAt: { x: number; y: number; z: number } | null;
@@ -123,7 +124,8 @@ export const teleport = (page: Page, x: number, y: number, z: number): Promise<v
 /** Opens the portal with the HUD button and waits until the island renders (software WebGL: slow). */
 export async function openIsland(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Enter portal' }).click();
-  await expect(page.locator('#portal-screen')).toBeVisible({ timeout: 5_000 });
+  // The 2D portal plays its entry first, at the game's frame rate (slow under parallel software WebGL).
+  await expect(page.locator('#portal-screen')).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await islandState(page))?.frames ?? 0, { timeout: 60_000 }).toBeGreaterThan(2);
   await expect(page.locator('#island-status')).toBeEmpty();
 }

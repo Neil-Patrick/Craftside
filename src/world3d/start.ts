@@ -33,12 +33,14 @@ interface Options {
   onProgress?: (share: number) => void;
   /** The character walked into the island's portal (called once). */
   onPortal?: () => void;
-  /** The time of day's phase, at the start and whenever it changes (for the view's description). */
-  onPhase?: (phase: DayPhase) => void;
+  /** The island's clock (minutes since midnight) and phase: at the start and whenever the minute changes. */
+  onTime?: (time: { minutes: number; phase: DayPhase }) => void;
 }
 
 /** Small screens: bloom at half resolution (it is blurred anyway) to spare phone GPUs. */
 const SMALL_SCREEN_PX = 900;
+/** How often the island's clock is read (the light and the shown time change by the minute). */
+const CLOCK_CHECK_MS = 5_000;
 /** Sun and moon shadows on desktop only: touch devices (phones, tablets) skip them to stay smooth. */
 const wantShadows = () => !window.matchMedia('(pointer: coarse)').matches;
 
@@ -144,7 +146,7 @@ function pointsOf(root: THREE.Object3D, part: string, step: number): THREE.Vecto
  * Opens the 3D island in `container` (own canvas, separate from the Phaser game).
  * Resolves once the model and its textures are loaded and the render loop runs.
  */
-export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal, onPhase }: Options): Promise<IslandView> {
+export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal, onTime }: Options): Promise<IslandView> {
   const missing: string[] = [];
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => onProgress?.(total ? loaded / total : 0);
@@ -184,12 +186,14 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     shelves: pointsOf(island, 'bookshelf', 1),
     book: book ? target : undefined,
   });
-  const floaters = new Floaters(island, flames);
+  // Only decor hanging in the air floats: what stands on a block (not on other floating decor) stays put.
+  const M = ISLAND.materials;
+  const support = new BlockGrid(island, (name) => !M.walkThrough.test(name) && !ISLAND.float.materials.test(name));
+  const floaters = new Floaters(island, flames, support);
   const bookMotion = book ? new Book(book) : null;
   if (bookMotion?.missingHalves) console.warn(`Craftside: ${N.book} has no FX_BookHalf children; it cannot open and close.`);
 
   // Walking stops at every block but small and flat things.
-  const M = ISLAND.materials;
   const grid = new BlockGrid(island, (name) => !M.walkThrough.test(name));
   const spawn = spawnPoint(portal, target);
   const character = new Character(characterGltf, grid, spawn.at, spawn.facing);
@@ -268,15 +272,18 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   setMotion(prefersReducedMotion());
   const stopMotion = onReducedMotionChange(setMotion);
 
-  // Light by the time of day (Philippine time), checked once a minute.
-  let minutes = 0;
-  let phase: DayPhase | null = null;
+  // Light by the time of day (Philippine time); the clock is read every few seconds, the light changes
+  // when the minute does.
+  let minutes = -1;
+  let phase: DayPhase = 'night';
   const applyTime = () => {
-    minutes = islandMinutes();
+    const now = islandMinutes();
+    if (now === minutes) return;
+    minutes = now;
     const lighting = lightingAt(minutes);
     lights.apply(lighting, bloom);
-    if (lighting.phase !== phase) onPhase?.(lighting.phase);
     phase = lighting.phase;
+    onTime?.({ minutes, phase });
   };
   applyTime();
   let lastClock = 0;
@@ -324,7 +331,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   renderer.setAnimationLoop((time) => {
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1); // a hidden tab must not make particles jump
-    if (time - lastClock > 60_000) {
+    if (time - lastClock > CLOCK_CHECK_MS) {
       lastClock = time;
       applyTime();
     }
@@ -396,7 +403,8 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         shadows,
         particles: effects.particleCount,
         glyphsFlying: effects.glyphsFlying,
-        floating: floaters.pieces,
+        floating: floaters.floating,
+        resting: floaters.resting,
         book: bookMotion ? { near: bookMotion.near, open: bookMotion.openness } : null,
         portalArmed,
         damping: controls.enableDamping,

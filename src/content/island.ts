@@ -10,3 +10,9 @@ export const ISLAND_DESCRIPTION: Record<DayPhase, string> = {
   day: `Your character on a floating island in daylight: ${SCENE}`,
   dusk: `Your character on a floating island at sunset: ${SCENE}`,
 };
+
+/** The island's clock: the phase and where the time is from (the time itself is formatted in code). */
+export const ISLAND_CLOCK = {
+  phase: { night: 'Night', dawn: 'Dawn', day: 'Day', dusk: 'Dusk' } satisfies Record<DayPhase, string>,
+  zone: 'Philippine time',
+};

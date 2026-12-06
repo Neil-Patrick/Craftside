@@ -23,6 +23,13 @@ export function islandMinutes(now = new Date()): number {
   return (get('hour') % 24) * 60 + get('minute');
 }
 
+/** Minutes since midnight as a 12-hour time ("6:42 PM") and as HH:MM (for a <time> element's datetime). */
+export function formatIslandTime(minutes: number): { text: string; datetime: string } {
+  const h = Math.floor(minutes / 60) % 24;
+  const m = String(minutes % 60).padStart(2, '0');
+  return { text: `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`, datetime: `${String(h).padStart(2, '0')}:${m}` };
+}
+
 /** Lighting at one moment, blended between the two keyframes around it. */
 export interface Lighting {
   phase: DayPhase;
