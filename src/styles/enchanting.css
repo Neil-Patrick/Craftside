@@ -119,22 +119,31 @@
   display: grid;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-top: var(--space-2); /* focused fields are not hidden under the strip */
+  scroll-padding-block: var(--space-2); /* focused fields are not hidden under the strips */
   scrollbar-width: none;
   background: var(--color-page);
   outline: 2px solid var(--color-paper-border);
   outline-offset: -2px;
 }
 
-/* A strip of paper stays at the top while the pages scroll, so nothing is cut off right where the selected tab
-   joins the page (it would look clipped by the tab). It inherits the pages' background (the spine, when wide). */
-.book-pages::before {
+/* Strips of paper stay at the top and bottom while the pages scroll, so nothing is cut off right at the page's
+   edge (at the top it would look clipped by the selected tab). They inherit the pages' background (the spine,
+   when wide). */
+.book-pages::before,
+.book-pages::after {
   content: '';
   position: sticky;
   z-index: 2;
-  top: 0;
   height: var(--space-2);
   background: inherit;
+}
+
+.book-pages::before {
+  top: 0;
+}
+
+.book-pages::after {
+  bottom: 0;
 }
 
 .book-pages::-webkit-scrollbar {
