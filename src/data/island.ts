@@ -223,7 +223,7 @@ export const ISLAND = {
     ambience: {
       minDelay: 2.5,
       maxDelay: 6,
-      volume: 0.2,
+      volume: 0.3,
       refDistance: 4,
       maxDistance: 20,
       minRadius: 4,

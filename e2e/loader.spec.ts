@@ -22,7 +22,7 @@ test.describe('loading screen', () => {
     await expect(loader.locator('svg rect.loader-star')).toHaveCount(3);
     await expect(loader.locator('svg')).toHaveAttribute('aria-hidden', 'true');
     await expect(loader.locator('.loader-word')).toHaveText('Craftside');
-    await expect(loader.getByRole('progressbar', { name: 'Loading the World' })).toBeVisible();
+    await expect(loader.getByRole('progressbar')).toHaveCount(0); // no progress bar
 
     await expect(loader).toBeHidden({ timeout: 10_000 });
     expect(Date.now() - start).toBeGreaterThanOrEqual(1900);
@@ -64,17 +64,6 @@ test.describe('loading screen', () => {
     expect(opacity).toBe('1');
     await expect(loader).toBeHidden({ timeout: 10_000 });
     await expect(page.locator('#title-logo')).toBeFocused();
-  });
-
-  test('the progress bar fills to 100% (aria-valuenow) before the loader hides', async ({ page }) => {
-    await page.goto('/?e2e&loader');
-    const loader = page.locator('#loader');
-    const bar = loader.getByRole('progressbar', { name: 'Loading the World' });
-    await expect(bar).toHaveAttribute('aria-valuemin', '0');
-    await expect(bar).toHaveAttribute('aria-valuemax', '100');
-    await expect(bar).toHaveAttribute('aria-valuenow', '100', { timeout: 10_000 });
-    await expect(loader).toBeVisible(); // the minimum has not passed yet
-    await expect(loader).toBeHidden({ timeout: 10_000 });
   });
 
   test('the first paint (no script) has the logo at its loader size on the dark background', async ({ browser }) => {

@@ -32,6 +32,8 @@
     "block/enchanting_table_bottom",
     "block/enchanting_table_side",
     "block/enchanting_table_top",
+    "block/anvil",
+    "block/anvil_top",
     "block/end_rod",
     "block/flowering_azalea_leaves",
     "block/grass_block_top",

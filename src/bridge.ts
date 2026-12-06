@@ -23,8 +23,6 @@ export interface BridgeEvents {
   'portal:enter': undefined;
   /** UI → game: the player came back through the portal */
   'portal:return': undefined;
-  /** game → UI: how much of the world's files have loaded (0..1; the loading screen's bar) */
-  'load:progress': { progress: number };
 }
 
 type Key = keyof BridgeEvents;

@@ -1,10 +1,12 @@
 // The enchanting guide's pages 3 and 4: the anvil order. Page 3 picks the enchantments to put on the item
 // chosen on page 1 (and its Prior Work, and what to save: XP or levels); page 4 shows the cheapest order to
 // combine their books on an anvil (rules: src/anvil.ts). Everything is written as text (no HTML strings).
+// Icons: the item's (as on page 1) and an enchanted book for each enchantment and each book on the anvil.
 import { ENCHANTMENTS, type EnchantmentDef, type ItemDef, type ItemKind, type Material } from '../data/enchanting';
 import { bestOrder, canApply, conflicts, enchantmentLabel, requestProblems, TOO_EXPENSIVE, type AnvilMode, type Piece } from '../anvil';
 import { roman } from '../enchanting';
-import { must } from './dom';
+import { asset, must } from './dom';
+import { icon, setIcon } from './item-icon';
 
 export interface AnvilPages {
   /** Shows the pages for this item (called when the spread opens). */
@@ -28,8 +30,17 @@ function pieceText(p: Piece): string {
   return `Book (${list})`;
 }
 
+/** An enchanted book's icon. */
+function bookIcon(className: string): HTMLImageElement {
+  const img = icon(className);
+  img.src = asset('assets/mc/item/enchanted_book.png');
+  return img;
+}
+
 export function mountAnvil(root: HTMLElement): AnvilPages {
   const itemLabel = must('.anvil-item-name', root);
+  const itemIcon = icon();
+  must('.anvil-item-label', root).prepend(itemIcon);
   const choicesList = must('.anvil-choices', root);
   const prior = must<HTMLInputElement>('#anvil-prior', root);
   const summary = must('.anvil-summary', root);
@@ -40,6 +51,7 @@ export function mountAnvil(root: HTMLElement): AnvilPages {
   const chosen = new Map<string, number>();
   let kind: ItemKind | null = null;
   let name = '';
+  let current: { item: ItemDef; material: Material | null } | null = null;
   const rows = new Map<string, { li: HTMLLIElement; box: HTMLInputElement; level: HTMLSelectElement | null; reason: HTMLParagraphElement }>();
 
   function buildChoices(): void {
@@ -54,7 +66,7 @@ export function mountAnvil(root: HTMLElement): AnvilPages {
         box.type = 'checkbox';
         box.value = en.id;
         box.checked = chosen.has(en.id);
-        label.append(box, el('span', undefined, en.name));
+        label.append(box, bookIcon('enchant-row-icon'), el('span', undefined, en.name));
         li.append(label);
         let level: HTMLSelectElement | null = null;
         if (en.maxLevel > 1) {
@@ -103,6 +115,19 @@ export function mountAnvil(root: HTMLElement): AnvilPages {
     return Number.isFinite(n) ? Math.min(MAX_PRIOR_WORK, Math.max(0, n)) : 0;
   }
 
+  /** One side of a step: its icon (the item's or a book's) and what it is; the right side starts with "+". */
+  function part(p: Piece, plus: boolean): HTMLSpanElement {
+    const span = el('span', 'anvil-step-part');
+    let img: HTMLImageElement;
+    if (p.kind === 'item' && current) {
+      img = icon('enchant-cost-icon');
+      setIcon(img, current.item, current.material);
+    } else img = bookIcon('enchant-cost-icon');
+    if (plus) span.append(el('span', 'anvil-step-plus', '+'));
+    span.append(img, el('span', undefined, pieceText(p)));
+    return span;
+  }
+
   function showPlan(): void {
     stepsList.replaceChildren();
     totals.replaceChildren();
@@ -131,7 +156,7 @@ export function mountAnvil(root: HTMLElement): AnvilPages {
       ...plan.steps.map((step) => {
         const li = el('li', `anvil-step${step.tooExpensive ? ' is-expensive' : ''}`);
         const parts = el('div', 'anvil-step-parts');
-        parts.append(el('span', 'anvil-step-part', pieceText(step.left)), el('span', 'anvil-step-part', `+ ${pieceText(step.right)}`));
+        parts.append(part(step.left, false), part(step.right, true));
         const cost = plural(step.cost, 'Level', 'Levels');
         li.append(parts, el('span', 'anvil-step-cost', step.tooExpensive ? `${cost}: Too Expensive!` : cost));
         return li;
@@ -166,9 +191,11 @@ export function mountAnvil(root: HTMLElement): AnvilPages {
   for (const radio of root.querySelectorAll('input[name="anvil-mode"]')) radio.addEventListener('change', showPlan);
 
   return {
-    render(itemName, item) {
+    render(itemName, item, material) {
       name = itemName;
+      current = { item, material };
       itemLabel.textContent = itemName;
+      setIcon(itemIcon, item, material);
       if (item.kind !== kind) {
         kind = item.kind;
         buildChoices();

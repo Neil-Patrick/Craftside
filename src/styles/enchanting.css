@@ -68,6 +68,7 @@
   --color-slot-bg-selected: var(--color-paper-selected);
   --color-slot-border-selected: var(--color-paper-border-strong);
   --page-padding: var(--space-4);
+  --pages-left: var(--book-frame); /* where the pages start (the tabs stand left of them from 30rem) */
 
   width: min(var(--dialog-max-width), calc(100vw - 2 * var(--space-3)));
   max-width: none;
@@ -156,37 +157,35 @@
   padding-bottom: calc(var(--touch-target) + 2 * var(--space-3));
 }
 
-/* Above the pages: bookmark tabs for the two spreads, and Close. */
+/* Tabs for the two spreads, like the creative inventory's: square, with a small block on each (CSS boxes).
+   Phones: in a row above the pages, Close at the right. From 30rem: in a column on the cover beside the pages'
+   left edge, Close above the pages. An unselected tab is dark leather, a little apart from the page; the
+   selected one is paper and joins the page (it covers the page's edge where they meet). */
 .book-top {
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
 }
 
 .book-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .book-tab {
-  min-height: var(--touch-target);
-  padding: var(--space-1) var(--space-3);
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--book-tab-size);
+  height: var(--book-tab-size);
+  margin-bottom: var(--space-1);
+  padding: 0;
   background: var(--color-book-cover-dark);
-  color: var(--color-page);
-  border: 2px solid var(--color-book-cover-dark);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
+  border: 2px solid var(--color-book-cover);
   cursor: pointer;
-}
-
-/* Narrow phones: both tabs on one line beside Close, with short labels (their names stay whole). */
-@media (max-width: 26rem) {
-  .book-tab-more {
-    display: none;
-  }
 }
 
 .book-tab:hover {
@@ -194,14 +193,157 @@
 }
 
 .book-tab[aria-selected='true'] {
+  height: calc(var(--book-tab-size) + var(--space-1) + 2px);
+  margin-bottom: -2px;
   background: var(--color-page);
-  color: var(--color-ink-heading);
   border-color: var(--color-paper-border);
+  border-bottom-color: var(--color-page);
 }
 
 .book-tab:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* The tab's name on hover and focus (the shared tooltip style: panels.css). */
+.book-tab[data-tip]::after {
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: auto;
+}
+
+.book-close {
+  margin-bottom: var(--space-2);
+}
+
+/* Touch screens keep :hover after a tap: there the name shows on keyboard focus only. */
+@media (hover: none) {
+  .book-tab:not(:focus-visible)::after {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 30rem) {
+  .enchanting {
+    --pages-left: calc(var(--book-frame) + var(--book-tab-size) + var(--space-1));
+  }
+
+  .enchanting[open] {
+    display: grid;
+    grid-template-columns: calc(var(--book-tab-size) + var(--space-1)) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .book-top {
+    display: contents;
+  }
+
+  .book-tabs {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: var(--space-3);
+  }
+
+  .book-tab {
+    margin: 0 var(--space-1) 0 0;
+  }
+
+  .book-tab[aria-selected='true'] {
+    width: calc(var(--book-tab-size) + var(--space-1) + 2px);
+    height: var(--book-tab-size);
+    margin: 0 -2px 0 0;
+    border-bottom-color: var(--color-paper-border);
+    border-right-color: var(--color-page);
+  }
+
+  .book-tab[data-tip]::after {
+    top: 50%;
+    left: calc(100% + var(--space-2));
+    transform: translateY(-50%);
+  }
+
+  .book-close {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .book-pages {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* A block in 3D (orthographic, seen from above a corner): boxes in texels (--w, --h, --d; --y moves one down
+   from the block's middle). Faces lighter on top, darker on the sides, as the game shades them. */
+.block-icon {
+  --u: calc(var(--block-icon-size) / 16);
+  position: relative;
+  width: var(--block-icon-size);
+  height: var(--block-icon-size);
+  transform-style: preserve-3d;
+  transform: rotateX(-30deg) rotateY(45deg);
+  pointer-events: none;
+}
+
+.block-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  transform: translateY(calc(var(--y) * var(--u)));
+}
+
+.block-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-color: var(--face-color);
+  background-image: var(--face-image);
+  background-position: left bottom;
+  background-size: calc(16 * var(--u)) calc(16 * var(--u));
+  image-rendering: pixelated;
+}
+
+/* Turned 45°, the front face shows on the right and the left face on the left. */
+.block-face.is-front {
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  transform: translate(-50%, -50%) translateZ(calc(var(--d) * var(--u) / 2));
+  filter: brightness(0.6);
+}
+
+.block-face.is-left {
+  width: calc(var(--d) * var(--u));
+  height: calc(var(--h) * var(--u));
+  transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--w) * var(--u) / 2));
+  filter: brightness(0.8);
+}
+
+.block-face.is-top {
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--d) * var(--u));
+  transform: translate(-50%, -50%) rotateX(90deg) translateZ(calc(var(--h) * var(--u) / 2));
+}
+
+.block-icon.is-table .block-face {
+  --face-color: var(--color-block-table);
+  --face-image: var(--tex-table-side);
+}
+
+.block-icon.is-table .block-face.is-top {
+  --face-image: var(--tex-table-top);
+}
+
+.block-icon.is-anvil .block-face {
+  --face-color: var(--color-block-anvil);
+  --face-image: var(--tex-anvil);
+}
+
+.block-icon.is-anvil .is-anvil-top .block-face.is-top {
+  --face-image: var(--tex-anvil-top);
 }
 
 .page-number {
@@ -256,17 +398,19 @@
   box-shadow: var(--focus-ring);
 }
 
+/* Phones: at the right of the tabs' row. */
 .book-close {
   margin-left: auto;
 }
 
+/* Centered under the pages (they start further right when the tabs stand beside them). */
 .book-scroll {
-  left: 50%;
+  left: calc(50% + (var(--pages-left) - var(--book-frame)) / 2);
   transform: translateX(-50%);
 }
 
 .book-turn.is-prev {
-  left: calc(var(--book-frame) + var(--space-2));
+  left: calc(var(--pages-left) + var(--space-2));
 }
 
 .book-turn.is-next {
@@ -301,9 +445,9 @@
   content: '';
   position: absolute;
   z-index: 1;
-  top: calc(var(--book-frame) + var(--touch-target) + var(--space-4));
+  top: calc(var(--book-frame) + var(--book-tab-size) + var(--space-3));
   bottom: calc(var(--book-frame) + var(--space-2));
-  left: calc(var(--book-frame) + var(--space-1));
+  left: calc(var(--pages-left) + var(--space-1));
   width: 3px;
   background: repeating-linear-gradient(to bottom, var(--color-ribbon) 0 var(--space-2), transparent var(--space-2) var(--space-3));
   pointer-events: none;
@@ -605,9 +749,10 @@
 }
 
 /* One enchantment: a checkbox with its name, and its level (when it has more than one). */
+/* The level sits beside the name, or under it when the name does not fit beside it (narrow pages). */
 .anvil-choice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
   padding: var(--space-1) var(--space-2);
@@ -625,6 +770,7 @@
 }
 
 .anvil-check {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -646,6 +792,7 @@
 }
 
 .anvil-level {
+  margin-left: auto;
   min-height: var(--touch-target);
   padding: 0 var(--space-2);
   background: var(--color-page);
@@ -662,7 +809,7 @@
 }
 
 .anvil-reason {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   margin: 0;
   font-size: var(--text-sm);
 }
@@ -730,8 +877,23 @@
   min-width: 0;
 }
 
+.anvil-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Each side of a step: its icon, then what it is ("+" before the right side). */
 .anvil-step-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--text-sm);
+}
+
+.anvil-step-plus {
+  flex: none;
+  font-family: var(--font-display);
 }
 
 .anvil-step-cost {

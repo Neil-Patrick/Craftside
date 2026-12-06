@@ -106,6 +106,12 @@ test.describe('enchanting table', () => {
       expect(box.x, `dialog inside the view at ${width}px`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(await smallTouchTargets(page, '#enchanting'), `small targets at ${width}px`).toEqual([]);
+      // The tabs: beside the pages from 30rem (480px), above them on phones; the selected one meets the page.
+      const tab = (await dialog(page).getByRole('tab', { name: 'Enchanting Table' }).boundingBox())!;
+      const pagesBox = (await dialog(page).locator('.book-pages').boundingBox())!;
+      if (width >= 480) expect(Math.round(tab.x + tab.width), `side tab at ${width}px`).toBeGreaterThanOrEqual(Math.round(pagesBox.x));
+      else expect(Math.round(tab.y + tab.height), `top tab at ${width}px`).toBeGreaterThanOrEqual(Math.round(pagesBox.y));
+      expect(tab.x, `tab inside the book at ${width}px`).toBeLessThan(pagesBox.x + 4);
       // The book stays inside the view (nothing cut off at the bottom); its pages scroll without a scrollbar.
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height, `dialog inside the view at ${width}px`).toBeLessThanOrEqual(800);
@@ -178,6 +184,8 @@ test.describe('enchanting table', () => {
     await enterWorld(page);
     await page.locator('#hud').getByRole('button', { name: 'Enchanting Guide' }).tap();
     await expect(dialog(page)).toBeVisible();
+    // Measure after the open animation (it scales the book up from 96%).
+    await dialog(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     expect(await hasHorizontalOverflow(page)).toBe(false);
     expect(await smallTouchTargets(page, '#enchanting')).toEqual([]);
   });
@@ -230,6 +238,21 @@ test.describe('anvil order', () => {
     await page.keyboard.press('ArrowRight');
     await expect(anvilSpread(page)).toBeVisible();
     await expect(dialog(page).getByRole('tab', { name: 'Anvil Order' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(dialog(page).getByRole('tab', { name: 'Enchanting Table' })).toBeFocused();
+    await expect(dialog(page).locator('#book-spread-table')).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(anvilSpread(page)).toBeVisible();
+
+    // Creative-style tabs: a block icon (CSS boxes, textured) and no visible text; the name is the aria-label.
+    for (const tab of await dialog(page).getByRole('tab').all()) {
+      await expect(tab.locator('.block-icon .block-face').first()).toBeVisible();
+      expect((await tab.innerText()).trim()).toBe('');
+      expect(await tab.getAttribute('data-tip')).toBe(await tab.getAttribute('aria-label'));
+    }
+    const face = await dialog(page).locator('.block-icon.is-anvil .block-face').first().evaluate((e) => getComputedStyle(e).backgroundImage);
+    expect(face).toContain('/assets/mc/block/anvil.png');
+    expect(face).not.toContain('/assets/assets/');
 
     // It reopens on the spread used last.
     await page.keyboard.press('Escape');
@@ -246,6 +269,8 @@ test.describe('anvil order', () => {
     await choose(page, 'Sword');
     await dialog(page).getByRole('tab', { name: 'Anvil Order' }).click();
     await expect(anvilSpread(page).locator('.anvil-item-name')).toHaveText('Diamond Sword');
+    await expect(anvilSpread(page).locator('.anvil-item-label img')).toHaveAttribute('src', /diamond_sword.png$/);
+    await expect(choice(page, 'Sharpness').locator('img')).toHaveAttribute('src', /enchanted_book.png$/);
 
     await choice(page, 'Sharpness').locator('.anvil-check').click();
     // Smite and Bane of Arthropods cannot go with Sharpness.
@@ -257,6 +282,9 @@ test.describe('anvil order', () => {
 
     const steps = anvilSpread(page).locator('.anvil-step');
     await expect(steps).toHaveCount(3); // three books: three anvil steps
+    // Each side of a step has its icon: the sword, or an enchanted book.
+    await expect(steps.first().locator('.anvil-step-part img')).toHaveCount(2);
+    await expect(steps.last().locator('.anvil-step-part').first().locator('img')).toHaveAttribute('src', /diamond_sword.png$/);
     const costs = await stepCosts(page);
     expect(await total(page, 'Levels')).toBe(costs.reduce((a, b) => a + b, 0));
     await expect(anvilSpread(page).locator('.anvil-step.is-expensive')).toHaveCount(0);

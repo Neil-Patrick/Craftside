@@ -1,6 +1,6 @@
 /* Loading screen (index.html #loader, hidden by src/ui/loader.ts): the logo is built block by block from the top
    (yellow) to the bottom (purple); each block lands with a small bounce and a puff of dust. Then a light sweeps
-   over it, the wordmark's letters rise one by one, and the bar shows the world's real loading progress.
+   over it, and the wordmark's letters rise one by one.
    Around it: a pulsing glow, sparkles drifting up, now and then a shooting star. All of it stops under reduced
    motion. The styles are linked from the head so the logo is sized before any script runs. */
 .loader {
@@ -215,24 +215,6 @@
     opacity: 1;
     transform: none;
   }
-}
-
-/* Progress bar: a pixel frame with lapis inside and a green fill (--progress, 0..1, set by src/ui/loader.ts). */
-.loader-bar {
-  width: min(16rem, 60vw);
-  height: var(--loader-bar-height);
-  border: var(--panel-border-width) solid var(--color-bar-border);
-  background: var(--color-bar-track);
-}
-
-.loader-bar-fill {
-  display: block;
-  width: calc(var(--progress, 0) * 100%);
-  height: 100%;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(var(--loader-pixel) * 2), rgb(0 0 0 / 0.25) calc(var(--loader-pixel) * 2) calc(var(--loader-pixel) * 2 + 2px)),
-    linear-gradient(to bottom, var(--color-bar-fill-light) 0 30%, var(--color-bar-fill) 30% 100%);
-  transition: width var(--duration-loader-bar) var(--ease-out);
 }
 
 :root[data-motion='reduce'] :is(.loader-logo rect, .loader-logo .loader-star, .loader-letter, .loader-glow) {

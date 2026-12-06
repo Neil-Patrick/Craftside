@@ -98,9 +98,6 @@
         <span class="loader-sparkle" style="--x: 92%; --y: 80%; --d: 600ms"></span>
       </div>
       <p class="loader-word" aria-hidden="true"><span class="loader-letter" style="--i: 0">C</span><span class="loader-letter" style="--i: 1">r</span><span class="loader-letter" style="--i: 2">a</span><span class="loader-letter" style="--i: 3">f</span><span class="loader-letter" style="--i: 4">t</span><span class="loader-letter" style="--i: 5">s</span><span class="loader-letter" style="--i: 6">i</span><span class="loader-letter" style="--i: 7">d</span><span class="loader-letter" style="--i: 8">e</span></p>
-      <div class="loader-bar" role="progressbar" aria-label="Loading the World" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span class="loader-bar-fill"></span>
-      </div>
     </div>
     <div id="app">
       <!-- Phaser canvas: the world (sky, layers, player, portal, particles); also the title screen's backdrop -->
@@ -403,8 +400,14 @@
         <dialog id="enchanting" class="enchanting" aria-labelledby="enchanting-title" data-owns-keys>
           <div class="book-top">
             <div class="book-tabs" role="tablist" aria-label="Guide Sections">
-              <button id="book-tab-table" type="button" class="book-tab" role="tab" aria-selected="true" aria-controls="book-spread-table" aria-label="Enchanting Table"><span class="book-tab-more">Enchanting </span>Table</button>
-              <button id="book-tab-anvil" type="button" class="book-tab" role="tab" aria-selected="false" aria-controls="book-spread-anvil" aria-label="Anvil Order" tabindex="-1">Anvil<span class="book-tab-more"> Order</span></button>
+              <button id="book-tab-table" type="button" class="book-tab" role="tab" aria-selected="true" aria-controls="book-spread-table" aria-label="Enchanting Table" data-tip="Enchanting Table">
+                <!-- a small enchanting table block (CSS boxes; textures set by src/ui/enchanting.ts) -->
+                <span class="block-icon is-table" aria-hidden="true"><span class="block-box" style="--w: 16; --h: 12; --d: 16; --y: 2"><span class="block-face is-front"></span><span class="block-face is-left"></span><span class="block-face is-top"></span></span></span>
+              </button>
+              <button id="book-tab-anvil" type="button" class="book-tab" role="tab" aria-selected="false" aria-controls="book-spread-anvil" aria-label="Anvil Order" tabindex="-1" data-tip="Anvil Order">
+                <!-- an anvil: foot, waist and top -->
+                <span class="block-icon is-anvil" aria-hidden="true"><span class="block-box" style="--w: 12; --h: 4; --d: 12; --y: 6"><span class="block-face is-front"></span><span class="block-face is-left"></span><span class="block-face is-top"></span></span><span class="block-box" style="--w: 6; --h: 6; --d: 8; --y: 1"><span class="block-face is-front"></span><span class="block-face is-left"></span><span class="block-face is-top"></span></span><span class="block-box is-anvil-top" style="--w: 10; --h: 6; --d: 16; --y: -5"><span class="block-face is-front"></span><span class="block-face is-left"></span><span class="block-face is-top"></span></span></span>
+              </button>
             </div>
             <button type="button" class="book-close" aria-label="Close" data-enchant-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
           </div>
@@ -463,7 +466,7 @@
               <form class="anvil-form book-page" novalidate>
                 <p class="page-number" aria-hidden="true">Page 3 of 4</p>
                 <h2 id="anvil-title" class="panel-title enchant-title" tabindex="-1">Anvil Order</h2>
-                <p class="anvil-item"><span class="anvil-item-name"></span> <button type="button" class="book-link" data-turn-to="table">Change Item</button></p>
+                <p class="anvil-item"><span class="anvil-item-label"><span class="anvil-item-name"></span></span> <button type="button" class="book-link" data-turn-to="table">Change Item</button></p>
                 <fieldset class="enchant-group">
                   <legend>Enchantments</legend>
                   <ul class="anvil-choices"></ul>

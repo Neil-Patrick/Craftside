@@ -7,10 +7,9 @@ import { EXCLUSIVE_LABELS, ITEMS, MAX_BOOKSHELVES, type ItemDef, type Material }
 import { enchantingReport, offers, roman, type Needs, type Result } from '../enchanting';
 import { asset, must } from './dom';
 import { mountAnvil } from './anvil';
+import { icon, setIcon } from './item-icon';
 import { playUiSound } from './ui-sound';
 
-/** Undyed leather armor's color (the game tints the gray leather icon with it). */
-const LEATHER = '#a06540';
 const DEFAULT_MATERIAL = 'diamond';
 type Spread = 'table' | 'anvil';
 const SPREADS: readonly Spread[] = ['table', 'anvil'];
@@ -36,70 +35,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   if (text !== undefined) node.textContent = text;
   return node;
 };
-
-/** The item's icon in public/assets/mc/item/ (extracted from the game; see scripts/textures.json). */
-function iconName(item: ItemDef, material: Material | null): string {
-  if (!material) return item.icon ?? 'book';
-  return material.id === 'turtle' ? 'turtle_helmet' : `${material.icon}_${item.kind}`;
-}
-
-/** Leather armor's icon is gray in the game files and tinted when drawn; done once per piece on a canvas. */
-const tinted = new Map<string, Promise<string>>();
-function leatherIcon(kind: string): Promise<string> {
-  let url = tinted.get(kind);
-  if (!url) {
-    const load = (name: string) =>
-      new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = asset(`assets/mc/item/${name}.png`);
-      });
-    url = Promise.all([load(`leather_${kind}`), load(`leather_${kind}_overlay`)]).then(([base, overlay]) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = base.width;
-      canvas.height = base.height;
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(base, 0, 0);
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.fillStyle = LEATHER;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'destination-in'; // keep the icon's shape
-      ctx.drawImage(base, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(overlay, 0, 0);
-      return canvas.toDataURL();
-    });
-    tinted.set(kind, url);
-  }
-  return url;
-}
-
-function setIcon(img: HTMLImageElement, item: ItemDef, material: Material | null): void {
-  if (material?.id === 'leather') {
-    img.dataset.icon = `leather_${item.kind}`;
-    void leatherIcon(item.kind)
-      .then((url) => {
-        if (img.dataset.icon === `leather_${item.kind}`) img.src = url;
-      })
-      .catch(() => undefined); // textures not extracted: the label still says it
-    return;
-  }
-  const name = iconName(item, material);
-  img.dataset.icon = name;
-  img.src = asset(`assets/mc/item/${name}.png`);
-}
-
-function icon(className = 'enchant-icon'): HTMLImageElement {
-  const img = el('img', className);
-  img.alt = '';
-  img.width = 32;
-  img.height = 32;
-  img.decoding = 'async';
-  img.addEventListener('error', () => img.classList.add('is-missing'));
-  img.addEventListener('load', () => img.classList.remove('is-missing'));
-  return img;
-}
 
 function choice(name: string, value: string, label: string): { root: HTMLLabelElement; input: HTMLInputElement; img: HTMLImageElement } {
   const root = el('label', 'enchant-choice');
@@ -135,6 +70,11 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
   const spreads = [...dialog.querySelectorAll<HTMLElement>('.book-spread')];
   const prevButton = must<HTMLButtonElement>('.book-turn.is-prev', dialog);
   const nextButton = must<HTMLButtonElement>('.book-turn.is-next', dialog);
+  // The tabs' block icons (enchanting.css .block-face): textures from the game; colored faces while missing.
+  for (const [name, file] of [['table-side', 'enchanting_table_side'], ['table-top', 'enchanting_table_top'], ['anvil', 'anvil'], ['anvil-top', 'anvil_top']]) {
+    // Absolute: a relative url() in a custom property resolves against the stylesheet that uses it.
+    dialog.style.setProperty(`--tex-${name}`, `url("${new URL(asset(`assets/mc/block/${file}.png`), document.baseURI).href}")`);
+  }
 
   let item: ItemDef = ITEMS.find((i) => i.kind === 'pickaxe') ?? ITEMS[0];
   let material: Material | null = item.materials?.find((m) => m.id === DEFAULT_MATERIAL) ?? null;
@@ -352,10 +292,11 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
       const name = tab.getAttribute('aria-controls')?.replace('book-spread-', '') as Spread;
       if (name !== spread) showSpread(name);
     });
-    // Arrow keys, Home and End move between the tabs (and open their spread).
+    // Arrow keys (the tabs stand in a column on wider screens, in a row on phones), Home and End move between
+    // the tabs (and open their spread).
     tab.addEventListener('keydown', (e) => {
       const i = tabs.indexOf(tab);
-      const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      const to = { ArrowLeft: i - 1, ArrowUp: i - 1, ArrowRight: i + 1, ArrowDown: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       const next = tabs[(to + tabs.length) % tabs.length];

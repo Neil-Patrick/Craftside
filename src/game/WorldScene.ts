@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { emit, keysBelongToUi, on } from '../bridge';
+import { keysBelongToUi, on } from '../bridge';
 import type { CharacterDef } from '../data/characters';
 import { CHARACTERS, SPRITE } from '../data/characters';
 import { WORLD, worldSize, type BackdropDef } from '../data/world';
@@ -86,7 +86,6 @@ export class WorldScene extends Phaser.Scene {
 
   preload(): void {
     trackLoadErrors(this, this.textureState);
-    this.load.on('progress', (progress: number) => emit('load:progress', { progress }));
     preloadWorldArt(this, WORLD);
     this.sounds.preload();
     // Every character (two small sheets), so the title screen can switch to any of them without loading.

@@ -15,7 +15,7 @@
 }
 
 /* Name on hover and keyboard focus (the accessible name is aria-label; this is a visual hint). */
-.icon-button[data-tip]::after {
+:is(.icon-button, .book-tab)[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   top: calc(100% + var(--space-2));
@@ -31,7 +31,8 @@
 }
 
 .icon-button:is(:hover, :focus-visible)[aria-expanded='false']::after,
-.icon-button:not([aria-expanded]):is(:hover, :focus-visible)::after {
+.icon-button:not([aria-expanded]):is(:hover, :focus-visible)::after,
+.book-tab:is(:hover, :focus-visible)::after {
   opacity: 1;
 }
 
