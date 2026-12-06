@@ -6,16 +6,13 @@ const ERROR_TEXT = 'Choose a character to continue.';
 function optionElement(c: CharacterDef): HTMLLIElement {
   const inputId = `char-${c.id}`;
   const nameId = `${inputId}-name`;
-  const descId = `${inputId}-desc`;
 
   const li = document.createElement('li');
   li.className = 'char-option';
 
   const input = document.createElement('input');
   Object.assign(input, { type: 'radio', name: 'character', id: inputId, value: c.id, className: 'char-input' });
-  // Name = the visible label only; the description is announced separately.
   input.setAttribute('aria-labelledby', nameId);
-  input.setAttribute('aria-describedby', descId);
 
   const label = document.createElement('label');
   label.htmlFor = inputId;
@@ -37,22 +34,13 @@ function optionElement(c: CharacterDef): HTMLLIElement {
   sprite.append(img);
   stage.append(sprite);
 
+  // Only the avatar shows; the name stays for screen readers (the radio's accessible name).
   const name = document.createElement('span');
-  name.className = 'char-name';
+  name.className = 'sr-only';
   name.id = nameId;
   name.textContent = c.label;
 
-  const desc = document.createElement('span');
-  desc.className = 'char-desc';
-  desc.id = descId;
-  desc.textContent = c.description;
-
-  const badge = document.createElement('span');
-  badge.className = 'char-badge';
-  badge.setAttribute('aria-hidden', 'true');
-  badge.textContent = 'Selected';
-
-  label.append(stage, name, desc, badge);
+  label.append(stage, name);
   li.append(input, label);
   return li;
 }

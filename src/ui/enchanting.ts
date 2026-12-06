@@ -127,6 +127,8 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
   const unavailable = must('.enchant-unavailable', dialog);
   const notes = must('.enchant-note-list', dialog);
   const title = must('.panel-title', dialog);
+  const pages = must('.book-pages', dialog);
+  const scrollButton = must<HTMLButtonElement>('.book-scroll', dialog);
 
   let item: ItemDef = ITEMS.find((i) => i.kind === 'pickaxe') ?? ITEMS[0];
   let material: Material | null = item.materials?.find((m) => m.id === DEFAULT_MATERIAL) ?? null;
@@ -293,6 +295,26 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
     api.close();
   });
 
+  // The pages scroll without a scrollbar: the arrow at the bottom shows while there is more to see, scrolls most
+  // of a view down, and at the end goes back to the top.
+  let atEnd = false;
+  const updateScroll = () => {
+    scrollButton.hidden = pages.scrollHeight - pages.clientHeight <= 1;
+    const end = pages.scrollTop + pages.clientHeight >= pages.scrollHeight - 2;
+    if (end === atEnd) return;
+    atEnd = end;
+    scrollButton.classList.toggle('is-top', end);
+    scrollButton.setAttribute('aria-label', end ? 'Back to Top' : 'Scroll Down');
+  };
+  pages.addEventListener('scroll', updateScroll, { passive: true });
+  const resized = new ResizeObserver(updateScroll);
+  resized.observe(pages);
+  for (const page of pages.children) resized.observe(page);
+  scrollButton.addEventListener('click', () => {
+    if (atEnd) pages.scrollTo({ top: 0 });
+    else pages.scrollBy({ top: pages.clientHeight * 0.8 });
+  });
+
   // The button follows the table on the view while the character is near.
   let near = false;
   let view: TableView | null = null;
@@ -337,6 +359,8 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
       opener = by ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       render();
       dialog.showModal();
+      pages.scrollTop = 0;
+      updateScroll();
       playUiSound('pageTurn');
       title.focus({ preventScroll: true });
     },

@@ -7,6 +7,7 @@ export const backdropKey = (id: string) => `backdrop:${id}`;
 export const sheetKey = (id: string) => `sheet:${id}`;
 export const portalFrameKey = (id: string) => `portal-frame:${id}`;
 export const portalSwirlKey = (id: string) => `portal-swirl:${id}`;
+export const portalBookKey = (id: string) => `portal-book:${id}`;
 export const skyBodyKey = (id: 'sun' | 'moon') => `sky:${id}`;
 export const GLOW_TEXTURE = 'glow';
 export const SPARK_TEXTURE = 'spark';
@@ -20,7 +21,7 @@ export function trackLoadErrors(scene: Phaser.Scene, state: TextureLoadState): v
   scene.load.on('loaderror', (file: Phaser.Loader.File) => state.missing.add(file.key));
 }
 
-/** Queues our own art (committed; the 2D world uses no Minecraft textures): backdrop, sun and moon, tilesets, portal. */
+/** Queues our own art (committed; the 2D world uses no Minecraft textures): backdrop, sun and moon, tilesets, portal and its book. */
 export function preloadWorldArt(scene: Phaser.Scene, world: WorldDef): void {
   for (const b of world.backdrop) scene.load.image(backdropKey(b.id), asset(b.image));
   scene.load.image(skyBodyKey('sun'), asset(world.sky.sun));
@@ -32,6 +33,7 @@ export function preloadWorldArt(scene: Phaser.Scene, world: WorldDef): void {
   for (const p of world.props) {
     scene.load.image(portalFrameKey(p.id), asset(p.frame));
     scene.load.spritesheet(portalSwirlKey(p.id), asset(p.swirl), { frameWidth: p.width * size, frameHeight: p.height * size });
+    if (p.book) scene.load.image(portalBookKey(p.id), asset(p.book));
   }
 }
 

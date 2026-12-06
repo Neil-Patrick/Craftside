@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { keysBelongToUi, on } from '../bridge';
+import { emit, keysBelongToUi, on, type BridgeEvents } from '../bridge';
 import type { CharacterDef } from '../data/characters';
 import { CHARACTERS, SPRITE } from '../data/characters';
 import { WORLD, worldSize, type BackdropDef } from '../data/world';
@@ -25,7 +25,7 @@ import {
 } from './textures';
 
 export interface WorldSceneData {
-  /** null: the title screen's backdrop (no player; the camera pans slowly). */
+  /** null: the title screen's backdrop (no player; the camera pans slowly through the sky above the world). */
   character: CharacterDef | null;
   onReady: () => void;
 }
@@ -33,8 +33,6 @@ export interface WorldSceneData {
 type MoveKeys = Record<'left' | 'right' | 'a' | 'd' | 'shift', Phaser.Input.Keyboard.Key>;
 
 const CAMERA_LERP = 0.15;
-/** Behind the title screen: the camera pans this fast (px/s), back and forth across the world. */
-const MENU_PAN_SPEED = 6;
 const STEP_INTERVAL_MS = 320; // one footstep sound per this much walking
 /**
  * The sky farthest back, then the backdrop images (in their listed order), the main layer behind the player
@@ -66,6 +64,15 @@ export class WorldScene extends Phaser.Scene {
   private endFade?: EndFade;
   private keys?: MoveKeys;
   private stepTimer = 0;
+  /** The camera gliding down from the sky to the new player (onReady waits for it). */
+  private glide?: Phaser.Tweens.Tween;
+  /** Camera bounds (set in fitCamera): left and right edge; the top over the world, and of the sky above it. */
+  private boundsLeft = 0;
+  private boundsRight = 0;
+  private worldTop = 0;
+  private skyTop = 0;
+  /** Where the portal's HTML sign goes; reused, sent only when it changes. */
+  private readonly anchor: BridgeEvents['portal:anchor'] = { visible: false, onScreen: false, x: 0, y: 0, viewWidth: 0, zoom: 1 };
 
   constructor() {
     super('world');
@@ -108,7 +115,7 @@ export class WorldScene extends Phaser.Scene {
     if (portalDef) this.portal = new Portal(this, WORLD, portalDef, cssVar('--color-portal'), play);
 
     const offInteract = on('interact', ({ id }) => {
-      if (id === 'portal' && this.player) this.portal?.enter();
+      if (id === 'portal' && this.player && !this.glide) this.portal?.enter();
     });
     const offReturn = on('portal:return', () => {
       if (!this.portal) return;
@@ -143,11 +150,13 @@ export class WorldScene extends Phaser.Scene {
     const offMotion = onReducedMotionChange((reduced) => {
       if (this.player) cam.setLerp(this.cameraLerp(), this.cameraLerp());
       this.portal?.setMotion(reduced);
-      this.fitCamera();
+      if (reduced && this.glide) this.endGlide();
+      else this.fitCamera();
     });
     this.scale.on(Phaser.Scale.Events.RESIZE, (size: Phaser.Structs.Size) => {
       cam.setSize(size.width, size.height);
-      this.fitCamera();
+      if (this.glide) this.endGlide(); // its target moved: cut to the player
+      else this.fitCamera();
     });
 
     // Stop listening to the page when the scene ends.
@@ -168,40 +177,125 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The player for this character, standing at the spawn point with the camera on them; or none (null): the
-   * title screen's backdrop, the camera panning slowly. Calls onReady when done (and `ready` is true).
+   * The player for this character, standing at the spawn point; or none (null): the title screen's backdrop,
+   * the camera in the sky above the world, panning slowly. From that sky view the camera glides down to the
+   * new player (a cut under reduced motion). Calls onReady when done, after the glide (and `ready` is true).
    */
   setCharacter(character: CharacterDef | null, ready = true): void {
+    const fromSky = !this.player || !!this.glide;
+    this.cancelGlide();
     this.portal?.reset(); // Main Menu during the portal's fade, or after the island: no way in left open
     this.player?.sprite.destroy();
     this.player = null;
     this.character = character;
-    if (this.portal) this.portal.usable = !!character;
     const cam = this.cameras.main;
     if (character) {
       const ts = WORLD.tileSize;
       // Keep the player's 16px-wide sprite inside the world's left edge; on the right they stop partway into the fade.
       const maxX = this.endFade?.walkLimitX ?? worldSize(WORLD).width - 8;
       this.player = new Player(this, character, WORLD.spawnCol * ts + ts / 2, WORLD.floorRow * ts, 8, maxX);
-      this.followPlayer();
-      cam.centerOn(this.player.sprite.x, cam.midPoint.y);
+      if (ready && fromSky && WORLD.menu.glideMs > 0 && !prefersReducedMotion()) {
+        this.startGlide();
+        return;
+      }
+      this.settleOnPlayer();
     } else {
+      if (this.portal) this.portal.usable = false;
       cam.stopFollow();
+      cam.resetFX(); // no portal fade left over the sky
       this.portal?.update(Number.NEGATIVE_INFINITY); // no prompt without a player
+      this.fitCamera(); // the sky view: the camera above the world, at once
     }
     if (ready) this.onReady();
   }
 
-  /** Title screen: the camera drifts across the world and back (still under reduced motion). */
+  /** Over the world, following the player; the portal can be used. */
+  private settleOnPlayer(): void {
+    const player = this.player;
+    if (!player) return;
+    const cam = this.cameras.main;
+    this.fitCamera();
+    if (this.portal) this.portal.usable = true;
+    cam.setScroll(this.playerScrollX(player.sprite.x), this.playerScrollY(player.sprite.y));
+    this.followPlayer();
+  }
+
+  /** Camera x that centers this world x, inside the bounds. */
+  private playerScrollX(x: number): number {
+    const cam = this.cameras.main;
+    return Math.max(this.boundsLeft, Math.min(this.boundsRight - cam.width, x - cam.width / 2));
+  }
+
+  /** Camera y that centers this world y, inside the bounds over the world (as following the player does). */
+  private playerScrollY(y: number): number {
+    const cam = this.cameras.main;
+    return Math.max(this.worldTop, Math.min(worldSize(WORLD).height - cam.height, y - cam.height / 2));
+  }
+
+  /** From the sky view down to the player (WORLD.menu.glideMs, eased); then follows them and calls onReady. */
+  private startGlide(): void {
+    const player = this.player;
+    if (!player) return;
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    this.glide = this.tweens.add({
+      targets: cam,
+      scrollX: this.playerScrollX(player.sprite.x),
+      scrollY: this.playerScrollY(player.sprite.y),
+      duration: WORLD.menu.glideMs,
+      ease: 'Sine.easeInOut',
+      onComplete: () => this.endGlide(),
+    });
+    this.fitCamera(); // keeps the sky in the bounds while gliding
+  }
+
+  /** The glide ends (or is cut short: resize, reduced motion): camera on the player, then onReady. */
+  private endGlide(): void {
+    if (!this.cancelGlide()) return;
+    this.settleOnPlayer();
+    this.onReady();
+  }
+
+  /** Stops a glide without finishing it; true if there was one. */
+  private cancelGlide(): boolean {
+    const glide = this.glide;
+    if (!glide) return false;
+    this.glide = undefined;
+    glide.remove();
+    return true;
+  }
+
+  /** Title screen: the camera drifts across the sky and back (still under reduced motion). */
   private pan(delta: number): void {
     if (prefersReducedMotion()) return;
     const cam = this.cameras.main;
-    const bounds = cam.getBounds();
-    const max = bounds.x + bounds.width - cam.width;
-    if (max <= bounds.x) return;
-    const x = cam.scrollX + (this.panDir * MENU_PAN_SPEED * delta) / 1000;
-    if (x >= max || x <= bounds.x) this.panDir = -this.panDir;
-    cam.setScroll(Math.min(max, Math.max(bounds.x, x)), cam.scrollY);
+    const max = this.boundsRight - cam.width;
+    if (max <= this.boundsLeft) return;
+    const x = cam.scrollX + (this.panDir * WORLD.menu.panSpeed * delta) / 1000;
+    if (x >= max || x <= this.boundsLeft) this.panDir = -this.panDir;
+    cam.setScroll(Math.min(max, Math.max(this.boundsLeft, x)), cam.scrollY);
+  }
+
+  /** Tells the UI where the portal's "Lapis and Lore" sign goes (CSS px over #game); only when it changed. */
+  private sendPortalAnchor(): void {
+    const portal = this.portal;
+    if (!portal) return;
+    const cam = this.cameras.main;
+    const zoom = this.scale.zoom;
+    const x = Math.round((portal.centerX - cam.worldView.x) * zoom);
+    const y = Math.round((portal.signY - cam.worldView.y) * zoom);
+    const viewWidth = Math.round(cam.width * zoom);
+    const visible = !!this.player && !this.glide;
+    const onScreen = x >= 0 && x <= viewWidth;
+    const a = this.anchor;
+    if (a.x === x && a.y === y && a.visible === visible && a.onScreen === onScreen && a.viewWidth === viewWidth && a.zoom === zoom) return;
+    a.x = x;
+    a.y = y;
+    a.visible = visible;
+    a.onScreen = onScreen;
+    a.viewWidth = viewWidth;
+    a.zoom = zoom;
+    emit('portal:anchor', a);
   }
 
   /**
@@ -217,8 +311,8 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** Sizes the sky, backdrop and end fade to the view (called on resize); `top`: the camera bounds' top. */
-  private fitBackdrop(top: number): void {
+  /** Sizes the sky, backdrop and end fade to the view (called on resize), from the sky's top down. */
+  private fitBackdrop(): void {
     const cam = this.cameras.main;
     const { width, height } = worldSize(WORLD);
     for (const { obj } of this.backdrop) {
@@ -227,8 +321,8 @@ export class WorldScene extends Phaser.Scene {
       obj.tilePositionX = -cam.width; // keeps the pattern anchored to world x = 0
       this.parallax.setBaseX(obj, -cam.width);
     }
-    this.sky?.layout(cam.width, top);
-    this.endFade?.fit(top, height, cam.width);
+    this.sky?.layout(cam.width, this.skyTop, this.worldTop);
+    this.endFade?.fit(this.skyTop, height, cam.width);
   }
 
   update(time: number, delta: number): void {
@@ -239,8 +333,14 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     this.sky?.update(time, delta, reduced);
+    this.sendPortalAnchor();
     if (!this.player) {
       this.pan(delta);
+      return;
+    }
+    if (this.glide) {
+      // Still coming down from the sky: the player stands; no portal prompt or sounds yet.
+      this.player.update(0, delta, false);
       return;
     }
     // Walking keys are ignored while focus is in an overlay or a form control.
@@ -273,7 +373,9 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Camera stays inside the world; a screen wider than the world centers it, a taller one shows more sky.
-   * Parallax layers line up at the start (camera at the left edge). The backdrop is sized to the view.
+   * Without a player (and while gliding down) the bounds also take in one more view of sky above the world:
+   * with no player the camera sits up there (the title screen's view). Parallax layers line up at the start
+   * (camera at the left edge). The backdrop is sized to the view.
    */
   private fitCamera(): void {
     const cam = this.cameras.main;
@@ -282,9 +384,14 @@ export class WorldScene extends Phaser.Scene {
     const extraY = Math.max(0, cam.height - height);
     const left = -Math.floor(extraX / 2);
     // Taller screens get more sky, never more ground: the world sits on the bottom edge.
-    const top = -extraY;
-    cam.setBounds(left, top, width + extraX, height + extraY);
-    this.fitBackdrop(top);
+    this.worldTop = 0 - extraY; // not -0
+    this.skyTop = this.worldTop - cam.height;
+    this.boundsLeft = left;
+    this.boundsRight = left + width + extraX;
+    const top = this.player && !this.glide ? this.worldTop : this.skyTop;
+    cam.setBounds(left, top, width + extraX, height - top);
+    if (!this.player) cam.setScroll(Math.min(Math.max(cam.scrollX, left), this.boundsRight - cam.width), this.skyTop);
+    this.fitBackdrop();
     this.parallax.update(left, prefersReducedMotion());
   }
 
@@ -315,6 +422,14 @@ export class WorldScene extends Phaser.Scene {
       /** The portal's purple fade still covering the view (running or finished). */
       cameraFaded: this.cameras.main.fadeEffect.isRunning || (this.cameras.main.fadeEffect.isComplete && this.cameras.main.fadeEffect.direction),
       scrollX: this.cameras.main.scrollX,
+      /** The camera's top (world px); over the world it is worldTop, in the sky view skyTop (one view higher). */
+      cameraScrollY: this.cameras.main.scrollY,
+      worldTop: this.worldTop,
+      skyTop: this.skyTop,
+      /** The camera is gliding down from the sky to the new player. */
+      gliding: !!this.glide,
+      /** Where the portal's HTML sign goes (the last values sent to the UI). */
+      portalAnchor: { ...this.anchor },
       gameSize: { width: this.scale.width, height: this.scale.height },
       muted: this.sound.mute,
       volume: this.sound.volume,

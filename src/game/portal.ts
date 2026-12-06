@@ -4,11 +4,17 @@ import type { PortalDef, WorldDef } from '../data/world';
 import { prefersReducedMotion } from '../motion';
 import { Proximity } from './interactable';
 import type { SoundName } from './sounds';
-import { GLOW_TEXTURE, portalFrameKey, portalSwirlKey, SPARK_TEXTURE } from './textures';
+import { GLOW_TEXTURE, portalBookKey, portalFrameKey, portalSwirlKey, SPARK_TEXTURE } from './textures';
 
 const FRAME_RATE = 10; // swirl frames per second
-/** Depths: glow behind the ground, swirl, then the frame over it; the player (depth 10) walks in front. */
-const DEPTH = { glow: -1, swirl: 1, frame: 2, sparks: 3 };
+/** Depths: glow behind the ground, swirl, then the frame over it, the book over that; the player (depth 10) walks in front. */
+const DEPTH = { glow: -1, swirl: 1, frame: 2, sparks: 3, book: 4, shine: 5 };
+/**
+ * The enchanted book over the archway: its bottom `overlap` px down into the arch's top, bobbing `bob` px
+ * lower and back (bobMs each way) while an additive copy pulses (shineMs each way, up to shineAlpha). Both
+ * still under reduced motion. The HTML sign sits `signGap` px above the book's highest point.
+ */
+const BOOK = { overlap: 5, bob: 2, bobMs: 1800, shine: 0x8fb2ff, shineMs: 1500, shineAlpha: 0.45, signGap: 1 };
 const ENTER_FADE_MS = 700;
 const RETURN_FADE_MS = 500;
 const REDUCED_ENTER_MS = 300; // reduced motion: no fade, a short pause so the sound starts
@@ -24,8 +30,13 @@ export class Portal {
   private readonly glow: Phaser.GameObjects.Image;
   private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly topY: number;
+  /** World y of the "Press E" prompt's bottom edge: the middle of the opening. */
+  private readonly promptY: number;
   private readonly fade: { r: number; g: number; b: number };
   private glowTween?: Phaser.Tweens.Tween;
+  private readonly book?: { img: Phaser.GameObjects.Image; shine: Phaser.GameObjects.Image; y: number; tweens: Phaser.Tweens.Tween[] };
+  /** World y just above the book (or the archway), where the HTML "Lapis and Lore" sign stands. */
+  readonly signY: number;
   /** The way in that is under way (fade or pause), so it can be called off. */
   private entering?: { done: () => void; timer?: Phaser.Time.TimerEvent };
 
@@ -41,6 +52,7 @@ export class Portal {
     const width = def.width * ts;
     const height = def.height * ts;
     this.topY = def.row * ts;
+    this.promptY = this.topY + height / 2;
     const centerX = left + width / 2;
     const c = Phaser.Display.Color.HexStringToColor(color);
     this.fade = { r: c.red, g: c.green, b: c.blue };
@@ -60,6 +72,23 @@ export class Portal {
     this.swirl = scene.add.sprite(left, this.topY, swirlKey, 0).setOrigin(0, 0).setDepth(DEPTH.swirl);
     // The archway is one tile larger than the opening on every side.
     scene.add.image(left - ts, this.topY - ts, portalFrameKey(def.id)).setOrigin(0, 0).setDepth(DEPTH.frame);
+
+    const bookKey = portalBookKey(def.id);
+    if (def.book && scene.textures.exists(bookKey)) {
+      const y = this.topY - ts + BOOK.overlap; // its bottom edge
+      const img = scene.add.image(centerX, y, bookKey).setOrigin(0.5, 1).setDepth(DEPTH.book);
+      const shine = scene.add
+        .image(centerX, y, bookKey)
+        .setOrigin(0.5, 1)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(BOOK.shine)
+        .setAlpha(0)
+        .setDepth(DEPTH.shine);
+      this.book = { img, shine, y, tweens: [] };
+      this.signY = y - img.height - BOOK.signGap;
+    } else {
+      this.signY = this.topY - ts - BOOK.signGap;
+    }
 
     this.sparks = scene.add
       .particles(0, 0, SPARK_TEXTURE, {
@@ -103,13 +132,15 @@ export class Portal {
 
   update(playerX: number): void {
     if (this.proximity.update(playerX) && this.proximity.isNear) this.playSound('portal-ambient');
-    this.proximity.prompt(this.proximity.isNear && this.state === 'idle', this.topY - 20);
+    // In the opening, clear of the book and the sign above the archway.
+    this.proximity.prompt(this.proximity.isNear && this.state === 'idle', this.promptY);
   }
 
-  /** Swirl, particles and glow pulse; still frame and no particles under reduced motion. */
+  /** Swirl, particles, glow pulse, the book's bob and shimmer; still frame, no particles, still book under reduced motion. */
   setMotion(reduced: boolean): void {
     this.glowTween?.remove();
     this.glow.setAlpha(0.5);
+    this.setBookMotion(reduced);
     if (reduced) {
       this.swirl.stop().setFrame(0);
       this.sparks.stop();
@@ -118,6 +149,22 @@ export class Portal {
     if (this.scene.anims.exists(this.animKey)) this.swirl.play(this.animKey);
     this.sparks.start();
     this.glowTween = this.scene.tweens.add({ targets: this.glow, alpha: 0.75, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  private setBookMotion(reduced: boolean): void {
+    const book = this.book;
+    if (!book) return;
+    for (const t of book.tweens) t.remove();
+    book.tweens.length = 0;
+    book.img.y = book.y;
+    book.shine.y = book.y;
+    book.shine.setAlpha(0);
+    if (reduced) return;
+    const tweens = this.scene.tweens;
+    book.tweens.push(
+      tweens.add({ targets: [book.img, book.shine], y: book.y + BOOK.bob, duration: BOOK.bobMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }),
+      tweens.add({ targets: book.shine, alpha: BOOK.shineAlpha, duration: BOOK.shineMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }),
+    );
   }
 
   /** Into the portal: sound, purple fade, then the UI shows what is behind it. */
@@ -176,6 +223,10 @@ export class Portal {
       portalAnimating: this.swirl.anims.isPlaying,
       portalFrame: Number(this.swirl.frame.name),
       portalSparks: this.sparks.emitting,
+      /** The enchanted book over the archway: shown, its y (bottom edge), bobbing or shimmering. */
+      portalBook: this.book
+        ? { shown: this.book.img.visible, y: this.book.img.y, moving: this.book.tweens.some((t) => t.isPlaying()) }
+        : null,
     };
   }
 }

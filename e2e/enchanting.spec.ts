@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, hasHorizontalOverflow, islandState, openIsland, smallTouchTargets, teleport, trackProblems } from './helpers';
+import { enterWorld, hasHorizontalOverflow, islandState, openIsland, smallTouchTargets, state, teleport, trackProblems } from './helpers';
 
 // The enchanting table's guide on the island: the Enchant button near the table (and E), the modal dialog
 // over the blurred island, and results that follow the item, the bookshelves and the level.
@@ -10,6 +10,7 @@ const GAME_TIME = { timeout: 30_000 };
 
 const dialog = (page: Page) => page.locator('#enchanting');
 const enchant = (page: Page) => page.locator('#enchant-open');
+const scrollArrow = (page: Page) => dialog(page).locator('.book-scroll');
 /** Picks an item or material: its card (the radio itself is invisible; the card shows it). */
 const choose = (page: Page, name: string) =>
   dialog(page).locator('.enchant-choice').filter({ has: page.getByRole('radio', { name, exact: true }) }).click();
@@ -104,8 +105,80 @@ test.describe('enchanting table', () => {
       expect(box.x, `dialog inside the view at ${width}px`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(await smallTouchTargets(page, '#enchanting'), `small targets at ${width}px`).toEqual([]);
+      // The book stays inside the view (nothing cut off at the bottom); its pages scroll without a scrollbar.
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `dialog inside the view at ${width}px`).toBeLessThanOrEqual(800);
+      const pages = dialog(page).locator('.book-pages');
+      expect(await pages.evaluate((el) => (el as HTMLElement).offsetWidth - el.clientWidth), `no scrollbar at ${width}px`).toBe(0);
       await page.screenshot({ path: `test-results/screenshots/enchanting-${width}.png` });
     }
+  });
+
+  test('the arrow scrolls the pages down, then back to the top', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
+    await enterWorld(page);
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await page.keyboard.press('q');
+    await expect(dialog(page)).toBeVisible();
+    const pages = dialog(page).locator('.book-pages');
+    await expect(scrollArrow(page)).toHaveAccessibleName('Scroll Down');
+    for (let i = 0; i < 10; i++) {
+      if ((await scrollArrow(page).getAttribute('aria-label')) === 'Back to Top') break;
+      await scrollArrow(page).click();
+      await page.waitForTimeout(400); // smooth scrolling
+    }
+    await expect(scrollArrow(page)).toHaveAccessibleName('Back to Top');
+    await expect(dialog(page).locator('.enchant-unavailable')).toBeInViewport();
+    await page.screenshot({ path: 'test-results/screenshots/enchanting-end.png' });
+    await scrollArrow(page).click();
+    await expect.poll(() => pages.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(scrollArrow(page)).toHaveAccessibleName('Scroll Down');
+  });
+
+  test('Q opens the guide in the 2D world and closes it; the book button too; no walking behind it', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    const problems = trackProblems(page);
+    await enterWorld(page);
+    await page.keyboard.press('q');
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.locator('#enchanting-title')).toBeFocused();
+    const x = (await state(page)).playerX;
+    await page.keyboard.down('d');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('d');
+    expect((await state(page)).playerX).toBe(x);
+    await page.keyboard.press('q');
+    await expect(dialog(page)).toBeHidden();
+
+    const book = page.locator('#hud').getByRole('button', { name: 'Enchanting Guide' });
+    await book.click();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(book).toBeFocused();
+    await expect(page.locator('#ui')).toHaveAttribute('data-place', 'world');
+    expect(problems).toEqual([]);
+  });
+
+  test('Q opens the guide on the island, away from the table', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    await enterWorld(page);
+    await openIsland(page);
+    await expect(enchant(page)).toBeHidden(); // not near the table
+    await page.keyboard.press('q');
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press('q');
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator('#portal-screen')).toBeVisible();
+  });
+
+  test('touch: the book button opens the guide in the world', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'touch device only');
+    await enterWorld(page);
+    await page.locator('#hud').getByRole('button', { name: 'Enchanting Guide' }).tap();
+    await expect(dialog(page)).toBeVisible();
+    expect(await hasHorizontalOverflow(page)).toBe(false);
+    expect(await smallTouchTargets(page, '#enchanting')).toEqual([]);
   });
 
   test('touch: tap Enchant near the table', async ({ page }, testInfo) => {

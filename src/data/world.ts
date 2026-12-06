@@ -20,6 +20,8 @@ export interface PortalDef {
   frame: string;
   /** Swirl animation: one row of frames, each the size of the opening. */
   swirl: string;
+  /** Our enchanted book, floating over the archway (under the HTML "Lapis and Lore" sign). */
+  book?: string;
 }
 
 /** Anything that scrolls with parallax: scroll 1 moves with the player; below 1 is farther away, above 1 nearer. */
@@ -56,6 +58,11 @@ export interface WorldDef {
   sky: { sun: string; moon: string };
   layers: LayerDef[];
   props: PortalDef[];
+  /**
+   * Behind the title screen the camera sits in the sky above the world and pans sideways (panSpeed, px/s);
+   * after a character is chosen it glides down to them in glideMs (a cut under reduced motion).
+   */
+  menu: { panSpeed: number; glideMs: number };
 }
 
 export const WORLD = data as WorldDef;

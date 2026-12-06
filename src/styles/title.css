@@ -125,6 +125,7 @@
 
 /* The title screen: over the live world (no player, the camera drifting), dimmed toward the edges. */
 .title-screen {
+  flex-direction: column;
   background: radial-gradient(ellipse at center, var(--color-scrim) 30%, var(--color-scrim-edge));
 }
 
@@ -175,16 +176,21 @@
   box-shadow: none; /* focused by script when the title screen shows; nothing to press */
 }
 
-.title-intro,
-.title-note {
-  margin: 0;
-  color: var(--color-on-world);
-  text-shadow: var(--text-outline);
+.title-footer {
+  /* At the bottom of the screen, after the menu (which centers itself in the space above it). */
+  flex: none;
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+  padding-top: var(--space-4);
+  text-align: center;
 }
 
 .title-note {
+  margin: 0;
   font-size: var(--text-sm);
-  color: var(--color-on-world-muted);
+  color: var(--color-on-world);
+  text-shadow: var(--text-outline);
 }
 
 .title-actions {
@@ -195,6 +201,14 @@
 
 .title-button {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.title-icon {
+  flex: none;
 }
 
 .title-primary {

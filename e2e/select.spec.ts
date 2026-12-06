@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { FOCUS_RING_COLOR, gotoSelect, smallTouchTargets, trackProblems, WIDTHS } from './helpers';
+import { FOCUS_RING_COLOR, gotoSelect, pickCharacter, smallTouchTargets, trackProblems, WIDTHS } from './helpers';
 
 /** Page-level overflow, plus the select screen itself scrolling sideways. */
 async function hasHorizontalOverflow(page: Page): Promise<boolean> {
@@ -32,6 +32,11 @@ test.describe('character select', () => {
       ),
     );
     expect(loaded).toEqual([true, true]);
+    // Avatars only: names are there for screen readers, not shown; no descriptions or badges.
+    await expect(page.locator('.char-name, .char-desc, .char-badge')).toHaveCount(0);
+    const visible = await page.$$eval('.char-card .sr-only', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return r.width <= 1 && r.height <= 1; }));
+    expect(visible).toEqual([true, true]);
+    await expect(page.getByRole('radio', { name: 'Male Builder', exact: true })).not.toHaveAttribute('aria-describedby');
     await page.evaluate(() => document.fonts.ready);
     expect(problems).toEqual([]);
   });
@@ -86,7 +91,7 @@ test.describe('character select', () => {
 
   test('the previously chosen character is preselected', async ({ page }) => {
     await gotoSelect(page);
-    await page.getByText('Female Builder', { exact: true }).click();
+    await pickCharacter(page, 'Female Builder');
     await page.getByRole('button', { name: 'Enter the World' }).click();
     await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Main Menu' }).click();
@@ -101,7 +106,7 @@ test.describe('character select', () => {
     await expect(page.getByRole('radio', { name: 'Male Builder', exact: true })).toBeFocused();
     await expect(page.locator('#select-screen')).toBeVisible();
 
-    await page.getByText('Male Builder', { exact: true }).click();
+    await pickCharacter(page, 'Male Builder');
     await expect(page.getByRole('alert')).toHaveText('');
   });
 
@@ -111,7 +116,10 @@ test.describe('character select', () => {
     if (testInfo.project.name === 'mobile') await card.tap();
     else await card.click();
     await expect(page.getByRole('radio', { name: 'Male Builder', exact: true })).toBeChecked();
-    await expect(card.locator('.char-badge')).toBeVisible();
+    // Only avatars show: no visible text in the cards; the chosen card is marked by its border.
+    const border = (el: Element) => getComputedStyle(el).borderColor;
+    const [chosen, other] = await Promise.all([card.evaluate(border), page.locator('label[for="char-builder-f"]').evaluate(border)]);
+    expect(chosen).not.toBe(other);
     await page.screenshot({ path: `test-results/screenshots/select-chosen-${testInfo.project.name}.png`, fullPage: true });
 
     const button = page.getByRole('button', { name: 'Enter the World' });
@@ -122,7 +130,7 @@ test.describe('character select', () => {
 
   test('no endless motion: chosen sprite walks briefly, others are still', async ({ page }) => {
     await gotoSelect(page);
-    await page.getByText('Female Builder', { exact: true }).click();
+    await pickCharacter(page, 'Female Builder');
     const anims = await page.$$eval('.char-sprite img', (imgs) =>
       imgs.map((i) => `${getComputedStyle(i).animationName}/${getComputedStyle(i).animationIterationCount}`),
     );
@@ -132,7 +140,7 @@ test.describe('character select', () => {
   test('reduced motion: sprite previews do not animate', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await gotoSelect(page);
-    await page.getByText('Female Builder', { exact: true }).click();
+    await pickCharacter(page, 'Female Builder');
     const names = await page.$$eval('.char-sprite img', (imgs) => imgs.map((i) => getComputedStyle(i).animationName));
     expect(names).toEqual(['none', 'none']);
     const transition = await page

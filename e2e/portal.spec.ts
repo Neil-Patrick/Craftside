@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, state, trackProblems } from './helpers';
+import { enterWorld, portalSign, smallTouchTargets, state, trackProblems } from './helpers';
 
 /** Holds a key until the player is next to the portal. */
 async function walkToPortal(page: Page) {
@@ -78,11 +78,12 @@ test.describe('portal', () => {
     await expectBackOutside(page);
   });
 
-  test('keyboard only: the Lapis and Lore button works from the start, Main Menu goes to the title screen', async ({ page }, testInfo) => {
+  test('keyboard only: the Lapis and Lore sign works from the start, Main Menu goes to the title screen', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Lapis and Lore' })).toBeFocused();
+    await expect(page.locator('#portal-sign')).toBeFocused(); // the first stop in the world
+    await expect(portalSign(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expectBehindPortal(page);
     // The portal title has focus; the icon bar follows: Main Menu (to the title screen) comes first.
@@ -101,8 +102,54 @@ test.describe('portal', () => {
     expect(s.portalFrame).toBe(0);
     expect(s.portalSparks).toBe(false);
     expect(s.layers.every((l) => l.scroll === 1 && l.offset === 0)).toBe(true);
-    await page.getByRole('button', { name: 'Lapis and Lore' }).click();
+    expect(s.portalBook).toMatchObject({ shown: true, moving: false }); // the book holds still
+    await expect(portalSign(page).locator('.title-sparkles')).toBeHidden();
+    await portalSign(page).click();
     await expectBehindPortal(page);
+  });
+
+  test('the enchanted book floats over the portal under the Lapis and Lore sign; Enter on the sign goes through', async ({ page }, testInfo) => {
+    const problems = trackProblems(page);
+    await enterWorld(page);
+    let s = await state(page);
+    expect(s.missingTextures).toEqual([]);
+    expect(s.portalBook).toMatchObject({ shown: true, moving: true });
+    const sign = portalSign(page);
+    await expect(sign).toBeVisible();
+    await expect(sign.locator('.title-letter')).toHaveCount('LapisandLore'.length);
+    expect(await smallTouchTargets(page, '#hud')).toEqual([]);
+    const box = (await sign.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    // Inside the view, also on phones where the portal starts just past the right edge.
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    // It stands on the point above the book (or waits at the edge, when that point is out of view).
+    expect(s.portalAnchor.visible).toBe(true);
+    if (s.portalAnchor.onScreen && s.portalAnchor.x - box.width / 2 > 8 && s.portalAnchor.x + box.width / 2 < viewport.width - 8) {
+      expect(Math.abs(box.x + box.width / 2 - s.portalAnchor.x)).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(box.y + box.height - s.portalAnchor.y)).toBeLessThanOrEqual(1);
+    const bookTop = (s.portalBook!.y - 14 - s.cameraScrollY) * s.zoom; // the book is 14 px tall
+    expect(box.y + box.height).toBeLessThanOrEqual(bookTop + 1);
+    await page.screenshot({ path: `test-results/screenshots/portal-sign-${testInfo.project.name}.png` });
+
+    if (testInfo.project.name !== 'mobile') {
+      // It follows the portal as the camera moves with the player.
+      const before = s.portalAnchor.x;
+      await page.keyboard.down('d');
+      await expect.poll(async () => (await state(page)).scrollX, { timeout: 10_000 }).toBeGreaterThan(40);
+      await page.keyboard.up('d');
+      s = await state(page);
+      expect(s.portalAnchor.x).toBeLessThan(before - 40 * s.zoom + 2);
+      await expect.poll(async () => Math.round((await sign.boundingBox())!.x + (await sign.boundingBox())!.width / 2)).toBeLessThan(
+        Math.round(box.x + box.width / 2) - 100,
+      );
+    }
+
+    await sign.focus();
+    await page.keyboard.press('Enter');
+    await expectBehindPortal(page);
+    expect(problems).toEqual([]);
   });
 
   test('touch: walk to the portal and tap the prompt', async ({ page }, testInfo) => {

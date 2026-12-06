@@ -54,14 +54,11 @@
   }
 }
 
-/* The dialog: an open book (leather cover, two parchment pages; one page after the other on narrow screens).
-   Centered, scrolls inside itself; the island behind it is dimmed and blurred. The shared slot and panel
-   colors are mapped to paper and ink here, so the item slots, offers, rows and slider follow the book. */
+/* The dialog: an open book (our own CSS, in the spirit of a book and quill). A leather cover with stepped pixel
+   corners stays put inside the screen; the pages scroll inside it, without a scrollbar (the arrow at the bottom
+   scrolls them; so do the wheel, touch and the keyboard). Two pages side by side from 64rem, one after the
+   other below. The shared slot and panel colors are mapped to paper and ink here. */
 .enchanting {
-  --color-panel-bg: var(--color-book-cover);
-  --color-panel-outline: var(--color-book-cover-dark);
-  --color-panel-bevel-light: var(--color-paper-border);
-  --color-panel-bevel-dark: var(--color-book-cover-dark);
   --color-panel-text: var(--color-ink);
   --color-panel-heading: var(--color-ink-heading);
   --color-slot-bg: var(--color-paper-slot);
@@ -70,25 +67,38 @@
   --color-slot-border-hover: var(--color-paper-border-strong);
   --color-slot-bg-selected: var(--color-paper-selected);
   --color-slot-border-selected: var(--color-paper-border-strong);
+  --page-padding: var(--space-4);
 
   width: min(var(--dialog-max-width), calc(100vw - 2 * var(--space-3)));
   max-width: none;
   max-height: calc(100dvh - 2 * var(--space-3));
   margin: auto;
-  overflow: auto;
-  overscroll-behavior: contain;
-  font-family: var(--font-body);
+  padding: var(--book-frame);
+  overflow: hidden;
+  background: var(--color-book-cover);
+  color: var(--color-ink);
+  border: 0;
+  box-shadow: inset 0 0 0 3px var(--color-book-cover-dark);
+  clip-path: polygon(
+    var(--book-corner) 0, calc(100% - var(--book-corner)) 0, calc(100% - var(--book-corner)) var(--book-corner),
+    100% var(--book-corner), 100% calc(100% - var(--book-corner)), calc(100% - var(--book-corner)) calc(100% - var(--book-corner)),
+    calc(100% - var(--book-corner)) 100%, var(--book-corner) 100%, var(--book-corner) calc(100% - var(--book-corner)),
+    0 calc(100% - var(--book-corner)), 0 var(--book-corner), var(--book-corner) var(--book-corner)
+  );
+  font-family: var(--font-display);
   pointer-events: auto; /* #ui lets clicks through to the game; the dialog takes them */
+}
+
+.enchanting[open] {
+  display: flex;
+  flex-direction: column;
+  animation: enchant-open var(--duration-panel) var(--ease-out);
 }
 
 .enchanting::backdrop {
   background: var(--color-scrim);
   backdrop-filter: blur(var(--backdrop-blur));
   -webkit-backdrop-filter: blur(var(--backdrop-blur));
-}
-
-.enchanting[open] {
-  animation: enchant-open var(--duration-panel) var(--ease-out);
 }
 
 @keyframes enchant-open {
@@ -98,71 +108,164 @@
   }
 }
 
-.enchanting .panel-head {
-  position: sticky;
-  top: calc(-1 * var(--panel-padding));
-  z-index: 1;
-  margin: calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding)) var(--space-3);
-  padding: var(--panel-padding) var(--panel-padding) var(--space-2);
-  background: var(--color-book-cover);
+/* The pages: the only part that scrolls. Its edge is an outline, drawn over what scrolls under it. */
+.book-pages {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: var(--color-page);
+  outline: 2px solid var(--color-paper-border);
+  outline-offset: -2px;
 }
 
-/* The title, pressed into the cover. */
-.enchanting .panel-title {
-  font-size: var(--text-xl);
-  color: var(--color-book-title);
-  text-shadow: 2px 2px 0 var(--color-book-cover-dark);
+.book-pages::-webkit-scrollbar {
+  display: none;
 }
 
-/* Close: a ribbon bookmark hanging from the top edge (the notch is drawn below it, so the focus ring stays whole). */
-.enchanting .panel-close {
+.book-pages:focus-visible {
+  outline: 3px solid var(--focus-outer);
+  outline-offset: -3px;
+}
+
+:root:not([data-motion='reduce']) .book-pages {
+  scroll-behavior: smooth;
+}
+
+.book-page {
   position: relative;
-  margin-bottom: var(--space-2);
-  background: var(--color-ribbon);
-  color: var(--color-button-text);
-  border-color: var(--color-ribbon-dark);
-  box-shadow:
-    inset 2px 2px 0 rgb(255 255 255 / 0.25),
-    inset -2px -2px 0 var(--color-ribbon-dark);
-}
-
-.enchanting .panel-close::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: -3px;
-  right: -3px;
-  height: var(--space-2);
-  background:
-    linear-gradient(to bottom right, var(--color-ribbon) 50%, transparent 50%) left / 50% 100% no-repeat,
-    linear-gradient(to bottom left, var(--color-ribbon) 50%, transparent 50%) right / 50% 100% no-repeat;
-}
-
-.enchanting .panel-close:is(:hover, :focus-visible) {
-  background: var(--color-ribbon-dark);
-}
-
-.enchanting h3 {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-}
-
-/* The pages: parchment, a soft fold toward the spine. */
-.enchant-form,
-.enchant-results {
   display: grid;
   align-content: start;
   gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-4);
-  background: var(--color-page);
-  color: var(--color-ink);
-  box-shadow: inset 0 0 0 2px var(--color-paper-border);
+  padding: var(--page-padding);
 }
 
+/* The last page leaves room under its last line for the scroll arrow. */
 .enchant-results {
-  margin-top: var(--space-2); /* a second page under the first on narrow screens */
+  padding-bottom: calc(var(--touch-target) + 2 * var(--space-3));
+}
+
+.page-number {
+  margin: 0;
+  color: var(--color-paper-border);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.enchanting :is(h2, h3, legend) {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 400;
+  color: var(--color-ink-heading);
+}
+
+.enchanting .enchant-title {
+  margin: 0;
+  padding-right: var(--touch-target); /* clear of the close button */
+  font-size: var(--text-xl);
+}
+
+/* Close (an x at the top right) and the scroll arrow (bottom center): paper tabs over the pages. */
+:is(.book-close, .book-scroll) {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+  border: 2px solid var(--color-paper-border);
+  cursor: pointer;
+}
+
+:is(.book-close, .book-scroll):hover {
+  background: var(--color-paper-slot-hover);
+  border-color: var(--color-paper-border-strong);
+}
+
+:is(.book-close, .book-scroll):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.book-close {
+  top: calc(var(--book-frame) + var(--space-2));
+  right: calc(var(--book-frame) + var(--space-2));
+}
+
+.book-scroll {
+  bottom: calc(var(--book-frame) + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.book-scroll[hidden] {
+  display: none;
+}
+
+.book-scroll.is-top svg {
+  transform: rotate(180deg);
+}
+
+/* Small pixel flourishes at the bottom corners of the pages (with two pages side by side). */
+.book-flourish {
+  display: none;
+  position: absolute;
+  bottom: var(--space-4);
+  left: var(--space-4);
+  color: var(--color-paper-border);
+}
+
+.book-flourish.is-right {
+  left: auto;
+  right: var(--space-4);
+  transform: scaleX(-1);
+}
+
+/* One page (narrow screens): red stitching down the spine on the left, a folded corner at the bottom right,
+   a dashed line between the choices and the results. */
+.enchanting::before,
+.enchanting::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.enchanting::before {
+  top: calc(var(--book-frame) + var(--space-2));
+  bottom: calc(var(--book-frame) + var(--space-2));
+  left: calc(var(--book-frame) + var(--space-1));
+  width: 3px;
+  background: repeating-linear-gradient(to bottom, var(--color-ribbon) 0 var(--space-2), transparent var(--space-2) var(--space-3));
+}
+
+.enchanting::after {
+  right: var(--book-frame);
+  bottom: var(--book-frame);
+  width: var(--space-5);
+  height: var(--space-5);
+  background: linear-gradient(to top left, var(--color-book-cover) 50%, var(--color-paper-selected) 50%);
+  box-shadow: -1px -1px 0 var(--color-paper-border);
+}
+
+.book-page {
+  padding-left: calc(var(--page-padding) + var(--space-2));
+}
+
+.enchant-form + .enchant-results {
+  border-top: 2px dashed var(--color-paper-border);
+}
+
+.enchant-summary {
+  padding-right: var(--touch-target); /* clear of the close button when the pages are side by side */
 }
 
 .enchant-group {
@@ -176,18 +279,10 @@
   display: none;
 }
 
-.enchant-group legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  color: var(--color-panel-heading);
-}
-
 /* Item and material choices: real radio inputs, shown as item slots. */
 .enchant-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
   gap: var(--space-2);
 }
 
@@ -212,8 +307,8 @@
   min-height: var(--touch-target);
   padding: var(--space-2) var(--space-1);
   background: var(--color-slot-bg);
-  border: 3px solid var(--color-slot-border);
-  font-size: var(--text-sm);
+  border: 2px solid var(--color-slot-border);
+  font-size: var(--text-xs);
   line-height: var(--leading-tight);
   text-align: center;
   cursor: pointer;
@@ -297,7 +392,7 @@
   padding: 0 var(--space-3);
   background: var(--color-slot-bg);
   color: var(--color-panel-text);
-  border: 3px solid var(--color-slot-border);
+  border: 2px solid var(--color-slot-border);
   border-radius: 0;
   font-family: var(--font-display);
   font-size: var(--text-lg);
@@ -331,7 +426,7 @@
   gap: var(--space-1) var(--space-3);
   padding: var(--space-2) var(--space-3);
   background: var(--color-slot-bg);
-  border: 3px dashed var(--color-slot-border);
+  border: 2px dashed var(--color-slot-border);
   color: var(--color-panel-text);
 }
 
@@ -374,7 +469,7 @@
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   background: var(--color-slot-bg);
-  border: 3px solid var(--color-slot-border);
+  border: 2px solid var(--color-slot-border);
 }
 
 .enchant-row.is-ok {
@@ -414,35 +509,47 @@
   font-size: var(--text-sm);
 }
 
+/* Good to Know: plain lines on the left page, like a written list ("- " is not read out). */
 .enchant-note-list {
-  padding-left: var(--space-4);
-  list-style: square;
   font-size: var(--text-sm);
 }
 
-/* Wide screens: the book lies open, choices on the left page, results on the right, the spine between. */
+.enchant-note-list li::before {
+  content: '- ' / '';
+}
+
+/* Wide screens: the book lies open, choices on the left page, results on the right, a spine between them
+   (drawn on the pages' box, so it stays put while they scroll); flourishes instead of the stitching. */
 @media (min-width: 64rem) {
-  .enchanting[open] {
-    display: grid;
+  .book-pages {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--space-1);
-    align-items: stretch;
+    background:
+      linear-gradient(
+        to right,
+        transparent calc(50% - var(--space-6)),
+        var(--color-page-shade) calc(50% - 1px),
+        var(--color-book-cover-dark) calc(50% - 1px) calc(50% + 1px),
+        var(--color-page-shade) calc(50% + 1px),
+        transparent calc(50% + var(--space-6))
+      ),
+      var(--color-page);
   }
 
-  .enchanting .panel-head {
-    grid-column: 1 / -1;
+  .book-page {
+    padding: var(--page-padding) var(--space-5) calc(var(--touch-target) + 2 * var(--space-3));
   }
 
-  .enchant-results {
-    margin-top: 0;
+  .enchant-form + .enchant-results {
+    border-top: 0;
   }
 
-  .enchant-form {
-    background: linear-gradient(to left, var(--color-page-shade), transparent var(--space-6)) var(--color-page);
+  .enchanting::before,
+  .enchanting::after {
+    display: none;
   }
 
-  .enchant-results {
-    background: linear-gradient(to right, var(--color-page-shade), transparent var(--space-6)) var(--color-page);
+  .book-flourish {
+    display: block;
   }
 }
 

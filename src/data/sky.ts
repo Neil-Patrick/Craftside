@@ -12,7 +12,7 @@ export type SkyTinted = (typeof SKY_TINTED)[number];
 export interface SkyKey {
   /** Minutes since midnight. */
   at: number;
-  /** Sky gradient: at the top (gradient.topY and everything above it), the middle, and the horizon. */
+  /** Sky gradient: at the top (gradient.topY), the middle, and the horizon (above the top: see gradient.zenith). */
   top: string;
   middle: string;
   horizon: string;
@@ -98,22 +98,29 @@ export const SKY = {
     { at: 19 * 60 + 15, ...NIGHT },
   ] as readonly SkyKey[],
 
-  /** Gradient rows in world px (the ground line is y = 112); `levels`: color steps per half, dithered between. */
-  gradient: { topY: 0, middleY: 52, horizonY: 100, levels: 5 },
+  /**
+   * Gradient rows in world px (the ground line is y = 112); `levels`: color steps per half, dithered between.
+   * Above topY (the sky over the world: the title screen's view, the glide down) it darkens on up to the
+   * zenith: the key's top color mixed `share` of the way toward `color`, in `upperLevels` steps.
+   */
+  gradient: { topY: 0, middleY: 52, horizonY: 100, levels: 5, upperLevels: 6, zenith: { color: '#02030c', share: 0.5 } },
 
   /**
    * The sun by day and the moon by night cross the view on an arc (x: share of the view width, y: world px
    * of their center). At rise and set they sit below the hills; they pass behind the clouds and mountains.
+   * `scroll`: they move this much with the camera up and down (far away: from the sky above the world they
+   * show lower in the view, and sink slowly while the camera glides down).
    */
-  arc: { fromX: 0.06, toX: 0.94, horizonY: 128, peakY: 30 },
+  arc: { fromX: 0.06, toX: 0.94, horizonY: 128, peakY: 30, scroll: 0.2 },
   sun: { rise: 5 * 60 + 40, set: 18 * 60 + 20 },
   moon: { rise: 18 * 60 + 15, set: 5 * 60 + 45 },
 
   /**
-   * Seeded star field (a repeating tile, fixed sideways like the sky); `twinkle` of them twinkle, `period` ms
-   * per twinkle (still under reduced motion). Stars fade toward the horizon (`horizonAlpha`).
+   * Seeded star field (a repeating tile, fixed sideways like the sky), from the top of the sky over the world
+   * down to bottomY; `twinkle` of them twinkle (half over the world, half above it), `period` ms per twinkle
+   * (still under reduced motion). Stars fade toward the horizon (`horizonAlpha`).
    */
-  stars: { seed: 11, tile: 128, small: 46, big: 4, twinkle: 7, period: 2600, bottomY: 104, horizonAlpha: 0.25 },
+  stars: { seed: 11, tile: 128, small: 46, big: 4, twinkle: 12, period: 2600, bottomY: 104, horizonAlpha: 0.25 },
 
   /** A warm glow around every lantern head (this tile in the deco layer), as strong as the key's `lanterns`. */
   lanternGlow: { layer: 'deco', sheet: 'ground', frame: 11, color: 'rgba(255, 190, 96, 0.55)', size: 40 },

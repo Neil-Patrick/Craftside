@@ -70,19 +70,26 @@ interface Twinkle {
   star: Phaser.GameObjects.Rectangle;
   /** Share of the view width. */
   fx: number;
+  /** Share of its band's height: over the world (`above` false) or the sky above it. */
+  fy: number;
+  above: boolean;
   phase: number;
 }
 
+const ZENITH = rgb(SKY.gradient.zenith.color);
+
 /**
- * The sky behind the painted backdrop, by the time of day (src/data/sky.ts): a dithered gradient (and its top
- * color above the world on tall screens), stars, the sun or moon on an arc, tints on the backdrop and tile
+ * The sky behind the painted backdrop, by the time of day (src/data/sky.ts): a dithered gradient (on up to a
+ * darker zenith above the world: tall screens, the title screen's view), stars, the sun or moon on an arc, tints on the backdrop and tile
  * layers, and a glow around the lanterns at night. Textures are redrawn only when the minute changes.
  */
 export class Sky {
   private readonly gradientTex: Phaser.Textures.CanvasTexture;
-  private readonly pixels: ImageData;
+  private pixels: ImageData;
   private readonly gradient: Phaser.GameObjects.TileSprite;
-  private readonly above: Phaser.GameObjects.Rectangle;
+  /** World y of the sky's top (the top of the view above the world), and of the camera's top over the world. */
+  private skyTop = 0;
+  private worldTop = 0;
   private readonly stars: Phaser.GameObjects.TileSprite;
   private readonly twinkles: Twinkle[] = [];
   private readonly sun: Body;
@@ -101,6 +108,7 @@ export class Sky {
   private readonly top: Rgb = [0, 0, 0];
   private readonly middle: Rgb = [0, 0, 0];
   private readonly horizon: Rgb = [0, 0, 0];
+  private readonly zenith: Rgb = [0, 0, 0];
   private readonly tint: Rgb[] = SKY_TINTED.map(() => [255, 255, 255] as Rgb);
   private readonly lift: Rgb[] = SKY_TINTED.map(() => [0, 0, 0] as Rgb);
 
@@ -128,26 +136,22 @@ export class Sky {
       return { tex, source, color: -1 };
     });
 
-    // Gradient: one dither tile wide, as tall as the world, repeated sideways; fixed sideways like the old sky.
+    // Gradient: one dither tile wide, from the sky's top down to the world's bottom (resized in layout),
+    // repeated sideways; fixed sideways like the old sky.
     this.gradientTex = canvasTexture(scene, GRADIENT_TEXTURE, DITHER_W, worldHeight);
     this.pixels = this.gradientTex.context.createImageData(DITHER_W, worldHeight);
-    this.above = scene.add.rectangle(0, SKY.gradient.topY, 1, 1, 0).setOrigin(0, 1).setScrollFactor(0, 1).setDepth(depth);
     this.gradient = scene.add.tileSprite(0, 0, 1, worldHeight, GRADIENT_TEXTURE).setOrigin(0, 0).setScrollFactor(0, 1).setDepth(depth);
 
     this.drawStars();
     this.stars = scene.add.tileSprite(0, 0, 1, 1, STARS_TEXTURE).setOrigin(0, 0).setScrollFactor(0, 1).setDepth(depth + 1);
     const rnd = random(SKY.stars.seed + 1);
     for (let i = 0; i < SKY.stars.twinkle; i++) {
-      const star = scene.add
-        .rectangle(0, Math.floor(4 + rnd() * (SKY.stars.bottomY - 30)), 1, 1, 0xffffff)
-        .setOrigin(0, 0)
-        .setScrollFactor(0, 1)
-        .setDepth(depth + 1);
-      this.twinkles.push({ star, fx: rnd(), phase: rnd() * Math.PI * 2 });
+      const star = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0, 0).setScrollFactor(0, 1).setDepth(depth + 1);
+      this.twinkles.push({ star, fy: rnd(), fx: rnd(), above: i % 2 === 1, phase: rnd() * Math.PI * 2 });
     }
 
     const body = (id: 'sun' | 'moon', d: number): Body => ({
-      img: scene.add.image(0, 0, skyBodyKey(id)).setScrollFactor(0, 1).setDepth(d),
+      img: scene.add.image(0, 0, skyBodyKey(id)).setScrollFactor(0, SKY.arc.scroll).setDepth(d),
       ...SKY[id],
     });
     this.moon = body('moon', depth + 2);
@@ -157,16 +161,32 @@ export class Sky {
     this.apply(clockMinutes());
   }
 
-  /** Sizes everything to the view: its width and the top of the camera's bounds (above the world on tall screens). */
-  layout(viewWidth: number, top: number): void {
+  /**
+   * Sizes everything to the view: its width, the top of the sky (the highest the camera goes: one view above
+   * the world, the title screen's view) and the camera's top while it is over the world.
+   */
+  layout(viewWidth: number, skyTop: number, worldTop: number): void {
     this.viewWidth = viewWidth;
-    this.gradient.setSize(viewWidth, this.height);
-    this.above.setSize(viewWidth, Math.max(0, SKY.gradient.topY - top));
-    // The star tile stays anchored to world y = 0, from the top of the view down to near the horizon.
+    this.worldTop = worldTop;
+    const top = Math.min(skyTop, SKY.gradient.topY);
+    if (top !== this.skyTop) {
+      this.skyTop = top;
+      const h = this.height - top;
+      this.gradientTex.setSize(DITHER_W, h);
+      this.pixels = this.gradientTex.context.createImageData(DITHER_W, h);
+      this.drawGradient();
+    }
+    this.gradient.y = top;
+    this.gradient.setSize(viewWidth, this.height - top);
+    // The star tile stays anchored to world y = 0, from the top of the sky down to near the horizon.
     this.stars.y = top;
     this.stars.setSize(viewWidth, Math.max(1, SKY.stars.bottomY - top));
     this.stars.tilePositionY = top;
-    for (const t of this.twinkles) t.star.x = Math.floor(t.fx * viewWidth);
+    const low = SKY.stars.bottomY - 30;
+    for (const t of this.twinkles) {
+      t.star.x = Math.floor(t.fx * viewWidth);
+      t.star.y = t.above ? Math.floor(top + 4 + t.fy * Math.max(0, -top - 8)) : Math.floor(4 + t.fy * low);
+    }
     this.placeBodies();
   }
 
@@ -195,6 +215,7 @@ export class Sky {
       this.top[i] = mix(a.top[i], b.top[i], t);
       this.middle[i] = mix(a.middle[i], b.middle[i], t);
       this.horizon[i] = mix(a.horizon[i], b.horizon[i], t);
+      this.zenith[i] = mix(this.top[i], ZENITH[i], SKY.gradient.zenith.share);
     }
     this.tint.forEach((c, n) => {
       const lift = this.lift[n];
@@ -207,7 +228,6 @@ export class Sky {
     });
     this.topHex = `#${pack(this.top).toString(16).padStart(6, '0')}`;
     this.drawGradient();
-    this.above.setFillStyle(pack(this.top));
 
     this.starLevel = a.stars + (b.stars - a.stars) * t;
     const s = this.starLevel;
@@ -240,19 +260,25 @@ export class Sky {
     art.tex.refresh();
   }
 
-  /** Top to middle to horizon, in `levels` steps per half with ordered dithering between them. */
+  /**
+   * Zenith to top (above the world), top to middle to horizon, in `levels` steps per part with ordered
+   * dithering between them. Rows start at the sky's top (world y skyTop).
+   */
   private drawGradient(): void {
-    const { topY, middleY, horizonY, levels } = SKY.gradient;
+    const { topY, middleY, horizonY, levels, upperLevels } = SKY.gradient;
     const data = this.pixels.data;
-    for (let y = 0; y < this.height; y++) {
-      const upper = y < middleY;
-      const from = upper ? this.top : this.middle;
-      const to = upper ? this.middle : this.horizon;
-      const span = upper ? middleY - topY : horizonY - middleY;
-      const s = Math.min(1, Math.max(0, (y - (upper ? topY : middleY)) / span));
+    const top = this.skyTop;
+    for (let y = top; y < this.height; y++) {
+      const zone = y < topY ? 0 : y < middleY ? 1 : 2;
+      const from = zone === 0 ? this.zenith : zone === 1 ? this.top : this.middle;
+      const to = zone === 0 ? this.top : zone === 1 ? this.middle : this.horizon;
+      const start = zone === 0 ? top : zone === 1 ? topY : middleY;
+      const span = Math.max(1, zone === 0 ? topY - top : zone === 1 ? middleY - topY : horizonY - middleY);
+      const n = zone === 0 ? upperLevels : levels;
+      const s = Math.min(1, Math.max(0, (y - start) / span));
       for (let x = 0; x < DITHER_W; x++) {
-        const step = Math.min(levels, Math.floor(s * levels + ditherAt(x, y))) / levels;
-        const i = (y * DITHER_W + x) * 4;
+        const step = Math.min(n, Math.floor(s * n + ditherAt(x, y))) / n;
+        const i = ((y - top) * DITHER_W + x) * 4;
         data[i] = mix(from[0], to[0], step);
         data[i + 1] = mix(from[1], to[1], step);
         data[i + 2] = mix(from[2], to[2], step);
@@ -290,9 +316,11 @@ export class Sky {
     const up = this.minutes >= 0 && p > 0 && p < 1;
     body.img.setVisible(up);
     if (!up) return;
-    const { fromX, toX, horizonY, peakY } = SKY.arc;
+    const { fromX, toX, horizonY, peakY, scroll } = SKY.arc;
     body.img.x = Math.round(this.viewWidth * (fromX + (toX - fromX) * p));
-    body.img.y = Math.round(horizonY - Math.sin(Math.PI * p) * (horizonY - peakY));
+    // With the camera over the world, on the arc as if it moved with the camera (its scroll factor is lower).
+    const y = horizonY - Math.sin(Math.PI * p) * (horizonY - peakY);
+    body.img.y = Math.round(y - (1 - scroll) * this.worldTop);
   }
 
   /** A warm additive glow on every lantern head (the tile named in SKY.lanternGlow) in its layer. */
@@ -316,7 +344,8 @@ export class Sky {
   }
 
   debugState() {
-    const body = ({ img }: Body) => ({ visible: img.visible, x: img.x, y: img.y });
+    // y: on the arc in world px, as seen with the camera over the world.
+    const body = ({ img }: Body) => ({ visible: img.visible, x: img.x, y: Math.round(img.y + (1 - SKY.arc.scroll) * this.worldTop) });
     return {
       phase: this.phase,
       minutes: this.minutes,

@@ -1,0 +1,82 @@
+/* Loading screen (index.html #loader, hidden by src/ui/loader.ts): the logo is built block by block
+   from the top (yellow) to the bottom (purple), the stars twinkle, then the wordmark fades in. */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-loader);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  background: var(--color-world-bg);
+  transition: opacity var(--duration-loader-fade) var(--ease-out);
+}
+
+.loader.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loader[hidden] {
+  display: none;
+}
+
+.loader-logo {
+  width: min(16rem, 60vw, 40vh);
+  height: auto;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+.loader-logo rect {
+  animation: loader-drop var(--duration-loader-block) var(--ease-out) calc(var(--i) * var(--duration-loader-step)) both;
+}
+
+.loader-logo .loader-star {
+  /* appears with the blocks, then twinkles for as long as the screen is up */
+  animation:
+    loader-drop var(--duration-loader-block) var(--ease-out) calc(var(--i) * var(--duration-loader-step)) both,
+    loader-twinkle var(--duration-loader-twinkle) ease-in-out calc(var(--i) * var(--duration-loader-step) + var(--duration-loader-block)) infinite;
+}
+
+@keyframes loader-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes loader-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.loader-word {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  color: var(--color-on-world);
+  text-shadow: var(--text-outline);
+  animation: loader-word-in var(--duration-loader-word) var(--ease-out) calc(31 * var(--duration-loader-step) + var(--duration-loader-block)) both;
+}
+
+@keyframes loader-word-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+:root[data-motion='reduce'] :is(.loader-logo rect, .loader-logo .loader-star, .loader-word) {
+  animation: none;
+}

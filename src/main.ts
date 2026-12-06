@@ -7,10 +7,11 @@ import './styles/island.css';
 import './styles/panels.css';
 import './styles/title.css';
 import './styles/enchanting.css';
+import './styles/loader.css';
 
 import { emit, on } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
-import { CHARACTERS, type CharacterDef } from './data/characters';
+import { type CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
 import './motion'; // marks <html data-motion> for the CSS before anything is shown
 import { ISLAND_DESCRIPTION } from './content/island';
@@ -20,6 +21,7 @@ import { clockMinutes, formatClock } from './time';
 import { mountTouchControls, syncSprintButtons } from './ui/controls';
 import { mountEnchanting } from './ui/enchanting';
 import { mountIslandHud } from './ui/island-hud';
+import { mountLoader } from './ui/loader';
 import { cssDuration, must } from './ui/dom';
 import { mountPanels } from './ui/panels';
 import { mountUiSounds } from './ui/ui-sound';
@@ -38,7 +40,7 @@ const announcer = must('#announcer');
 const prompt = must<HTMLButtonElement>('#interact-prompt');
 const promptKeys = must('.prompt-keys', prompt);
 const promptTouch = must('.prompt-touch', prompt);
-const portalButton = must<HTMLButtonElement>('#enter-portal');
+const portalSign = must<HTMLButtonElement>('#portal-sign');
 const portalScreen = must('#portal-screen');
 const portalTitle = must('#portal-title');
 const islandView = must('#island-view');
@@ -61,6 +63,7 @@ function openEnchanting(by?: HTMLElement | null): void {
 }
 const islandHud = mountIslandHud(portalScreen, panels, must('#guide'));
 splitTitle(titleLogo, 14);
+splitTitle(portalSign, 6);
 
 const place = () => ui.dataset.place as Place;
 function setPlace(next: Place): void {
@@ -68,9 +71,21 @@ function setPlace(next: Place): void {
   ui.dataset.place = next;
 }
 
-// Ways to use the portal: E and clicking it (handled by the game), the prompt, and the HUD button.
+// Ways to use the portal: E and clicking it (handled by the game), the prompt, and its sign.
 const use = (id: InteractableId) => emit('interact', { id });
-portalButton.addEventListener('click', () => use('portal'));
+portalSign.addEventListener('click', () => use('portal'));
+
+// The sign stands over the portal's book, sized to the world's pixels (CSS: .portal-sign); while the portal
+// is out of view it waits at the nearest edge of the screen, so it can always be reached.
+on('portal:anchor', ({ visible, x, y, viewWidth, zoom }) => {
+  portalSign.hidden = !visible;
+  if (!visible) return;
+  const style = portalSign.style;
+  style.setProperty('--anchor-x', `${x}px`);
+  style.setProperty('--anchor-y', `${y}px`);
+  style.setProperty('--view-width', `${viewWidth}px`);
+  style.setProperty('--world-zoom', String(zoom));
+});
 
 // One prompt, shown for whichever interactable the player is near.
 let promptFor: InteractableId | null = null;
@@ -144,16 +159,12 @@ function resetInput(): void {
   syncSprintButtons();
 }
 
-/** Set when the island was asked for from the title screen (Lapis and Lore): the portal is used for it then. */
-let islandRequested = false;
-
 on('portal:enter', () => {
-  // Only from the world, or when asked for; anything else is a stray way in: close the portal again.
-  if (place() !== 'world' && !islandRequested) {
+  // Only from the world; anything else is a stray way in: close the portal again.
+  if (place() !== 'world') {
     emit('portal:return');
     return;
   }
-  islandRequested = false;
   hud.hidden = true;
   prompt.hidden = true;
   promptFor = null;
@@ -223,6 +234,29 @@ document.addEventListener('keydown', (e) => {
   else if (place() === 'select') goToMenu();
 });
 
+// Q anywhere in the world or on the island: opens the enchanting guide (no table needed), or closes it. Not
+// over the island's intro (that key skips the intro instead), nor while typing in a field.
+const islandIntro = must('#island-intro');
+document.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'q' || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (enchanting.isOpen) {
+    e.preventDefault();
+    enchanting.close();
+    return;
+  }
+  const where = place();
+  if ((where !== 'world' && where !== 'island') || isField(e.target)) return;
+  if (where === 'island' && !islandIntro.hidden) return;
+  e.preventDefault();
+  openEnchanting();
+});
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-open-enchanting]')) {
+  button.addEventListener('click', () => {
+    if (place() === 'island' && !islandIntro.hidden) return; // the instructions come first
+    openEnchanting(button);
+  });
+}
+
 document.addEventListener('keydown', (e) => {
   if (portalScreen.hidden || e.key === 'Escape') return;
   if (!island || enchanting.isOpen || e.altKey || e.ctrlKey || e.metaKey || isField(e.target)) return;
@@ -256,21 +290,16 @@ document.addEventListener('keyup', (e) => {
 
 // The 2D world: Phaser starts behind the title screen (its backdrop, no player) and gets a character later.
 let game: Promise<GameHandle> | null = null;
-/** What to do once the world has the chosen character: show it, or walk straight into the portal. */
-let next: 'world' | 'island' | null = null;
+/** Set while the world waits for the chosen character: shows the world (HUD) once it is ready. */
+let entering = false;
 
 function onWorldReady(): void {
   status.textContent = '';
-  const go = next;
-  next = null;
-  if (go === 'world') {
-    setPlace('world');
-    hud.hidden = false;
-    hudTitle.focus();
-  } else if (go === 'island') {
-    islandRequested = true;
-    use('portal'); // the same way in as the player's: the portal's fade, then the island
-  }
+  if (!entering) return;
+  entering = false;
+  setPlace('world');
+  hud.hidden = false;
+  hudTitle.focus();
 }
 
 function loadGame(): Promise<GameHandle> {
@@ -292,26 +321,25 @@ function loadGame(): Promise<GameHandle> {
   return game;
 }
 
-/** Into the world with this character (remembered for the title screen's Lapis and Lore button). */
-async function play(character: CharacterDef, then: 'world' | 'island'): Promise<void> {
+/** Into the world with this character (remembered for the select screen). */
+async function play(character: CharacterDef): Promise<void> {
   chosen = character;
   setSetting('character', character.id);
   titleScreen.hidden = true;
   selectScreen.hidden = true;
   status.textContent = 'Loading the world…';
   try {
-    next = then;
+    entering = true;
     (await loadGame()).setCharacter(character);
+    status.textContent = ''; // loaded: the camera glides down to the character now (onWorldReady follows)
   } catch (err) {
     status.textContent = 'The world could not be loaded. Reload the page to try again.';
     console.error(err);
   }
 }
 
-/** Character select; after choosing, into the world or straight to Lapis and Lore. */
-let afterSelect: 'world' | 'island' = 'world';
-function showSelect(then: 'world' | 'island'): void {
-  afterSelect = then;
+/** Character select; after choosing, into the world. */
+function showSelect(): void {
   const remembered = getSetting('character');
   const input = remembered ? document.getElementById(`char-${remembered}`) : null;
   if (input instanceof HTMLInputElement) input.checked = true;
@@ -331,24 +359,18 @@ function goToMenu(): void {
   resetInput();
   selectScreen.hidden = true;
   titleScreen.hidden = false;
-  next = null;
-  islandRequested = false;
+  entering = false;
   if (chosen) void loadGame().then((g) => g.setCharacter(null));
   titleLogo.focus();
 }
 
-must('#title-play').addEventListener('click', () => showSelect('world'));
-must('#title-lore').addEventListener('click', () => {
-  const remembered = CHARACTERS.find((c) => c.id === getSetting('character'));
-  if (remembered) void play(remembered, 'island');
-  else showSelect('island');
-});
+must('#title-play').addEventListener('click', showSelect);
 must('#select-back').addEventListener('click', goToMenu);
 must('#world-menu').addEventListener('click', goToMenu);
 
 mountTouchControls(hud);
 mountTouchControls(portalScreen);
-mountCharacterSelect(selectScreen, (character) => void play(character, afterSelect));
+mountCharacterSelect(selectScreen, (character) => void play(character));
 
 // The 2D world's clock (Philippine time, like the island's; the sky follows it in the game). Checked every
 // few seconds, written only when the minute changes.
@@ -366,4 +388,7 @@ tickWorldClock();
 window.setInterval(tickWorldClock, 5000);
 
 // The title screen's backdrop: the world, loading right away behind it.
-loadGame().catch((err) => console.error(err));
+const worldLoaded = loadGame();
+worldLoaded.catch((err) => console.error(err));
+// The loading screen (index.html) leaves once the world is up (and its minimum time has passed), then focus goes to the logo.
+mountLoader(worldLoaded, titleLogo);

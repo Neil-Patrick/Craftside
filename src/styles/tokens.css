@@ -23,6 +23,7 @@
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* Type scale (fluid, mobile first) */
+  --text-xs: 0.75rem;   /* item names in the enchanting guide's slots (Monocraft is wide) */
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: clamp(1.125rem, 1rem + 0.5vw, 1.25rem);
@@ -43,8 +44,8 @@
 
   /* World / page */
   --color-world-bg: #14111c;        /* behind the canvas */
-  --color-scrim: rgb(10 8 16 / 0.55);       /* title screen and character select over the live world */
-  --color-scrim-edge: rgb(10 8 16 / 0.85);
+  --color-scrim: rgb(10 8 16 / 0.35);       /* title screen and character select over the live world (the sky shows through) */
+  --color-scrim-edge: rgb(10 8 16 / 0.7);
   --color-on-world: #f2eee6;        /* text on world bg, 16.1:1 */
   --color-on-world-muted: #b9b2c7;  /* 9.1:1 on world bg */
 
@@ -96,18 +97,16 @@
   /* The enchanting table's guide: an open book (our own CSS, in the spirit of a book and quill) */
   --color-book-cover: #6b3f22;      /* leather */
   --color-book-cover-dark: #3d2211;  /* cover edge and spine */
-  --color-book-title: #f6ecd2;      /* title on the cover, 7.6:1 */
-  --color-page: #f4ead0;            /* parchment */
+  --color-page: #fbf6e8;            /* paper */
   --color-page-shade: rgb(61 34 17 / 0.28); /* the fold toward the spine */
-  --color-ink: #3a2814;             /* text on the page, 11.7:1 */
-  --color-ink-heading: #7b2d12;     /* headings on the page, 7.9:1 */
-  --color-paper-slot: #ebdcb6;      /* item slots and rows; ink 10.3:1 */
-  --color-paper-slot-hover: #f8f1de;
-  --color-paper-selected: #dcc68f;  /* chosen slot, possible offer; ink 8.4:1 */
-  --color-paper-border: #8a6a42;    /* slot edges, 4.2:1 vs page (non-text) */
+  --color-ink: #3a2814;             /* text on the page, 13:1 */
+  --color-ink-heading: #7b2d12;     /* headings on the page, 8.7:1 */
+  --color-paper-slot: #f3e9d0;      /* item slots and rows; ink 11.6:1 */
+  --color-paper-slot-hover: #fffbf2;
+  --color-paper-selected: #e6d3a3;  /* chosen slot, possible offer; ink 9.5:1 */
+  --color-paper-border: #8a6a42;    /* slot edges, page numbers, flourishes; 4.6:1 vs page */
   --color-paper-border-strong: #5a3a1c; /* chosen slot edge */
-  --color-ribbon: #a3282b;          /* the bookmark (close button); white 7.3:1 */
-  --color-ribbon-dark: #6e1517;
+  --color-ribbon: #a3282b;          /* the stitching along the spine (one page, on phones) */
   --color-prompt-bg: rgb(0 0 0 / 0.75);
   --color-prompt-text: #ffffff;
 
@@ -123,6 +122,8 @@
   --panel-padding: clamp(var(--space-4), 3vw, var(--space-6));
   --panel-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
   --dialog-max-width: 60rem;        /* the enchanting table's guide (wide: choices beside results) */
+  --book-frame: var(--space-3);     /* the cover around its pages */
+  --book-corner: 6px;               /* the cover's stepped pixel corners */
   --backdrop-blur: 6px;             /* the island behind a modal dialog */
   --item-icon-size: 32px;           /* Minecraft item icons (16px art, doubled) */
   --cost-icon-size: 16px;
@@ -137,6 +138,7 @@
   --z-prompt: 20;
   --z-panel: 30;
   --z-screen: 40;                   /* full-screen overlays such as character select */
+  --z-loader: 100;                  /* the loading screen, above everything */
   --z-overlay: 50;                  /* shared panels (How to Play, Settings, About), above every screen */
 
   /* Motion */
@@ -149,6 +151,11 @@
   --duration-title-hold: 5000ms;     /* and stays this long (also under reduced motion) */
   --duration-title-letter: 60ms;     /* delay between the title's letters rising in */
   --duration-shimmer: 4s;            /* the enchanted sheen across panels and the title */
+  --duration-loader-block: 260ms;    /* one block of the loading logo dropping in */
+  --duration-loader-step: 35ms;      /* delay between blocks */
+  --duration-loader-word: 500ms;     /* the wordmark fading in after the build */
+  --duration-loader-twinkle: 1600ms; /* the logo's stars */
+  --duration-loader-fade: 400ms;     /* the loading screen leaving */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -159,5 +166,6 @@
   --duration-panel: 0ms;
   --duration-travel: 0ms;
   --duration-intro: 0ms;
+  --duration-loader-fade: 0ms;
   --duration-title-letter: 0ms; /* the title card still fades in and out: no movement, just opacity */
 }

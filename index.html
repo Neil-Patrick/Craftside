@@ -6,9 +6,52 @@
     <meta name="description" content="Craftside: walk a blocky outdoor world and step through a Nether portal. Unofficial fan project, not affiliated with Mojang." />
     <meta name="theme-color" content="#14111c" />
     <title>Craftside</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/assets/fonts/monocraft-latin.woff" as="font" type="font/woff" crossorigin />
   </head>
   <body>
+    <!-- Loading screen: painted before any script (src/ui/loader.ts hides it). The logo is public/favicon.svg
+         (rects only). Each block's --i is its order: top (yellow) first, bottom (purple) last. -->
+    <div id="loader" class="loader" role="status" aria-label="Loading Craftside">
+      <svg class="loader-logo" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+            <rect style="--i: 0" x="160" y="32" width="192" height="32" fill="#FFDE3B" />
+            <rect style="--i: 1" x="96" y="64" width="320" height="32" fill="#FFD43B" />
+            <rect style="--i: 2" x="64" y="96" width="160" height="32" fill="#FFC93B" />
+            <rect style="--i: 3" x="224" y="96" width="96" height="32" fill="#C79D2E" />
+            <rect style="--i: 4" x="320" y="96" width="64" height="32" fill="#FFC93B" />
+            <rect style="--i: 5" x="384" y="96" width="64" height="32" fill="#B272FF" />
+            <rect style="--i: 6" x="64" y="128" width="128" height="32" fill="#FFBF3B" />
+            <rect style="--i: 7" x="192" y="128" width="32" height="32" fill="#C7952E" />
+            <rect style="--i: 8" x="320" y="128" width="32" height="32" fill="#C7952E" />
+            <rect style="--i: 9" x="352" y="128" width="96" height="32" fill="#B06DFF" />
+            <rect style="--i: 10" x="32" y="160" width="128" height="32" fill="#FFB43C" />
+            <rect style="--i: 11" x="160" y="160" width="32" height="32" fill="#C78D2F" />
+            <rect style="--i: 12" x="352" y="160" width="96" height="32" fill="#8751C7" />
+            <rect style="--i: 13" x="32" y="192" width="128" height="32" fill="#FFAA3C" />
+            <rect style="--i: 14" x="32" y="224" width="128" height="32" fill="#FF9F3C" />
+            <rect style="--i: 15" x="32" y="256" width="128" height="32" fill="#FD953C" />
+            <rect style="--i: 16" x="32" y="288" width="128" height="32" fill="#FA8A3C" />
+            <rect style="--i: 17" x="32" y="320" width="32" height="32" fill="#C0632F" />
+            <rect style="--i: 18" x="64" y="320" width="96" height="32" fill="#F67F3C" />
+            <rect style="--i: 19" x="160" y="320" width="32" height="32" fill="#8347D4" />
+            <rect style="--i: 20" x="352" y="320" width="96" height="32" fill="#8347D4" />
+            <rect style="--i: 21" x="64" y="352" width="64" height="32" fill="#F3753B" />
+            <rect style="--i: 22" x="128" y="352" width="96" height="32" fill="#753EC3" />
+            <rect style="--i: 23" x="320" y="352" width="128" height="32" fill="#753EC3" />
+            <rect style="--i: 24" x="64" y="384" width="32" height="32" fill="#BA532E" />
+            <rect style="--i: 25" x="96" y="384" width="320" height="32" fill="#6736B2" />
+            <rect style="--i: 26" x="416" y="384" width="32" height="32" fill="#502A8B" />
+            <rect style="--i: 27" x="96" y="416" width="64" height="32" fill="#45237E" />
+            <rect style="--i: 28" x="160" y="416" width="192" height="32" fill="#582DA1" />
+            <rect style="--i: 29" x="352" y="416" width="64" height="32" fill="#45237E" />
+            <rect style="--i: 30" x="160" y="448" width="192" height="32" fill="#3A1D70" />
+            <rect class="loader-star" style="--i: 31" x="328" y="232" width="16" height="16" fill="#ECE3FB" />
+            <rect class="loader-star" style="--i: 32" x="424" y="264" width="16" height="16" fill="#ECE3FB" fill-opacity="0.7" />
+            <rect class="loader-star" style="--i: 33" x="264" y="296" width="16" height="16" fill="#ECE3FB" fill-opacity="0.5" />
+      </svg>
+      <p class="loader-word" aria-hidden="true">Craftside</p>
+    </div>
     <div id="app">
       <!-- Phaser canvas: the world (sky, layers, player, portal, particles); also the title screen's backdrop -->
       <div id="game" aria-hidden="true"></div>
@@ -22,18 +65,18 @@
               <span class="title-word" aria-hidden="true">Craftside</span>
               <span class="title-sparkles" aria-hidden="true"></span>
             </h1>
-            <p class="title-intro">Walk outside, find the Nether portal, and step through to Lapis and Lore.</p>
             <nav class="title-actions" aria-label="Main Menu">
-              <button id="title-play" type="button" class="mc-button title-button title-primary">Play</button>
-              <button id="title-lore" type="button" class="mc-button title-button">Lapis and Lore</button>
+              <button id="title-play" type="button" class="mc-button title-button title-primary"><svg class="title-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h1v8H2zM3 1h1v6H3zM4 2h1v4H4zM5 3h1v2H5z" fill="currentColor" /></svg>Play</button>
               <div class="title-row">
-                <button type="button" class="mc-button title-button" data-panel="guide" aria-controls="guide" aria-expanded="false">How to Play</button>
-                <button type="button" class="mc-button title-button" data-panel="settings" aria-controls="settings" aria-expanded="false">Settings</button>
-                <button type="button" class="mc-button title-button" data-panel="about" aria-controls="about" aria-expanded="false">About</button>
+                <button type="button" class="mc-button title-button" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg class="title-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg>How to Play</button>
+                <button type="button" class="mc-button title-button" data-panel="settings" aria-controls="settings" aria-expanded="false"><svg class="title-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg>Settings</button>
+                <button type="button" class="mc-button title-button" data-panel="about" aria-controls="about" aria-expanded="false"><svg class="title-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v2H3zM2 3h3v4h1v1H2V7h1V4H2z" fill="currentColor" /></svg>About</button>
               </div>
             </nav>
-            <p class="title-note">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
           </div>
+          <footer class="title-footer">
+            <p class="title-note">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+          </footer>
         </main>
 
         <main id="select-screen" class="screen select-screen" aria-labelledby="select-title" hidden>
@@ -61,15 +104,19 @@
         <section id="hud" class="hud" aria-labelledby="hud-title" hidden>
           <!-- h1 of the world view: the select screen (and its h1) is hidden by now -->
           <h1 id="hud-title" class="sr-only" tabindex="-1">Craftside World</h1>
+          <!-- The portal's sign, standing over its enchanted book (placed by main.ts from the game's portal:anchor;
+               kept at the screen's edge while the portal is out of view). Goes through the portal, from anywhere
+               in the world: the keyboard and screen-reader route to it. -->
+          <button id="portal-sign" type="button" class="portal-sign" aria-label="Lapis and Lore" hidden>
+            <span class="title-word" aria-hidden="true">Lapis and Lore</span>
+            <span class="title-sparkles" aria-hidden="true"></span>
+          </button>
           <div class="hud-top">
-            <div class="hud-left">
-              <!-- Keyboard and screen-reader route to the portal, from anywhere in the world -->
-              <button id="enter-portal" type="button" class="mc-button hud-button">Lapis and Lore</button>
-              <!-- The world's clock (Philippine time; the sky follows it), set in main.ts. Not a live region. -->
-              <p class="clock world-clock"><time id="world-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
-            </div>
+            <!-- The world's clock (Philippine time; the sky follows it), set in main.ts. Not a live region. -->
+            <p class="clock world-clock"><time id="world-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
             <div class="icon-bar">
               <button id="world-menu" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H7v4H5V5H3v3H1V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg></button>
+              <button type="button" class="mc-button icon-button" aria-label="Enchanting Guide" data-tip="Enchanting Guide (Q)" aria-keyshortcuts="Q" aria-haspopup="dialog" aria-controls="enchanting" data-open-enchanting><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg></button>
               <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>
               <button type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" data-panel="settings" aria-controls="settings" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg></button>
             </div>
@@ -114,6 +161,7 @@
           <p class="clock island-clock"><time id="island-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
           <div class="island-actions icon-bar">
             <button id="portal-back" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H7v4H5V5H3v3H1V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg></button>
+            <button type="button" class="mc-button icon-button" aria-label="Enchanting Guide" data-tip="Enchanting Guide (Q)" aria-keyshortcuts="Q" aria-haspopup="dialog" aria-controls="enchanting" data-open-enchanting><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg></button>
             <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>
             <button type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" data-panel="settings" aria-controls="settings" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg></button>
           </div>
@@ -163,6 +211,10 @@
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Portal</dt>
                 <dd><kbd>E</kbd> at the portal, or the Lapis and Lore button</dd>
               </div>
+              <div class="guide-card" style="--i: 3">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg>Enchanting Guide</dt>
+                <dd><kbd>Q</kbd></dd>
+              </div>
             </dl>
             <dl class="guide-grid guide-touch">
               <div class="guide-card" style="--i: 0">
@@ -176,6 +228,10 @@
               <div class="guide-card" style="--i: 2">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Portal</dt>
                 <dd>Tap the prompt, or the Lapis and Lore button</dd>
+              </div>
+              <div class="guide-card" style="--i: 3">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg>Enchanting Guide</dt>
+                <dd>Tap the book button</dd>
               </div>
             </dl>
           </section>
@@ -204,7 +260,7 @@
               </div>
               <div class="guide-card" style="--i: 5">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg>Enchant</dt>
-                <dd><kbd>E</kbd> at the enchanting table, or click it</dd>
+                <dd><kbd>E</kbd> at the enchanting table, or click it; <kbd>Q</kbd> anywhere</dd>
               </div>
               <div class="guide-card" style="--i: 6">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
@@ -234,7 +290,7 @@
               </div>
               <div class="guide-card" style="--i: 5">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg>Enchant</dt>
-                <dd>Tap Enchant at the enchanting table</dd>
+                <dd>Tap Enchant at the enchanting table, or the book button</dd>
               </div>
               <div class="guide-card" style="--i: 6">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
@@ -284,54 +340,61 @@
           </div>
         </section>
 
-        <!-- The enchanting table's guide: a modal dialog (the island behind it blurs). Choices and results are
-             built from src/data/enchanting.ts by src/ui/enchanting.ts. -->
-        <dialog id="enchanting" class="mc-panel enchanting" aria-labelledby="enchanting-title">
-          <div class="panel-head">
-            <h2 id="enchanting-title" class="panel-title" tabindex="-1">Enchanting Table</h2>
-            <button type="button" class="mc-button icon-button panel-close" aria-label="Close" data-enchant-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
-          </div>
-          <form class="enchant-form" novalidate>
-            <fieldset class="enchant-group">
-              <legend>Item</legend>
-              <div class="enchant-choices enchant-items"></div>
-            </fieldset>
-            <fieldset class="enchant-group enchant-material-group">
-              <legend>Material</legend>
-              <div class="enchant-choices enchant-materials"></div>
-            </fieldset>
-            <div class="enchant-numbers">
-              <div class="enchant-field">
-                <label for="enchant-shelves">Bookshelves</label>
-                <input id="enchant-shelves" class="xp-slider" type="range" min="0" max="15" step="1" value="15" aria-describedby="enchant-shelves-note" />
-                <output id="enchant-shelves-value" for="enchant-shelves">15</output>
-                <p id="enchant-shelves-note" class="enchant-note">15 make the bottom offer Level 30; more do nothing.</p>
+        <!-- The enchanting table's guide: a modal dialog (what is behind it blurs), opened at the table, with Q or
+             the book button. Choices and results are built from src/data/enchanting.ts by src/ui/enchanting.ts.
+             An open book (our own CSS in the spirit of a book and quill): the frame stays put, the pages scroll
+             inside it (no scrollbar: the arrow at the bottom scrolls them). data-owns-keys: the 2D world does not walk behind it. -->
+        <dialog id="enchanting" class="enchanting" aria-labelledby="enchanting-title" data-owns-keys>
+          <div id="enchanting-pages" class="book-pages" tabindex="0" role="region" aria-label="Enchanting Table Pages">
+            <form class="enchant-form book-page" novalidate>
+              <p class="page-number" aria-hidden="true">Page 1 of 2</p>
+              <h2 id="enchanting-title" class="panel-title enchant-title" tabindex="-1">Enchanting Table</h2>
+              <fieldset class="enchant-group">
+                <legend>Item</legend>
+                <div class="enchant-choices enchant-items"></div>
+              </fieldset>
+              <fieldset class="enchant-group enchant-material-group">
+                <legend>Material</legend>
+                <div class="enchant-choices enchant-materials"></div>
+              </fieldset>
+              <div class="enchant-numbers">
+                <div class="enchant-field">
+                  <label for="enchant-shelves">Bookshelves</label>
+                  <input id="enchant-shelves" class="xp-slider" type="range" min="0" max="15" step="1" value="15" aria-describedby="enchant-shelves-note" />
+                  <output id="enchant-shelves-value" for="enchant-shelves">15</output>
+                  <p id="enchant-shelves-note" class="enchant-note">15 make the bottom offer Level 30; more do nothing.</p>
+                </div>
+                <div class="enchant-field">
+                  <label for="enchant-level">Your Level</label>
+                  <input id="enchant-level" class="enchant-level" type="number" inputmode="numeric" min="0" max="999" step="1" value="30" />
+                </div>
               </div>
-              <div class="enchant-field">
-                <label for="enchant-level">Your Level</label>
-                <input id="enchant-level" class="enchant-level" type="number" inputmode="numeric" min="0" max="999" step="1" value="30" />
-              </div>
+              <section class="enchant-section enchant-notes" aria-labelledby="enchant-notes-title">
+                <h3 id="enchant-notes-title">Good to Know</h3>
+                <ul class="enchant-note-list"></ul>
+              </section>
+              <svg class="book-flourish" viewBox="0 0 8 4" width="32" height="16" aria-hidden="true" focusable="false"><path d="M0 3h5v1H0zM5 2h1v1H5zM6 1h1v1H6zM7 0h1v1H7zM2 2h1v1H2zM1 1h1v1H1zM2 0h2v1H2z" fill="currentColor" /></svg>
+            </form>
+            <div class="enchant-results book-page">
+              <p class="page-number" aria-hidden="true">Page 2 of 2</p>
+              <p class="enchant-summary" role="status"></p>
+              <section class="enchant-section" aria-labelledby="enchant-offers-title">
+                <h3 id="enchant-offers-title">Table Offers</h3>
+                <ol class="enchant-offers"></ol>
+              </section>
+              <section class="enchant-section" aria-labelledby="enchant-available-title">
+                <h3 id="enchant-available-title">Available</h3>
+                <ul class="enchant-list enchant-available"></ul>
+              </section>
+              <section class="enchant-section" aria-labelledby="enchant-unavailable-title">
+                <h3 id="enchant-unavailable-title">Not Available</h3>
+                <ul class="enchant-list enchant-unavailable"></ul>
+              </section>
+              <svg class="book-flourish is-right" viewBox="0 0 8 4" width="32" height="16" aria-hidden="true" focusable="false"><path d="M0 3h5v1H0zM5 2h1v1H5zM6 1h1v1H6zM7 0h1v1H7zM2 2h1v1H2zM1 1h1v1H1zM2 0h2v1H2z" fill="currentColor" /></svg>
             </div>
-            <section class="enchant-section enchant-notes" aria-labelledby="enchant-notes-title">
-              <h3 id="enchant-notes-title">Good to Know</h3>
-              <ul class="enchant-note-list"></ul>
-            </section>
-          </form>
-          <div class="enchant-results">
-            <p class="enchant-summary" role="status"></p>
-            <section class="enchant-section" aria-labelledby="enchant-offers-title">
-              <h3 id="enchant-offers-title">Table Offers</h3>
-              <ol class="enchant-offers"></ol>
-            </section>
-            <section class="enchant-section" aria-labelledby="enchant-available-title">
-              <h3 id="enchant-available-title">Available</h3>
-              <ul class="enchant-list enchant-available"></ul>
-            </section>
-            <section class="enchant-section" aria-labelledby="enchant-unavailable-title">
-              <h3 id="enchant-unavailable-title">Not Available</h3>
-              <ul class="enchant-list enchant-unavailable"></ul>
-            </section>
           </div>
+          <button type="button" class="book-close" aria-label="Close" data-enchant-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          <button type="button" class="book-scroll" aria-controls="enchanting-pages" aria-label="Scroll Down" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 2h8v1H0zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3z" fill="currentColor" /></svg></button>
         </dialog>
 
         <!-- Screen-reader announcements from the game (e.g. "Nether portal nearby") -->

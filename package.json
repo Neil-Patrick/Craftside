@@ -13,6 +13,7 @@
     "characters": "node scripts/make-characters.mjs",
     "ground": "node scripts/make-ground.mjs",
     "moon": "node scripts/make-moon.mjs",
+    "book": "node scripts/make-portal-book.mjs",
     "prebuild": "node scripts/extract-textures.mjs --check",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

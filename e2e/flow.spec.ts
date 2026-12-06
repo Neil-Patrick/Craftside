@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, gotoTitle, openIsland, state, trackProblems, waitForIsland } from './helpers';
+import { enterWorld, gotoTitle, openIsland, pickCharacter, state, trackProblems } from './helpers';
 
 // Moving between places: after the island, Main Menu then Play must lead into the 2D world (not back to the
 // island), and no purple portal fade may be left over the world. (A click on Play used to reach the 2D
@@ -45,12 +45,13 @@ test.describe('flow between places', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Lapis and Lore (first visit) → Main Menu → Play → Main Menu again', async ({ page }) => {
+  test('title → Play → portal sign → Main Menu → Play → Main Menu again', async ({ page }) => {
     await gotoTitle(page);
-    await page.getByRole('button', { name: 'Lapis and Lore' }).click();
-    await page.getByText('Male Builder', { exact: true }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await pickCharacter(page, 'Male Builder');
     await page.getByRole('button', { name: 'Enter the World' }).click();
-    await waitForIsland(page);
+    await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
+    await openIsland(page);
     await page.getByRole('button', { name: 'Main Menu' }).click();
     await expectCleanTitle(page);
     await playIntoWorld(page);

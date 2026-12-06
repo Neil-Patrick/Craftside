@@ -14,7 +14,7 @@ export const INTERACTABLES = {
   portal: {
     keys: 'Press E to Enter',
     touch: 'Tap to Enter',
-    nearby: 'Nether portal nearby. Press E to enter, or use the Lapis and Lore button.',
+    nearby: 'Nether portal nearby. Press E to enter, or use the Lapis and Lore sign above it.',
   },
 } as const satisfies Record<string, InteractableText>;
 

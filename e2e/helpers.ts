@@ -15,6 +15,16 @@ export interface GameState {
   zoom: number;
   cameraLerp: number;
   scrollX: number;
+  /** Camera top in world px: worldTop over the world, skyTop (one view higher) in the title screen's sky view. */
+  cameraScrollY: number;
+  worldTop: number;
+  skyTop: number;
+  /** The camera is gliding down from the sky to the new player (the HUD waits for it). */
+  gliding: boolean;
+  /** Where the portal's "Lapis and Lore" sign goes, in CSS px over #game (last values sent to the UI). */
+  portalAnchor: { visible: boolean; onScreen: boolean; x: number; y: number; viewWidth: number; zoom: number };
+  /** The enchanted book over the portal (y: its bottom edge, world px); moving: bobbing and shimmering. */
+  portalBook: { shown: boolean; y: number; moving: boolean } | null;
   gameSize: { width: number; height: number };
   muted: boolean;
   layers: { id: string; scroll: number; offset: number }[];
@@ -93,6 +103,7 @@ export const state = (page: Page): Promise<GameState> =>
 
 /** The title screen is up and the world (its backdrop) has started. */
 export async function waitForTitle(page: Page): Promise<void> {
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 20_000 }); // the loading screen leaves (at once under ?e2e)
   await expect(page.locator('#title-screen')).toBeVisible();
   await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => unknown } }).__craftside?.state(), undefined, { timeout: 20_000 });
 }
@@ -101,6 +112,12 @@ export async function waitForTitle(page: Page): Promise<void> {
 export async function gotoTitle(page: Page, query = ''): Promise<void> {
   await page.goto(`/?e2e${query ? `&${query}` : ''}`);
   await waitForTitle(page);
+}
+
+/** Chooses a character on the select screen by name. Only the avatars show (the name is the radio's hidden label), so the card is clicked. */
+export async function pickCharacter(page: Page, name: string): Promise<void> {
+  const id = await page.getByRole('radio', { name, exact: true }).getAttribute('id');
+  await page.locator(`label[for="${id}"]`).click();
 }
 
 /** Title screen, then Play: the character select screen. */
@@ -114,9 +131,10 @@ export async function gotoSelect(page: Page, query = ''): Promise<void> {
 export async function enterWorld(page: Page, name = 'Female Builder', query = ''): Promise<void> {
   await gotoTitle(page, query);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await page.getByText(name, { exact: true }).click();
+  await pickCharacter(page, name);
   await page.getByRole('button', { name: 'Enter the World' }).click();
-  // The character is added to the already running world: WebGL runs in software in headless Chromium, allow time.
+  // The character is added to the already running world, then the camera glides down from the sky (about
+  // 2.5 s; WebGL runs in software in headless Chromium): allow time.
   await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
   await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => { playerX: number | null } } }).__craftside?.state().playerX != null);
 }
@@ -176,9 +194,12 @@ export const teleport = (page: Page, x: number, y: number, z: number): Promise<v
 export const islandView = (page: Page, theta: number, phi: number, radius: number): Promise<void> =>
   page.evaluate(([t, p, r]) => (window as unknown as { __craftsideIsland: IslandHook }).__craftsideIsland.view(t, p, r), [theta, phi, radius]);
 
-/** Opens the portal with the HUD button and waits until the island renders (software WebGL: slow). */
+/** The portal's "Lapis and Lore" sign in the 2D world (a button over the portal's book). */
+export const portalSign = (page: Page) => page.locator('#hud').getByRole('button', { name: 'Lapis and Lore' });
+
+/** Opens the portal with its sign and waits until the island renders (software WebGL: slow). */
 export async function openIsland(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Lapis and Lore' }).click();
+  await portalSign(page).click();
   await waitForIsland(page);
 }
 

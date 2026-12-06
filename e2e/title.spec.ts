@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, gotoSelect, gotoTitle, hasHorizontalOverflow, smallTouchTargets, state, trackProblems, waitForIsland } from './helpers';
+import { enterWorld, gotoSelect, gotoTitle, hasHorizontalOverflow, smallTouchTargets, state, trackProblems } from './helpers';
 
 // The title screen (the page's start), the shared panels, and the ways in and out of the world.
 
@@ -17,7 +17,7 @@ test.describe('title screen', () => {
     await gotoTitle(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Craftside' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Lapis and Lore' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lapis and Lore' })).toHaveCount(0); // the portal's sign is in the world
     for (const { button } of PANELS) await expect(page.getByRole('button', { name: button })).toBeVisible();
     await expect(page.locator('#select-screen')).toBeHidden();
     await expect(page.locator('#hud')).toBeHidden();
@@ -57,7 +57,7 @@ test.describe('title screen', () => {
     await expect(about.getByRole('heading', { name: 'About' })).toBeVisible();
     await expect(about).toContainText('Not an official Minecraft product');
     await expect(about.locator('.placeholder')).toContainText('Placeholder');
-    await expect(title(page)).toContainText('Not an official Minecraft product'); // also on the title screen itself
+    await expect(page.locator('#title-screen footer')).toContainText('Not an official Minecraft product'); // also on the title screen itself, in its footer
   });
 
   test('How to Play on the title screen shows both sections', async ({ page }, testInfo) => {
@@ -133,42 +133,39 @@ test.describe('title screen', () => {
     await expect.poll(async () => (await state(page)).playerX).not.toBeNull();
   });
 
-  test.describe('Lapis and Lore', () => {
-    test.setTimeout(120_000); // loads the 3D island (software WebGL in tests)
-
-    test('with a remembered character it opens the island; its Main Menu returns to the title', async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
-      const problems = trackProblems(page);
-      await page.addInitScript(() => localStorage.setItem('craftside:character', 'builder-m'));
-      await gotoTitle(page);
-      await page.getByRole('button', { name: 'Lapis and Lore' }).click();
-      await expect(page.locator('#select-screen')).toBeHidden();
-      await waitForIsland(page);
-      await expect(page.locator('#portal-screen')).toBeVisible();
-      await expect(page.locator('#hud')).toBeHidden();
-      expect((await state(page)).character).toBe('builder-m');
-
-      await page.getByRole('button', { name: 'Main Menu' }).click();
-      await expect(title(page)).toBeVisible();
-      await expect(page.locator('#portal-screen')).toBeHidden();
-      await expect(page.locator('#title-logo')).toBeFocused();
-      await expect.poll(async () => (await state(page)).playerX).toBeNull();
-      expect(problems).toEqual([]);
-    });
-
-    test('with nothing remembered it asks for a character first, then opens the island', async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
-      await gotoTitle(page);
-      await page.getByRole('button', { name: 'Lapis and Lore' }).click();
-      await expect(page.locator('#select-screen')).toBeVisible();
-      await expect(page.locator('#portal-screen')).toBeHidden();
-      await page.getByText('Male Builder', { exact: true }).click();
-      await page.getByRole('button', { name: 'Enter the World' }).click();
-      await waitForIsland(page);
-      await expect(page.locator('#hud')).toBeHidden();
-      await expect(page.locator('#select-screen')).toBeHidden();
-    });
+  test('no subtext, and the menu buttons carry decorative icons', async ({ page }) => {
+    await gotoTitle(page);
+    await expect(page.locator('.title-intro')).toHaveCount(0);
+    await expect(title(page).locator('main > p, .title-menu > p')).toHaveCount(0);
+    const buttons = title(page).locator('.title-actions button');
+    await expect(buttons).toHaveCount(4);
+    for (const name of ['Play', 'How to Play', 'Settings', 'About']) {
+      const button = page.getByRole('button', { name, exact: true });
+      await expect(button.locator('svg')).toHaveCount(1);
+      await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    }
   });
+
+  for (const [width, height] of [[320, 568], [1280, 720]]) {
+    test(`the footer sits under the menu without overlapping it at ${width}x${height}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile', 'viewport is set explicitly on desktop');
+      await page.setViewportSize({ width, height });
+      await gotoTitle(page);
+      await page.evaluate(() => document.fonts.ready);
+      const footer = title(page).locator('footer');
+      await expect(footer).toBeVisible();
+      await expect(footer).toContainText('Not an official Minecraft product');
+      const f = (await footer.boundingBox())!;
+      const buttons = title(page).locator('.title-actions button');
+      for (let i = 0; i < 4; i++) {
+        const b = (await buttons.nth(i).boundingBox())!;
+        expect(b.y + b.height, `button ${i} ends above the footer`).toBeLessThanOrEqual(f.y + 0.5);
+      }
+      const logo = (await page.locator('#title-logo').boundingBox())!;
+      expect(logo.y + logo.height).toBeLessThanOrEqual(f.y + 0.5);
+      expect(await hasHorizontalOverflow(page)).toBe(false);
+    });
+  }
 
   test('layout at several widths: no horizontal scroll, 44px targets', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'widths are set explicitly on desktop');

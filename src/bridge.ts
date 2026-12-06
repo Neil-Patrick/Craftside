@@ -7,7 +7,14 @@ export interface BridgeEvents {
   'interactable:near': { id: InteractableId; near: boolean };
   /** game → UI: where to show the "Press E" prompt for an interactable, in CSS px relative to #game */
   prompt: { id: InteractableId; visible: boolean; x: number; y: number };
-  /** UI → game: the player asked to use something (prompt, HUD button, clicking it) */
+  /**
+   * game → UI: where the portal's "Lapis and Lore" sign stands (above its book), in CSS px relative to #game;
+   * `viewWidth`: the game view's width in CSS px; `zoom`: the world's pixel zoom. Not visible while there is
+   * no player (title screen) or the camera is still gliding down; `onScreen`: the point is inside the view.
+   * Sent only when something changed.
+   */
+  'portal:anchor': { visible: boolean; onScreen: boolean; x: number; y: number; viewWidth: number; zoom: number };
+  /** UI → game: the player asked to use something (prompt, portal sign, clicking it) */
   interact: { id: InteractableId };
   /** game → UI: the portal effect finished; show what is behind the portal */
   'portal:enter': undefined;
@@ -29,8 +36,12 @@ export function on<K extends Key>(type: K, fn: (detail: BridgeEvents[K]) => void
   return () => target.removeEventListener(type, handler);
 }
 
-/** True when keyboard input should go to the page, not the game (typing, or focus inside an overlay). */
+/**
+ * True when keyboard input should go to the page, not the game (typing, focus inside an overlay, or a modal
+ * dialog open: the enchanting guide can open over the 2D world, and focus may rest on its plain text).
+ */
 export function keysBelongToUi(target: EventTarget | null = document.activeElement): boolean {
+  if (document.querySelector('dialog[open]')) return true;
   if (!(target instanceof Element)) return false;
   return !!target.closest('input, textarea, select, [contenteditable="true"], [data-owns-keys]');
 }
