@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import type { BlockGrid } from './blocks';
 
 export interface OutlineSettings {
   color: string;
@@ -8,6 +9,14 @@ export interface OutlineSettings {
   opacity: number;
   /** Materials (by name) that do not hide the character: plants and effects you see through. */
   ignore: RegExp;
+  /** The outline shows once this share of the character (0..1, smoothed) is hidden behind blocks... */
+  showAt: number;
+  /** ...and goes again below this share (lower than `showAt`, so it does not flicker at the edge). */
+  hideAt: number;
+  /** How fast the hidden share follows the view (per second; higher = quicker). */
+  smoothing: number;
+  /** Seconds to fade the outline in or out (none under reduced motion). */
+  fade: number;
 }
 
 /** The character's meshes are on this camera layer too; the mask is drawn from it alone. */
@@ -53,6 +62,63 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Rays to the character: this many across its width (as the camera sees it)... */
+const ACROSS = 3;
+/** ...times this many from its feet to its head. */
+const UP = 5;
+
+/**
+ * When the outline shows: only while most of the character is hidden behind blocks (it helps to find the
+ * character, and stays out of the way while it is in view). Rays from the camera to points spread over its body
+ * (across × up, on the side the camera sees) go through a grid of what can hide it (`ignore` left out);
+ * the blocked share, smoothed, turns the outline on at `showAt` and off below `hideAt`, fading over `fade`.
+ */
+export class OutlineGate {
+  /** Share of the character hidden behind blocks (0..1), smoothed. */
+  hiddenShare = 0;
+  private shown = false;
+  private strength = 0;
+  // Reused every frame.
+  private readonly right = new THREE.Vector3();
+  private readonly point = new THREE.Vector3();
+
+  constructor(
+    private readonly occluders: BlockGrid,
+    private readonly body: { radius: number; height: number },
+    private readonly settings: OutlineSettings,
+  ) {}
+
+  /** The outline's strength for this frame (0 = off, 1 = full): see `CharacterOutline.setStrength`. */
+  update(dt: number, eye: THREE.Vector3, feet: THREE.Vector3, reduced: boolean): number {
+    const { radius, height } = this.body;
+    const S = this.settings;
+    // Sideways as the camera sees it (level): the body's width spans ±radius along it.
+    const right = this.right.set(eye.z - feet.z, 0, feet.x - eye.x);
+    const length = right.length();
+    if (length > 1e-6) right.multiplyScalar(radius / length);
+    else right.set(radius, 0, 0); // straight above: any side will do
+    let blocked = 0;
+    for (let i = 0; i < ACROSS; i++) {
+      for (let j = 0; j < UP; j++) {
+        const p = this.point.copy(feet).addScaledVector(right, (2 * i) / (ACROSS - 1) - 1);
+        p.y += height * (0.08 + (0.84 * j) / (UP - 1)); // from just above the feet to just below the top of the head
+        // The last `radius` of each ray is inside the body (rays aim at its middle): blocks there do not hide it.
+        if (this.occluders.segmentBlocked(eye, p, radius)) blocked++;
+      }
+    }
+    this.hiddenShare += (blocked / (ACROSS * UP) - this.hiddenShare) * Math.min(1, S.smoothing * dt);
+    if (!this.shown && this.hiddenShare >= S.showAt) this.shown = true;
+    else if (this.shown && this.hiddenShare < S.hideAt) this.shown = false;
+    const goal = this.shown ? 1 : 0;
+    if (reduced || S.fade <= 0) this.strength = goal;
+    else {
+      const step = dt / S.fade;
+      this.strength = goal > this.strength ? Math.min(goal, this.strength + step) : Math.max(goal, this.strength - step);
+    }
+    return this.strength;
+  }
+}
+
 interface Swap {
   mesh: THREE.Mesh;
   own: THREE.Material | THREE.Material[];
@@ -68,6 +134,7 @@ interface Swap {
  * 2. `draw()` after the composer: on the screen, pixels outside the character (G = 0) within `width` of a
  *    hidden one (R = 1) get the outline color, limited to the character's screen area. Drawn after tone
  *    mapping and bloom, so the color is exactly the setting's.
+ * Whether it shows at all is decided outside (`setStrength`): only while most of the character is hidden.
  */
 export class CharacterOutline extends Pass {
   private readonly target = new THREE.WebGLRenderTarget(1, 1, { generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -81,6 +148,8 @@ export class CharacterOutline extends Pass {
   private readonly depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
   /** Meshes left out of the occluders' depth: the character and the ignored materials. */
   private readonly skip: THREE.Object3D[] = [];
+  /** Their own visibility, kept while they are hidden for the occluders' depth (runes at rest are hidden). */
+  private readonly skipVisible: boolean[];
   private readonly swaps: Swap[] = [];
   private readonly masks: THREE.Material[] = [];
   private readonly edge: THREE.ShaderMaterial;
@@ -119,6 +188,7 @@ export class CharacterOutline extends Pass {
       const mats = [obj.material].flat() as THREE.Material[];
       if (mats.length && mats.every((m) => settings.ignore.test(m.name))) this.skip.push(obj);
     });
+    this.skipVisible = this.skip.map(() => true);
     this.edge = new THREE.ShaderMaterial({
       defines: { RADIUS: 1 },
       uniforms: {
@@ -146,6 +216,15 @@ export class CharacterOutline extends Pass {
     return mask;
   }
 
+  /**
+   * 0 = off (both of its extra scene renders are skipped), 1 = the setting's full opacity; in between while
+   * it fades in or out.
+   */
+  setStrength(strength: number): void {
+    this.enabled = strength > 0;
+    this.edge.uniforms.opacity.value = this.settings.opacity * strength;
+  }
+
   setSize(width: number, height: number): void {
     // The composer's targets and the canvas truncate fractional sizes too: one mask pixel per screen pixel.
     this.target.setSize(Math.floor(width), Math.floor(height));
@@ -167,13 +246,17 @@ export class CharacterOutline extends Pass {
     const autoClear = renderer.autoClear;
 
     // What can hide the character: depth only, without it and without plants and effects.
-    for (const o of this.skip) o.visible = false;
+    const { skip, skipVisible } = this;
+    for (let i = 0; i < skip.length; i++) {
+      skipVisible[i] = skip[i].visible;
+      skip[i].visible = false;
+    }
     scene.overrideMaterial = this.depthOnly;
     renderer.setRenderTarget(this.occluders);
     renderer.clear();
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
-    for (const o of this.skip) o.visible = true;
+    for (let i = 0; i < skip.length; i++) skip[i].visible = skipVisible[i];
 
     for (const s of this.swaps) s.mesh.material = s.mask;
     const layers = camera.layers.mask;

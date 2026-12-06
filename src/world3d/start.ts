@@ -16,7 +16,7 @@ import { Effects } from './effects';
 import { Floaters } from './float';
 import { addLights } from './lights';
 import { fixMaterials } from './materials';
-import { CharacterOutline } from './outline';
+import { CharacterOutline, OutlineGate } from './outline';
 import { IslandSounds } from './sounds';
 import { islandMinutes, lightingAt } from './time-of-day';
 
@@ -191,6 +191,10 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   // The character's outline where blocks hide it (src/world3d/outline.ts): its mask after the scene, drawn after the composer.
   const outline = new CharacterOutline(scene, camera, character.root, C.outline);
   composer.addPass(outline);
+  // It shows only while most of the character is hidden: rays through what can hide it (no plants or effects).
+  const occluders = new BlockGrid(island, (name) => !C.outline.ignore.test(name));
+  const outlineGate = new OutlineGate(occluders, ISLAND.character.body, C.outline);
+  outline.setStrength(0);
   // Bloom: only the brightest parts glow (emissive glyphs, flames, portal, lanterns).
   const B = ISLAND.bloom;
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0, B.radius, B.threshold);
@@ -340,6 +344,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     cues.bookNear = near;
     sounds.update(dt, cues);
     renderer.shadowMap.needsUpdate = shadows;
+    outline.setStrength(outlineGate.update(dt, camera.position, character.root.position, reduced));
     composer.render(dt);
     outline.draw(renderer);
     frames++;
@@ -378,7 +383,13 @@ export async function openIsland(container: HTMLElement, { characterModel, input
 
   // Automated UI checks (?e2e) read the island's state.
   const e2e = new URLSearchParams(window.location.search).has('e2e');
-  const hook = window as unknown as { __craftsideIsland?: { state: () => unknown; teleport: (x: number, y: number, z: number) => void } };
+  const hook = window as unknown as {
+    __craftsideIsland?: {
+      state: () => unknown;
+      teleport: (x: number, y: number, z: number) => void;
+      view: (theta: number, phi: number, radius: number) => void;
+    };
+  };
   if (e2e) {
     hook.__craftsideIsland = {
       state: () => ({
@@ -411,9 +422,13 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         portalAt: portalCenter ? { x: portalCenter.x, y: portalCenter.y, z: portalCenter.z } : null,
         timeOfDay: { minutes, phase },
         silhouette: outline.enabled,
+        hiddenShare: outlineGate.hiddenShare,
+        runesVisible: glyphs.reduce((n, g) => n + (g.visible ? 1 : 0), 0),
         sounds: sounds.debugState(),
       }),
       teleport: (x, y, z) => character.place(x, y, z),
+      // The camera around the character: azimuth and polar angle (radians), distance (clamped like the player's).
+      view: (theta, phi, radius) => place(theta, phi, radius),
     };
   }
 

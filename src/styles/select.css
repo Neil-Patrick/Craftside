@@ -30,6 +30,10 @@
   text-align: center;
 }
 
+.select-title:focus-visible {
+  box-shadow: none; /* focused by script when the screen shows; nothing to press */
+}
+
 /* Over the live world (the title screen's backdrop), dimmed. */
 .select-screen {
   background: var(--color-scrim);

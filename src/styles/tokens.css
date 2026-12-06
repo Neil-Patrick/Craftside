@@ -93,6 +93,21 @@
   --color-island-bg: #0b0c22;       /* behind the 3D island while it loads (the scene's sky follows the time of day: src/data/island.ts) */
   --color-intro-bg: #000000;        /* the island's loading screen behind the instructions */
   --text-outline: 1px 1px 0 #000000, -1px 1px 0 #000000, 1px -1px 0 #000000, -1px -1px 0 #000000, 0 2px 4px rgb(0 0 0 / 0.6); /* light text straight on the 3D view (clock, title card) */
+  /* The enchanting table's guide: an open book (our own CSS, in the spirit of a book and quill) */
+  --color-book-cover: #6b3f22;      /* leather */
+  --color-book-cover-dark: #3d2211;  /* cover edge and spine */
+  --color-book-title: #f6ecd2;      /* title on the cover, 7.6:1 */
+  --color-page: #f4ead0;            /* parchment */
+  --color-page-shade: rgb(61 34 17 / 0.28); /* the fold toward the spine */
+  --color-ink: #3a2814;             /* text on the page, 11.7:1 */
+  --color-ink-heading: #7b2d12;     /* headings on the page, 7.9:1 */
+  --color-paper-slot: #ebdcb6;      /* item slots and rows; ink 10.3:1 */
+  --color-paper-slot-hover: #f8f1de;
+  --color-paper-selected: #dcc68f;  /* chosen slot, possible offer; ink 8.4:1 */
+  --color-paper-border: #8a6a42;    /* slot edges, 4.2:1 vs page (non-text) */
+  --color-paper-border-strong: #5a3a1c; /* chosen slot edge */
+  --color-ribbon: #a3282b;          /* the bookmark (close button); white 7.3:1 */
+  --color-ribbon-dark: #6e1517;
   --color-prompt-bg: rgb(0 0 0 / 0.75);
   --color-prompt-text: #ffffff;
 
@@ -131,7 +146,7 @@
   --duration-travel: 600ms;          /* fade to purple when walking into the island's portal */
   --duration-intro: 700ms;           /* the island's instructions fly into the help button, the black screen fades */
   --duration-title-fade: 600ms;      /* the island's title card fades in and out */
-  --duration-title-hold: 2600ms;     /* and stays this long (also under reduced motion) */
+  --duration-title-hold: 5000ms;     /* and stays this long (also under reduced motion) */
   --duration-title-letter: 60ms;     /* delay between the title's letters rising in */
   --duration-shimmer: 4s;            /* the enchanted sheen across panels and the title */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -144,6 +159,5 @@
   --duration-panel: 0ms;
   --duration-travel: 0ms;
   --duration-intro: 0ms;
-  --duration-title-fade: 0ms;
-  --duration-title-letter: 0ms;
+  --duration-title-letter: 0ms; /* the title card still fades in and out: no movement, just opacity */
 }

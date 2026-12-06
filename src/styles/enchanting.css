@@ -54,8 +54,23 @@
   }
 }
 
-/* The dialog: centered, scrolls inside itself; the island behind it is dimmed and blurred. */
+/* The dialog: an open book (leather cover, two parchment pages; one page after the other on narrow screens).
+   Centered, scrolls inside itself; the island behind it is dimmed and blurred. The shared slot and panel
+   colors are mapped to paper and ink here, so the item slots, offers, rows and slider follow the book. */
 .enchanting {
+  --color-panel-bg: var(--color-book-cover);
+  --color-panel-outline: var(--color-book-cover-dark);
+  --color-panel-bevel-light: var(--color-paper-border);
+  --color-panel-bevel-dark: var(--color-book-cover-dark);
+  --color-panel-text: var(--color-ink);
+  --color-panel-heading: var(--color-ink-heading);
+  --color-slot-bg: var(--color-paper-slot);
+  --color-slot-bg-hover: var(--color-paper-slot-hover);
+  --color-slot-border: var(--color-paper-border);
+  --color-slot-border-hover: var(--color-paper-border-strong);
+  --color-slot-bg-selected: var(--color-paper-selected);
+  --color-slot-border-selected: var(--color-paper-border-strong);
+
   width: min(var(--dialog-max-width), calc(100vw - 2 * var(--space-3)));
   max-width: none;
   max-height: calc(100dvh - 2 * var(--space-3));
@@ -89,11 +104,42 @@
   z-index: 1;
   margin: calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding)) var(--space-3);
   padding: var(--panel-padding) var(--panel-padding) var(--space-2);
-  background: var(--color-panel-bg);
+  background: var(--color-book-cover);
 }
 
+/* The title, pressed into the cover. */
 .enchanting .panel-title {
   font-size: var(--text-xl);
+  color: var(--color-book-title);
+  text-shadow: 2px 2px 0 var(--color-book-cover-dark);
+}
+
+/* Close: a ribbon bookmark hanging from the top edge (the notch is drawn below it, so the focus ring stays whole). */
+.enchanting .panel-close {
+  position: relative;
+  margin-bottom: var(--space-2);
+  background: var(--color-ribbon);
+  color: var(--color-button-text);
+  border-color: var(--color-ribbon-dark);
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 0.25),
+    inset -2px -2px 0 var(--color-ribbon-dark);
+}
+
+.enchanting .panel-close::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: -3px;
+  right: -3px;
+  height: var(--space-2);
+  background:
+    linear-gradient(to bottom right, var(--color-ribbon) 50%, transparent 50%) left / 50% 100% no-repeat,
+    linear-gradient(to bottom left, var(--color-ribbon) 50%, transparent 50%) right / 50% 100% no-repeat;
+}
+
+.enchanting .panel-close:is(:hover, :focus-visible) {
+  background: var(--color-ribbon-dark);
 }
 
 .enchanting h3 {
@@ -102,11 +148,21 @@
   font-size: var(--text-base);
 }
 
+/* The pages: parchment, a soft fold toward the spine. */
 .enchant-form,
 .enchant-results {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-page);
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 2px var(--color-paper-border);
+}
+
+.enchant-results {
+  margin-top: var(--space-2); /* a second page under the first on narrow screens */
 }
 
 .enchant-group {
@@ -364,17 +420,29 @@
   font-size: var(--text-sm);
 }
 
-/* Wide screens: choices on the left, results on the right. */
+/* Wide screens: the book lies open, choices on the left page, results on the right, the spine between. */
 @media (min-width: 64rem) {
   .enchanting[open] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--space-5);
-    align-items: start;
+    column-gap: var(--space-1);
+    align-items: stretch;
   }
 
   .enchanting .panel-head {
     grid-column: 1 / -1;
+  }
+
+  .enchant-results {
+    margin-top: 0;
+  }
+
+  .enchant-form {
+    background: linear-gradient(to left, var(--color-page-shade), transparent var(--space-6)) var(--color-page);
+  }
+
+  .enchant-results {
+    background: linear-gradient(to right, var(--color-page-shade), transparent var(--space-6)) var(--color-page);
   }
 }
 

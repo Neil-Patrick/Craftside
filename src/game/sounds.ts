@@ -11,9 +11,9 @@ const SOUNDS = {
     volume: 0.25,
     variants: ['step/grass1', 'step/grass2', 'step/grass3', 'step/grass4', 'step/grass5', 'step/grass6'],
   },
-  'portal-ambient': { volume: 0.35, variants: ['portal/portal'] },
-  'portal-trigger': { volume: 0.5, variants: ['portal/trigger'] },
-  'portal-travel': { volume: 0.35, variants: ['portal/travel'] },
+  'portal-ambient': { volume: 0.15, variants: ['portal/portal'] },
+  'portal-trigger': { volume: 0.25, variants: ['portal/trigger'] },
+  'portal-travel': { volume: 0.18, variants: ['portal/travel'] },
 } as const satisfies Record<string, { volume: number; variants: readonly string[] }>;
 
 export type SoundName = keyof typeof SOUNDS;

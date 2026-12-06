@@ -111,7 +111,11 @@ export class WorldScene extends Phaser.Scene {
       if (id === 'portal' && this.player) this.portal?.enter();
     });
     const offReturn = on('portal:return', () => {
-      if (!this.portal || !this.player) return;
+      if (!this.portal) return;
+      if (!this.player) {
+        this.portal.reset(); // no one to step out: just close it (and clear its fade)
+        return;
+      }
       // Back out of the portal: standing in it, camera on the player.
       this.player.sprite.x = this.portal.centerX;
       this.cameras.main.centerOn(this.player.sprite.x, this.cameras.main.midPoint.y);
@@ -168,10 +172,11 @@ export class WorldScene extends Phaser.Scene {
    * title screen's backdrop, the camera panning slowly. Calls onReady when done (and `ready` is true).
    */
   setCharacter(character: CharacterDef | null, ready = true): void {
-    this.portal?.cancelEnter(); // Main Menu during the portal's fade: the way in is called off
+    this.portal?.reset(); // Main Menu during the portal's fade, or after the island: no way in left open
     this.player?.sprite.destroy();
     this.player = null;
     this.character = character;
+    if (this.portal) this.portal.usable = !!character;
     const cam = this.cameras.main;
     if (character) {
       const ts = WORLD.tileSize;
@@ -307,6 +312,8 @@ export class WorldScene extends Phaser.Scene {
       walkLimitX: this.endFade?.walkLimitX ?? null,
       zoom: this.scale.zoom,
       cameraLerp: this.cameras.main.lerp.x,
+      /** The portal's purple fade still covering the view (running or finished). */
+      cameraFaded: this.cameras.main.fadeEffect.isRunning || (this.cameras.main.fadeEffect.isComplete && this.cameras.main.fadeEffect.direction),
       scrollX: this.cameras.main.scrollX,
       gameSize: { width: this.scale.width, height: this.scale.height },
       muted: this.sound.mute,

@@ -76,6 +76,11 @@
   opacity: 1;
 }
 
+/* Fading out as a whole: the letters, subtitle and sparkles keep their state (they used to vanish at once). */
+.island-title.is-title.is-shown.is-leaving {
+  opacity: 0;
+}
+
 .island-title:focus-visible {
   box-shadow: none; /* focused by script when the island opens; nothing to press */
 }

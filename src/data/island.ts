@@ -141,9 +141,19 @@ export const ISLAND = {
     /**
      * The camera keeps its distance even when blocks are in the way; the character then shows through them
      * as an outline only (like Minecraft's Glowing effect): around the hidden parts, nothing when it is in
-     * full view. `width` in CSS pixels (crisp at any pixel ratio).
+     * full view. `width` in CSS pixels (crisp at any pixel ratio). It only shows while most of the character
+     * is hidden (the share of rays from the camera to its body that blocks stop; OutlineGate in src/world3d/outline.ts).
      */
-    outline: { color: '#e8eeff', width: 2, opacity: 0.9, ignore: /grass(?!_block)|petals|flame|glyph|fx_/ },
+    outline: {
+      color: '#e8eeff',
+      width: 2,
+      opacity: 0.9,
+      ignore: /grass(?!_block)|petals|flame|glyph|fx_/,
+      showAt: 0.8, // shows once 80% of the character is hidden...
+      hideAt: 0.7, // ...and goes again below 70% (no flicker at the edge)
+      smoothing: 10, // per second: how fast the hidden share follows the view
+      fade: 0.2, // seconds in or out; none under reduced motion
+    },
     /** + / -: zoom factor per press. (Turning is by dragging only.) */
     zoomStep: 1.2,
   },
@@ -202,7 +212,7 @@ export const ISLAND = {
     /** The block under the feet (material name) picks the step sound; anything else sounds like stone. */
     surfaces: { wood: /planks|_log|bookshelf/, grass: /grass|dirt|leaves|petals/ },
     book: { volume: 0.6, refDistance: 2, maxDistance: 14 },
-    portal: { hum: 0.4, trigger: 0.5, refDistance: 2, maxDistance: 9 },
+    portal: { hum: 0.2, trigger: 0.25, refDistance: 2, maxDistance: 9 },
     /** Every minDelay..maxDelay seconds, an amethyst chime or a candle crackle somewhere near its block. */
     ambient: { minDelay: 3, maxDelay: 8, volume: 0.5, refDistance: 2, maxDistance: 12, voices: 4 },
   },

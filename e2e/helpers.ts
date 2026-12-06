@@ -38,6 +38,7 @@ export interface GameState {
   portalX: number;
   portalNear: boolean;
   portalState: 'idle' | 'entering' | 'away';
+  cameraFaded: boolean;
   portalAnimating: boolean;
   /** Current swirl frame (0 when still). */
   portalFrame: number;
@@ -147,12 +148,21 @@ export interface IslandState {
   portalArmed: boolean;
   /** The island's clock (Philippine time, or ?time=HH:MM). */
   timeOfDay: { minutes: number; phase: 'night' | 'dawn' | 'day' | 'dusk' };
+  /** The outline through blocks is on (only while most of the character is hidden from the camera). */
   silhouette: boolean;
+  /** Share of the character hidden behind blocks, as the camera sees it (0..1, smoothed). */
+  hiddenShare: number;
+  /** Rune meshes shown (0 while the book is closed; all of them, still, under reduced motion). */
+  runesVisible: number;
   /** Missing sound files, and the last sounds played (step sounds by surface: grass, wood, stone). */
   sounds: { missing: number; played: string[]; volume: number };
 }
 
-type IslandHook = { state: () => IslandState; teleport: (x: number, y: number, z: number) => void };
+type IslandHook = {
+  state: () => IslandState;
+  teleport: (x: number, y: number, z: number) => void;
+  view: (theta: number, phi: number, radius: number) => void;
+};
 
 /** 3D island state on ?e2e pages (see src/world3d/start.ts); null when the island is not open. */
 export const islandState = (page: Page): Promise<IslandState | null> =>
@@ -161,6 +171,10 @@ export const islandState = (page: Page): Promise<IslandState | null> =>
 /** Puts the character somewhere on the island (?e2e only); it lands on the first surface below. */
 export const teleport = (page: Page, x: number, y: number, z: number): Promise<void> =>
   page.evaluate(([x, y, z]) => (window as unknown as { __craftsideIsland: IslandHook }).__craftsideIsland.teleport(x, y, z), [x, y, z]);
+
+/** Puts the island's camera around the character (?e2e only): azimuth and polar angle in radians, distance in blocks. */
+export const islandView = (page: Page, theta: number, phi: number, radius: number): Promise<void> =>
+  page.evaluate(([t, p, r]) => (window as unknown as { __craftsideIsland: IslandHook }).__craftsideIsland.view(t, p, r), [theta, phi, radius]);
 
 /** Opens the portal with the HUD button and waits until the island renders (software WebGL: slow). */
 export async function openIsland(page: Page): Promise<void> {

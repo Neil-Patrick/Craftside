@@ -46,8 +46,8 @@ export function mountIslandHud(screen: HTMLElement, panels: Panels, guide: HTMLE
     title.classList.add('is-title');
     void title.offsetWidth; // start the fade from transparent
     title.classList.add('is-shown');
-    later(() => title.classList.remove('is-shown'), fade + ms('--duration-title-hold'));
-    later(() => title.classList.remove('is-title'), fade * 2 + ms('--duration-title-hold'));
+    later(() => title.classList.add('is-leaving'), fade + ms('--duration-title-hold'));
+    later(() => title.classList.remove('is-title', 'is-shown', 'is-leaving'), fade * 2 + ms('--duration-title-hold'));
   }
 
   function hideGuide(): void {
@@ -124,7 +124,7 @@ export function mountIslandHud(screen: HTMLElement, panels: Panels, guide: HTMLE
       loaded = false;
       intro.hidden = true;
       intro.classList.remove('is-leaving');
-      title.classList.remove('is-title', 'is-shown');
+      title.classList.remove('is-title', 'is-shown', 'is-leaving');
       helpButton.classList.remove('is-glowing');
     },
     get introShowing() {

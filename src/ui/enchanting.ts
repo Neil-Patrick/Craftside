@@ -6,6 +6,7 @@
 import { EXCLUSIVE_LABELS, ITEMS, MAX_BOOKSHELVES, type ItemDef, type Material } from '../data/enchanting';
 import { enchantingReport, offers, roman, type Needs, type Result } from '../enchanting';
 import { asset, must } from './dom';
+import { playUiSound } from './ui-sound';
 
 /** Undyed leather armor's color (the game tints the gray leather icon with it). */
 const LEATHER = '#a06540';
@@ -336,6 +337,7 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
       opener = by ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       render();
       dialog.showModal();
+      playUiSound('pageTurn');
       title.focus({ preventScroll: true });
     },
     close() {

@@ -22,6 +22,7 @@ import { mountEnchanting } from './ui/enchanting';
 import { mountIslandHud } from './ui/island-hud';
 import { cssDuration, must } from './ui/dom';
 import { mountPanels } from './ui/panels';
+import { mountUiSounds } from './ui/ui-sound';
 import { splitTitle } from './ui/title-effects';
 import type { GameHandle } from './game/start';
 import type { IslandView } from './world3d/start';
@@ -48,6 +49,7 @@ const titleScreen = must('#title-screen');
 const titleLogo = must('#title-logo');
 const selectScreen = must('#select-screen');
 const selectTitle = must('#select-title');
+mountUiSounds(document);
 const panels = mountPanels(ui);
 const enchanting = mountEnchanting(must<HTMLDialogElement>('#enchanting'), must<HTMLButtonElement>('#enchant-open'));
 
@@ -142,7 +144,16 @@ function resetInput(): void {
   syncSprintButtons();
 }
 
+/** Set when the island was asked for from the title screen (Lapis and Lore): the portal is used for it then. */
+let islandRequested = false;
+
 on('portal:enter', () => {
+  // Only from the world, or when asked for; anything else is a stray way in: close the portal again.
+  if (place() !== 'world' && !islandRequested) {
+    emit('portal:return');
+    return;
+  }
+  islandRequested = false;
   hud.hidden = true;
   prompt.hidden = true;
   promptFor = null;
@@ -257,6 +268,7 @@ function onWorldReady(): void {
     hud.hidden = false;
     hudTitle.focus();
   } else if (go === 'island') {
+    islandRequested = true;
     use('portal'); // the same way in as the player's: the portal's fade, then the island
   }
 }
@@ -320,6 +332,7 @@ function goToMenu(): void {
   selectScreen.hidden = true;
   titleScreen.hidden = false;
   next = null;
+  islandRequested = false;
   if (chosen) void loadGame().then((g) => g.setCharacter(null));
   titleLogo.focus();
 }

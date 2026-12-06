@@ -91,6 +91,54 @@ export class BlockGrid {
     return null;
   }
 
+  /**
+   * True when the straight line from `from` to `to` passes through a solid half-cell, ignoring its last
+   * `stopShort` world units (so what surrounds the target itself, like the ground it stands on, does not
+   * count). An exact grid walk (Amanatides and Woo): every half-cell the line touches is checked once, so
+   * thin walls (solids are shells one half-cell thick) are never stepped over. No allocation.
+   */
+  segmentBlocked(from: THREE.Vector3, to: THREE.Vector3, stopShort = 0): boolean {
+    const ox = from.x * RES;
+    const oy = from.y * RES;
+    const oz = from.z * RES;
+    const dx = to.x * RES - ox;
+    const dy = to.y * RES - oy;
+    const dz = to.z * RES - oz;
+    const length = Math.hypot(dx, dy, dz);
+    if (length === 0) return false;
+    const end = 1 - (stopShort * RES) / length; // along the line, 0 = from, 1 = to
+    if (end <= 0) return false;
+    let x = Math.floor(ox);
+    let y = Math.floor(oy);
+    let z = Math.floor(oz);
+    const stepX = Math.sign(dx);
+    const stepY = Math.sign(dy);
+    const stepZ = Math.sign(dz);
+    // Line parameter per whole cell on each axis, and where the next cell boundary on each axis is crossed.
+    const deltaX = stepX ? 1 / Math.abs(dx) : Infinity;
+    const deltaY = stepY ? 1 / Math.abs(dy) : Infinity;
+    const deltaZ = stepZ ? 1 / Math.abs(dz) : Infinity;
+    let nextX = stepX > 0 ? (x + 1 - ox) * deltaX : stepX < 0 ? (ox - x) * deltaX : Infinity;
+    let nextY = stepY > 0 ? (y + 1 - oy) * deltaY : stepY < 0 ? (oy - y) * deltaY : Infinity;
+    let nextZ = stepZ > 0 ? (z + 1 - oz) * deltaZ : stepZ < 0 ? (oz - z) * deltaZ : Infinity;
+    for (;;) {
+      if (this.cells.has(pack(x, y, z))) return true;
+      if (nextX <= nextY && nextX <= nextZ) {
+        if (nextX > end) return false;
+        x += stepX;
+        nextX += deltaX;
+      } else if (nextY <= nextZ) {
+        if (nextY > end) return false;
+        y += stepY;
+        nextY += deltaY;
+      } else {
+        if (nextZ > end) return false;
+        z += stepZ;
+        nextZ += deltaZ;
+      }
+    }
+  }
+
   /** True when no solid half-cell overlaps the vertical span (bottom, top) in the column containing (x, z). */
   clear(x: number, z: number, bottom: number, top: number): boolean {
     const cx = cell(x);

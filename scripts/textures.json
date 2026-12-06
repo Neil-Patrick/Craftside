@@ -152,6 +152,7 @@
     "particle/sga_h"
   ],
   "sounds": [
+    "random/click_stereo",
     "step/grass1",
     "step/grass2",
     "step/grass3",

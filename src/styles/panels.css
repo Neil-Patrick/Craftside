@@ -70,6 +70,11 @@
   font-size: var(--text-lg);
 }
 
+/* Focused by script when a panel opens (so screen readers start there); nothing to press: no ring. */
+.panel-title:focus-visible {
+  box-shadow: none;
+}
+
 /* The guide during the intro: centered on the black screen. Leaving: it flies into the help button. */
 .guide.is-intro {
   inset: 0;

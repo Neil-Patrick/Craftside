@@ -145,8 +145,11 @@ class GlyphFlight {
     for (let i = 0; i < this.glyphs.length; i++) {
       const g = this.glyphs[i];
       if (Number.isNaN(this.age[i])) {
-        // Resting: start again (staggered, so the stream builds up) once the book is open.
-        if (!active) continue;
+        // Resting: hidden; starts again (staggered, so the stream builds up) once the book is open.
+        if (!active) {
+          g.obj.visible = false;
+          continue;
+        }
         this.launch(i, Math.random() * F.maxDuration);
       }
       this.age[i] += dt;

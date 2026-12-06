@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, hasHorizontalOverflow, islandState, openIsland, smallTouchTargets, state, teleport, trackProblems, type IslandState } from './helpers';
+import { enterWorld, hasHorizontalOverflow, islandState, islandView, openIsland, smallTouchTargets, state, teleport, trackProblems, type IslandState } from './helpers';
 
 // The 3D enchanting island behind the portal (three.js, its own canvas next to the Phaser one),
 // with the chosen character walking on it.
@@ -61,7 +61,7 @@ test.describe('island', () => {
     expect(s.shadows).toBe(true); // moon shadows on desktop
     expect(s.blocks).toBeGreaterThan(1000);
     expect(s.sounds.missing).toBe(0);
-    expect(s.silhouette).toBe(true);
+    expect(s.silhouette).toBe(false); // the arrival view is clear: no outline
     expect(s.character.animation).toBe('Idle');
     expect(onSurface(s.character.y)).toBe(true);
     expect(s.character.airborne).toBe(false);
@@ -143,6 +143,7 @@ test.describe('island', () => {
     let s = await island(page);
     expect(s.book).toEqual({ near: false, open: 0 }); // closed while nobody is near
     expect(s.glyphsFlying).toBe(0); // no runes while it is closed
+    expect(s.runesVisible).toBe(0); // none shown either (resting runes used to hang frozen in the air)
     expect(s.floating).toBeGreaterThan(50); // hanging candles, end rods and glass panes, each its own piece
     expect(s.resting).toBeGreaterThan(0); // candles standing on the shelves stay put
 
@@ -185,6 +186,32 @@ test.describe('island', () => {
     await page.screenshot({ path: 'test-results/screenshots/island-far.png' });
   });
 
+  test('the outline shows only while blocks hide most of the character', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
+    await enterWorld(page);
+    await openIsland(page);
+    let s = await island(page);
+    expect(s.silhouette).toBe(false);
+    expect(s.hiddenShare).toBeLessThan(0.5);
+    // Right in front of a side column of the portal's obsidian frame, seen from behind the portal: hidden.
+    const P = s.portalAt!;
+    const out = Math.atan2(s.character.x - P.x, s.character.z - P.z); // azimuth from the portal toward the arrival
+    await teleport(page, P.x + Math.cos(out) * 1.5 + Math.sin(out) * 0.8, s.character.y + 1, P.z - Math.sin(out) * 1.5 + Math.cos(out) * 0.8);
+    await expect.poll(async () => (await island(page)).character.airborne, GAME_TIME).toBe(false);
+    await islandView(page, out + Math.PI, 0.45 * Math.PI, 9);
+    await expect.poll(async () => (await island(page)).silhouette, GAME_TIME).toBe(true);
+    s = await island(page);
+    expect(s.hiddenShare).toBeGreaterThanOrEqual(0.8);
+    expect(s.runesVisible).toBe(0); // the outline's depth pass leaves hidden runes hidden
+    await page.screenshot({ path: 'test-results/screenshots/island-outline.png' });
+
+    // Same spot, seen from the open side: in full view, no outline.
+    await islandView(page, out, 0.4 * Math.PI, 9);
+    await expect.poll(async () => (await island(page)).silhouette, GAME_TIME).toBe(false);
+    expect((await island(page)).hiddenShare).toBeLessThan(0.5);
+    await page.screenshot({ path: 'test-results/screenshots/island-no-outline.png' });
+  });
+
   test('lighting follows the island clock, shown top left in PHT (?time overrides it)', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
     await enterWorld(page, 'Female Builder', 'time=12:00');
@@ -221,7 +248,13 @@ test.describe('island', () => {
     await page.evaluate(() => {
       const title = document.getElementById('portal-title')!;
       new MutationObserver(() => {
-        if (title.classList.contains('is-title')) title.dataset.wasShown = 'true';
+        if (title.classList.contains('is-title') && !title.dataset.wasShown) {
+          title.dataset.wasShown = 'true';
+          title.dataset.shownAt = String(performance.now());
+        }
+        if (title.classList.contains('is-leaving') && !title.dataset.heldMs) {
+          title.dataset.heldMs = String(Math.round(performance.now() - Number(title.dataset.shownAt)));
+        }
       }).observe(title, { attributes: true, attributeFilter: ['class'] });
     });
     await page.getByRole('button', { name: 'Lapis and Lore' }).click();
@@ -239,6 +272,8 @@ test.describe('island', () => {
     await expect(page.getByRole('heading', { name: 'Lapis and Lore', exact: true })).toBeAttached();
     await expect(title.locator('.title-letter')).toHaveCount('LapisandLore'.length);
     await expect(title).not.toHaveClass(/is-title/, { timeout: 15_000 }); // gone again: a heading for screen readers only
+    // It lingers: about 5 s in full view before it starts to fade (it used to be gone after 3 s).
+    expect(Number(await title.getAttribute('data-held-ms'))).toBeGreaterThanOrEqual(4500);
 
     // The help button shows the instructions again; Esc closes them first, then goes back.
     const help = page.getByRole('button', { name: 'How to Play' });
@@ -352,6 +387,7 @@ test.describe('island', () => {
     expect(s.particles).toBe(0);
     expect(s.damping).toBe(false);
     expect(s.glyphsFlying).toBe(0); // runes hold still
+    expect(s.runesVisible).toBe(s.glyphs); // shown at rest around the book instead
     // The book still opens near the table, at once.
     await teleport(page, ...BY_THE_TABLE);
     await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);

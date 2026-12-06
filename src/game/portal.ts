@@ -76,12 +76,16 @@ export class Portal {
       })
       .setDepth(DEPTH.sparks);
 
-    // Clicking or tapping the portal enters it, like the prompt and the HUD button.
+    // Clicking or tapping the portal enters it, like the prompt and the HUD button: only with a player, and
+    // only a click on the game itself (Phaser also hears clicks on the HTML buttons above it, such as Play on
+    // the title screen, which must never open the island).
     scene.add
       .zone(left - ts, this.topY - ts, width + 2 * ts, height + 2 * ts)
       .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true })
-      .on('pointerup', () => this.enter());
+      .on('pointerup', (pointer: Phaser.Input.Pointer) => {
+        if (this.usable && pointer.event?.target === scene.game.canvas) this.enter();
+      });
 
     this.proximity = new Proximity(scene, 'portal', centerX);
   }
@@ -89,6 +93,9 @@ export class Portal {
   get centerX(): number {
     return this.proximity.centerX;
   }
+
+  /** Set by the scene: there is a player to walk in (none behind the title screen). */
+  usable = false;
 
   get locksMovement(): boolean {
     return this.state !== 'idle';
@@ -134,14 +141,20 @@ export class Portal {
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, done);
   }
 
-  /** Calls off a way in that is under way (the player left for the title screen): no island, no fade. */
-  cancelEnter(): void {
-    if (this.state !== 'entering' || !this.entering) return;
-    this.entering.timer?.remove();
+  /**
+   * Back to waiting, with no fade left on the camera: a way in under way is called off (the player left for
+   * the title screen), and one that went through is closed without a player to step out (Main Menu from the
+   * island). No sound.
+   */
+  reset(): void {
+    if (this.state === 'idle') return;
     const cam = this.scene.cameras.main;
-    cam.off(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, this.entering.done);
+    if (this.entering) {
+      this.entering.timer?.remove();
+      cam.off(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, this.entering.done);
+      this.entering = undefined;
+    }
     cam.resetFX();
-    this.entering = undefined;
     this.state = 'idle';
   }
 
