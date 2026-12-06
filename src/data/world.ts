@@ -37,12 +37,8 @@ export interface LayerDef extends ParallaxLayer {
   tiles: string[];
 }
 
-/** A painted background image (ours, in public/assets/background/), drawn behind the tile layers. */
-export type BackdropDef =
-  /** Stays put sideways; viewX: share of the view width for its center (default: fills the view), centerY in world px. */
-  | { id: string; image: string; fixed: true; viewX?: number; centerY?: number }
-  /** Repeats sideways and scrolls at its factor; drift: px per second (off under reduced motion). */
-  | (ParallaxLayer & { image: string; fixed?: false; drift?: number });
+/** A painted background image (ours, in public/assets/background/), drawn behind the tile layers: it repeats sideways and scrolls at its factor; drift: px per second (off under reduced motion). */
+export type BackdropDef = ParallaxLayer & { image: string; drift?: number };
 
 export interface WorldDef {
   tileSize: number;
@@ -50,10 +46,14 @@ export interface WorldDef {
   spawnCol: number;
   /** speed: world px per second (4 tiles/s); sprintFactor: speed (and walk animation, footstep) multiplier while sprinting. */
   player: { speed: number; sprintFactor: number };
+  /** The world's last `tiles` fade into black; the player can walk `walkable` tiles into the fade. */
+  endFade: { tiles: number; walkable: number };
   /** Our own 16px tilesets (one row of frames), by id: image path under public/. */
   sheets: Record<string, string>;
   legend: Record<string, LegendEntry>;
   backdrop: BackdropDef[];
+  /** Our sun and moon images (they cross the sky by the time of day: src/data/sky.ts). */
+  sky: { sun: string; moon: string };
   layers: LayerDef[];
   props: PortalDef[];
 }

@@ -43,6 +43,32 @@
   pointer-events: auto;
 }
 
+/* Lapis and Lore button with the clock under it on phones (so the icon bar keeps the first row), beside it
+   from 40rem up. The clock itself takes no clicks. */
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.hud-left .clock {
+  min-height: auto;
+  font-size: var(--text-base);
+}
+
+@media (min-width: 40rem) {
+  .hud-left {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .hud-left .clock {
+    min-height: var(--touch-target);
+  }
+}
+
 .hud-button {
   gap: var(--space-2);
   font-size: var(--text-sm);
@@ -90,7 +116,7 @@
 }
 
 /* Sprint: a toggle (aria-pressed), wider for its word. */
-.sprint-toggle {
+.touch-button.sprint-toggle {
   width: auto;
   padding-inline: var(--space-3);
   font-size: var(--text-sm);

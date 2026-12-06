@@ -62,8 +62,12 @@
           <!-- h1 of the world view: the select screen (and its h1) is hidden by now -->
           <h1 id="hud-title" class="sr-only" tabindex="-1">Craftside World</h1>
           <div class="hud-top">
-            <!-- Keyboard and screen-reader route to the portal, from anywhere in the world -->
-            <button id="enter-portal" type="button" class="mc-button hud-button">Lapis and Lore</button>
+            <div class="hud-left">
+              <!-- Keyboard and screen-reader route to the portal, from anywhere in the world -->
+              <button id="enter-portal" type="button" class="mc-button hud-button">Lapis and Lore</button>
+              <!-- The world's clock (Philippine time; the sky follows it), set in main.ts. Not a live region. -->
+              <p class="clock world-clock"><time id="world-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
+            </div>
             <div class="icon-bar">
               <button id="world-menu" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H7v4H5V5H3v3H1V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg></button>
               <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>
@@ -107,7 +111,7 @@
             <span class="title-sparkles" aria-hidden="true"></span>
           </h1>
           <!-- The island's clock (Philippine time), set in main.ts; its light follows it. Not a live region: no announcement every minute. -->
-          <p class="island-clock"><time id="island-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
+          <p class="clock island-clock"><time id="island-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
           <div class="island-actions icon-bar">
             <button id="portal-back" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H7v4H5V5H3v3H1V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg></button>
             <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>

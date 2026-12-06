@@ -19,6 +19,22 @@ export interface GameState {
   muted: boolean;
   layers: { id: string; scroll: number; offset: number }[];
   backdrop: { id: string; loaded: boolean; tileX: number | null }[];
+  /** The 2D sky by the clock (Philippine time, or ?time=HH:MM): x is in view px, y in world px. null while loading. */
+  sky: {
+    phase: 'night' | 'dawn' | 'day' | 'dusk';
+    minutes: number;
+    /** Gradient color at the top, '#rrggbb'. */
+    top: string;
+    /** Star opacity, 0..1. */
+    stars: number;
+    sun: { visible: boolean; x: number; y: number };
+    moon: { visible: boolean; x: number; y: number };
+    /** Lantern glow strength, 0..1. */
+    lanterns: number;
+  } | null;
+  /** The world's end fades into black from fadeStartX; the player stops at walkLimitX (world px). null while loading. */
+  fadeStartX: number | null;
+  walkLimitX: number | null;
   portalX: number;
   portalNear: boolean;
   portalState: 'idle' | 'entering' | 'away';

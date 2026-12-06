@@ -7,6 +7,7 @@ export const backdropKey = (id: string) => `backdrop:${id}`;
 export const sheetKey = (id: string) => `sheet:${id}`;
 export const portalFrameKey = (id: string) => `portal-frame:${id}`;
 export const portalSwirlKey = (id: string) => `portal-swirl:${id}`;
+export const skyBodyKey = (id: 'sun' | 'moon') => `sky:${id}`;
 export const GLOW_TEXTURE = 'glow';
 export const SPARK_TEXTURE = 'spark';
 
@@ -19,9 +20,11 @@ export function trackLoadErrors(scene: Phaser.Scene, state: TextureLoadState): v
   scene.load.on('loaderror', (file: Phaser.Loader.File) => state.missing.add(file.key));
 }
 
-/** Queues our own art (committed; the 2D world uses no Minecraft textures): backdrop, tilesets, portal. */
+/** Queues our own art (committed; the 2D world uses no Minecraft textures): backdrop, sun and moon, tilesets, portal. */
 export function preloadWorldArt(scene: Phaser.Scene, world: WorldDef): void {
   for (const b of world.backdrop) scene.load.image(backdropKey(b.id), asset(b.image));
+  scene.load.image(skyBodyKey('sun'), asset(world.sky.sun));
+  scene.load.image(skyBodyKey('moon'), asset(world.sky.moon));
   const size = world.tileSize;
   for (const [id, image] of Object.entries(world.sheets)) {
     scene.load.spritesheet(sheetKey(id), asset(image), { frameWidth: size, frameHeight: size });
@@ -32,12 +35,19 @@ export function preloadWorldArt(scene: Phaser.Scene, world: WorldDef): void {
   }
 }
 
-function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number) {
+/** A canvas texture for drawing pixel art into (no smoothing). */
+export function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number) {
   const tex = scene.textures.createCanvas(key, w, h);
   if (!tex) throw new Error(`Could not create texture ${key}`);
   tex.context.imageSmoothingEnabled = false;
   return tex;
 }
+
+/** 4x4 ordered-dither thresholds (0..15): pixel-art gradients without smooth blending. */
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** The dither threshold at a pixel, in 0..1: a value v in 0..levels steps up where its fraction is above it. */
+export const ditherAt = (x: number, y: number): number => (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 
 function drawTile(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, entry: LegendEntry, x: number, y: number, ts: number) {
   const frame = scene.textures.getFrame(sheetKey(entry.sheet), entry.frame);

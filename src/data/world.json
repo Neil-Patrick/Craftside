@@ -1,9 +1,12 @@
 {
-  "$comment": "Outdoor side view. backdrop: our own painted images, drawn far to near behind the tile layers (480x160, ground line at y=112): fixed ones stay put sideways (viewX: share of the view width, centerY: in world px); the others repeat sideways and scroll at their scroll factor; drift: px per second (off under reduced motion). sheets: our own 16px tilesets (ground.png is drawn by scripts/make-ground.mjs). layers: tile grids, one character per 16px tile using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: { sheet, frame } (one of our tiles). The main layer sets the world size; the player walks on top of floorRow. Props: the portal's opening (col, row = its top-left tile); frame: our archway image, one tile larger on every side; swirl: one row of frames the size of the opening.",
+  "$comment": "Outdoor side view. backdrop: our own painted images, drawn far to near behind the tile layers (480x160, ground line at y=112); they repeat sideways and scroll at their scroll factor; drift: px per second (off under reduced motion). The sky behind them (gradient, stars, the sun and moon on their arc, tints by the time of day) is drawn from src/data/sky.ts; sky: our sun and moon images. sheets: our own 16px tilesets (ground.png is drawn by scripts/make-ground.mjs). layers: tile grids, one character per 16px tile using legend; '.' is empty. scroll: 1 moves with the player, below 1 is farther away, above 1 nearer. Legend entries: { sheet, frame } (one of our tiles). The main layer sets the world size; the player walks on top of floorRow. endFade: the last tiles of the world fade into black (and the player stops partway into them). deco: lanterns and such behind the player. Props: the portal's opening (col, row = its top-left tile); frame: our archway image, one tile larger on every side; swirl: one row of frames the size of the opening.",
   "tileSize": 16,
   "floorRow": 7,
   "spawnCol": 3,
-  "player": { "speed": 64, "sprintFactor": 1.4 },
+  "player": {
+    "speed": 64,
+    "sprintFactor": 1.4
+  },
   "sheets": {
     "ground": "assets/world/ground.png"
   },
@@ -31,21 +34,33 @@
     "f": {
       "sheet": "ground",
       "frame": 5
+    },
+    "[": {
+      "sheet": "ground",
+      "frame": 6
+    },
+    "=": {
+      "sheet": "ground",
+      "frame": 7
+    },
+    "]": {
+      "sheet": "ground",
+      "frame": 8
+    },
+    "#": {
+      "sheet": "ground",
+      "frame": 9
+    },
+    "|": {
+      "sheet": "ground",
+      "frame": 10
+    },
+    "o": {
+      "sheet": "ground",
+      "frame": 11
     }
   },
   "backdrop": [
-    {
-      "id": "sky",
-      "image": "assets/background/bg-sky.png",
-      "fixed": true
-    },
-    {
-      "id": "sun",
-      "image": "assets/background/bg-sun.png",
-      "fixed": true,
-      "viewX": 0.67,
-      "centerY": 80
-    },
     {
       "id": "clouds",
       "image": "assets/background/bg-clouds.png",
@@ -68,20 +83,39 @@
       "scroll": 0.6
     }
   ],
+  "sky": {
+    "sun": "assets/background/bg-sun.png",
+    "moon": "assets/background/bg-moon.png"
+  },
   "layers": [
+    {
+      "id": "deco",
+      "scroll": 1,
+      "tiles": [
+        ".........................",
+        ".........................",
+        ".........................",
+        ".........................",
+        ".........................",
+        ".o...o...................",
+        ".|...|...................",
+        ".........................",
+        "........................."
+      ]
+    },
     {
       "id": "main",
       "scroll": 1,
       "tiles": [
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "................................................",
-        "GgGGggHggggGGHGGgHHgHGGgGGgGgggHgggGGgHHgGHgHgGH",
-        "edeeddefedddefffddddeedfeeeddddffddfeefedfefdedf"
+        ".........................",
+        ".........................",
+        ".........................",
+        ".........................",
+        ".........................",
+        ".........................",
+        ".........................",
+        "G[===]HggggGGHGGgHHgHGGgG",
+        "e#####efedddefffddddeedfe"
       ]
     }
   ],
@@ -97,5 +131,9 @@
       "frame": "assets/portal/portal-frame.png",
       "swirl": "assets/portal/portal-swirl.png"
     }
-  ]
+  ],
+  "endFade": {
+    "tiles": 6,
+    "walkable": 2
+  }
 }

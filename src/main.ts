@@ -15,6 +15,7 @@ import './motion'; // marks <html data-motion> for the CSS before anything is sh
 import { ISLAND_DESCRIPTION } from './content/island';
 import type { DayPhase } from './data/island';
 import { getSetting, setSetting } from './settings';
+import { clockMinutes, formatClock } from './time';
 import { mountTouchControls, syncSprintButtons } from './ui/controls';
 import { mountIslandHud } from './ui/island-hud';
 import { cssDuration, must } from './ui/dom';
@@ -89,9 +90,8 @@ let chosen: CharacterDef | null = null; // walks around the island
 let visit = 0; // a return before loading finished must not leave a late island behind
 
 /** The island's clock and its view's description (which changes with the time of day). */
-async function showIslandTime({ minutes, phase }: { minutes: number; phase: DayPhase }): Promise<void> {
-  const { formatIslandTime } = await import('./world3d/time-of-day');
-  const time = formatIslandTime(minutes);
+function showIslandTime({ minutes, phase }: { minutes: number; phase: DayPhase }): void {
+  const time = formatClock(minutes);
   islandTime.dateTime = time.datetime;
   islandTime.textContent = time.text;
   islandView.setAttribute('aria-label', ISLAND_DESCRIPTION[phase]);
@@ -313,6 +313,21 @@ must('#world-menu').addEventListener('click', goToMenu);
 mountTouchControls(hud);
 mountTouchControls(portalScreen);
 mountCharacterSelect(selectScreen, (character) => void play(character, afterSelect));
+
+// The 2D world's clock (Philippine time, like the island's; the sky follows it in the game). Checked every
+// few seconds, written only when the minute changes.
+const worldTime = must<HTMLTimeElement>('#world-time');
+let shownMinute = -1;
+function tickWorldClock(): void {
+  const minutes = clockMinutes();
+  if (minutes === shownMinute) return;
+  shownMinute = minutes;
+  const time = formatClock(minutes);
+  worldTime.dateTime = time.datetime;
+  worldTime.textContent = time.text;
+}
+tickWorldClock();
+window.setInterval(tickWorldClock, 5000);
 
 // The title screen's backdrop: the world, loading right away behind it.
 loadGame().catch((err) => console.error(err));

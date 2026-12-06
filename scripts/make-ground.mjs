@@ -30,6 +30,18 @@ const P = {
   dirtDark: '#6c4226',
   dirtDeep: '#4f2f1c',
   pebble: '#c2a27a',
+  // Spawn platform: polished stone bricks, a cool grey that stands apart from grass and dirt.
+  stoneLight: '#c9c6d3',
+  stone: '#a19eae',
+  stoneMid: '#878494',
+  stoneDark: '#6b6878',
+  mortar: '#4a4756',
+  // Lantern posts: dark iron, warm light.
+  iron: '#2e2b36',
+  ironLight: '#55505f',
+  flame: '#ffd76a',
+  flameHot: '#fff4c2',
+  glass: '#ffb347',
 };
 
 /** Small seeded random source (mulberry32). */
@@ -84,6 +96,64 @@ function grassTop(c, ox) {
   }
 }
 
+/**
+ * Stone bricks (two courses of 8px bricks, the upper course offset by half a brick), with a polished top
+ * edge when `top`; `edge` darkens the left or right side so the platform has clear ends.
+ */
+function stoneBricks(c, ox, { top = false, edge = null, dark = false } = {}) {
+  const base = dark ? P.stoneMid : P.stone;
+  c.rect(ox, 0, T, T, base);
+  for (let course = 0; course < 2; course++) {
+    const y0 = course * 8;
+    const shift = course === 0 ? 4 : 0;
+    // mortar line under the course and between bricks
+    c.rect(ox, y0 + 7, T, 1, P.mortar);
+    for (let x = shift; x < T; x += 8) c.rect(ox + x, y0, 1, 7, P.mortar);
+    // each brick: light top-left rim, dark bottom-right rim, a little speckle
+    for (let bx = shift - 8; bx < T; bx += 8) {
+      for (let x = Math.max(0, bx + 1); x < Math.min(T, bx + 8); x++) {
+        c.set(ox + x, y0, dark ? P.stone : P.stoneLight);
+        c.set(ox + x, y0 + 6, P.stoneDark);
+      }
+      for (let i = 0; i < 2; i++) {
+        const x = bx + 2 + Math.floor(rnd() * 5);
+        if (x > 0 && x < T) c.set(ox + x, y0 + 2 + Math.floor(rnd() * 3), chance(0.5) ? P.stoneMid : P.stoneLight);
+      }
+    }
+  }
+  if (top) {
+    // a polished slab edge to stand on
+    c.rect(ox, 0, T, 1, P.stoneLight);
+    c.rect(ox, 1, T, 1, P.stone);
+    c.rect(ox, 2, T, 1, P.mortar);
+  }
+  if (edge === 'left') c.rect(ox, 0, 1, T, P.mortar);
+  if (edge === 'right') c.rect(ox + T - 1, 0, 1, T, P.mortar);
+}
+
+/** Lantern post, bottom tile: an iron pole on a small stone foot (transparent around it). */
+function lanternPost(c, ox) {
+  c.rect(ox + 7, 0, 2, 13, P.iron);
+  c.rect(ox + 7, 0, 1, 13, P.ironLight);
+  c.rect(ox + 5, 13, 6, 1, P.stoneLight);
+  c.rect(ox + 4, 14, 8, 2, P.stone);
+  c.rect(ox + 4, 15, 8, 1, P.stoneDark);
+}
+
+/** Lantern post, top tile: a hanging iron lantern with a warm flame (transparent around it). */
+function lanternTop(c, ox) {
+  c.rect(ox + 7, 13, 2, 3, P.iron); // the pole continues
+  c.rect(ox + 5, 2, 6, 1, P.iron); // roof
+  c.rect(ox + 6, 1, 4, 1, P.iron);
+  c.rect(ox + 7, 0, 2, 1, P.ironLight);
+  c.rect(ox + 4, 3, 8, 9, P.iron); // cage
+  c.rect(ox + 5, 4, 6, 7, P.glass);
+  c.rect(ox + 6, 5, 4, 5, P.flame);
+  c.rect(ox + 7, 6, 2, 3, P.flameHot);
+  c.rect(ox + 7, 3, 2, 9, P.iron); // the cage's middle bar in front of the flame
+  c.rect(ox + 5, 12, 6, 1, P.iron);
+}
+
 const FRAMES = [
   ['grass top 1', (c, ox) => grassTop(c, ox)], // 0
   ['grass top 2', (c, ox) => grassTop(c, ox)], // 1
@@ -91,6 +161,13 @@ const FRAMES = [
   ['dirt 1', (c, ox) => dirt(c, ox)], // 3
   ['dirt 2', (c, ox) => dirt(c, ox)], // 4
   ['dirt 3', (c, ox) => dirt(c, ox)], // 5
+  // Spawn platform (appended: the frames above keep their seeded look)
+  ['stone top left', (c, ox) => stoneBricks(c, ox, { top: true, edge: 'left' })], // 6
+  ['stone top', (c, ox) => stoneBricks(c, ox, { top: true })], // 7
+  ['stone top right', (c, ox) => stoneBricks(c, ox, { top: true, edge: 'right' })], // 8
+  ['stone foundation', (c, ox) => stoneBricks(c, ox, { dark: true })], // 9
+  ['lantern post', (c, ox) => lanternPost(c, ox)], // 10
+  ['lantern', (c, ox) => lanternTop(c, ox)], // 11
 ];
 
 const sheet = createCanvas(T * FRAMES.length, T);

@@ -9,7 +9,7 @@ test.describe('world', () => {
     await enterWorld(page);
     const s = await state(page);
     expect(s.missingTextures).toEqual([]);
-    expect(s.backdrop.map((b) => b.id)).toEqual(['sky', 'sun', 'clouds', 'mountains-far', 'mountain', 'hills']);
+    expect(s.backdrop.map((b) => b.id)).toEqual(['clouds', 'mountains-far', 'mountain', 'hills']);
     expect(s.backdrop.every((b) => b.loaded)).toBe(true);
     expect(s.soundsMissing).toBe(0);
     expect(s.anim).toBe('builder-f-idle');
@@ -24,7 +24,7 @@ test.describe('world', () => {
     await enterWorld(page);
     const s = await state(page);
     const scroll = Object.fromEntries(s.layers.map((l) => [l.id, l.scroll]));
-    expect(scroll).toEqual({ clouds: 0.1, 'mountains-far': 0.2, mountain: 0.35, hills: 0.6, main: 1 });
+    expect(scroll).toEqual({ clouds: 0.1, 'mountains-far': 0.2, mountain: 0.35, hills: 0.6, deco: 1, main: 1 });
     await page.keyboard.down('d');
     await expect.poll(async () => (await state(page)).scrollX, { timeout: 5_000 }).toBeGreaterThan(40);
     await page.keyboard.up('d');
@@ -80,13 +80,21 @@ test.describe('world', () => {
     await page.screenshot({ path: 'test-results/screenshots/world-walk-left.png' });
   });
 
-  test('the player stops at the edge of the world', async ({ page }, testInfo) => {
+  test('the player stops at the edges of the world', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await page.keyboard.down('a');
     await page.waitForTimeout(2500);
     await page.keyboard.up('a');
     expect((await state(page)).playerX).toBe(8); // half the 16px sprite from the left edge
+
+    // On the right the world fades into black; the player stops a little way into the fade (see e2e/sky.spec.ts).
+    await page.keyboard.down('d');
+    await expect.poll(async () => (await state(page)).playerX, { timeout: 15_000 }).toBe((await state(page)).walkLimitX);
+    await page.waitForTimeout(300);
+    await page.keyboard.up('d');
+    const s = await state(page);
+    expect(s.playerX).toBe(s.walkLimitX);
   });
 
   test('the help button opens the Outside guide; desktop shows no touch buttons', async ({ page }, testInfo) => {

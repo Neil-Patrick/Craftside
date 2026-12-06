@@ -7,9 +7,11 @@ import { virtualInput } from '../input-state';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
 import { getSetting, onSettingChange } from '../settings';
 import { asset, cssVar } from '../ui/dom';
+import { EndFade } from './end-fade';
 import { Parallax } from './parallax';
 import { Player } from './player';
 import { Portal } from './portal';
+import { Sky } from './sky';
 import { Sounds } from './sounds';
 import {
   backdropKey,
@@ -34,13 +36,19 @@ const CAMERA_LERP = 0.15;
 /** Behind the title screen: the camera pans this fast (px/s), back and forth across the world. */
 const MENU_PAN_SPEED = 6;
 const STEP_INTERVAL_MS = 320; // one footstep sound per this much walking
-/** Backdrop images far behind (in their listed order), the main layer behind the player (depth 10), front in front. */
+/**
+ * The sky farthest back, then the backdrop images (in their listed order), the main layer behind the player
+ * (depth 10), front in front; the lantern glow between the ground and the player; the end fade over all.
+ */
+const SKY_DEPTH = -110;
 const BACKDROP_DEPTH = -100;
 const LAYER_DEPTH: Record<string, number> = { main: 0, front: 20 };
+const LANTERN_GLOW_DEPTH = 5;
+const END_FADE_DEPTH = 1000;
 
 interface Backdrop {
   def: BackdropDef;
-  obj: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image;
+  obj: Phaser.GameObjects.TileSprite;
 }
 
 export class WorldScene extends Phaser.Scene {
@@ -53,8 +61,9 @@ export class WorldScene extends Phaser.Scene {
   private panDir = 1;
   private portal?: Portal;
   private readonly backdrop: Backdrop[] = [];
-  /** Above the world on tall screens: the sky image's top color, so the sky has no edge. */
-  private skyAbove?: Phaser.GameObjects.Rectangle;
+  /** Set in create (debugState can be read while the scene still loads). */
+  private sky?: Sky;
+  private endFade?: EndFade;
   private keys?: MoveKeys;
   private stepTimer = 0;
 
@@ -85,10 +94,14 @@ export class WorldScene extends Phaser.Scene {
 
     this.createBackdrop();
     this.cameras.main.setBackgroundColor(cssVar('--color-underground')); // below the world on tall screens
+    const tinted = new Map<string, Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image>(this.backdrop.map((b) => [b.def.id, b.obj]));
     for (const layer of WORLD.layers) {
       const img = this.add.image(0, 0, layerKey(layer.id)).setOrigin(0, 0).setDepth(LAYER_DEPTH[layer.id] ?? 0);
       this.parallax.add(img, layer);
+      tinted.set(layer.id, img);
     }
+    this.sky = new Sky(this, WORLD, worldSize(WORLD).height, SKY_DEPTH, tinted, LANTERN_GLOW_DEPTH);
+    this.endFade = new EndFade(this, WORLD, END_FADE_DEPTH);
 
     const play = (name: Parameters<Sounds['play']>[0]) => this.sounds.play(name);
     const portalDef = WORLD.props.find((p) => p.type === 'portal');
@@ -162,8 +175,9 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     if (character) {
       const ts = WORLD.tileSize;
-      // Keep the player's 16px-wide sprite inside the world's edges.
-      this.player = new Player(this, character, WORLD.spawnCol * ts + ts / 2, WORLD.floorRow * ts, 8, worldSize(WORLD).width - 8);
+      // Keep the player's 16px-wide sprite inside the world's left edge; on the right they stop partway into the fade.
+      const maxX = this.endFade?.walkLimitX ?? worldSize(WORLD).width - 8;
+      this.player = new Player(this, character, WORLD.spawnCol * ts + ts / 2, WORLD.floorRow * ts, 8, maxX);
       this.followPlayer();
       cam.centerOn(this.player.sprite.x, cam.midPoint.y);
     } else {
@@ -186,63 +200,40 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Painted background, far to near. Fixed images stay put sideways but move vertically with the world
-   * (scroll factor 0, 1), so they keep their place on the horizon on tall screens. The others repeat
-   * sideways (TileSprites, top at y = 0, as tall as the world) and scroll through the parallax.
+   * Painted background, far to near: each repeats sideways (a TileSprite, top at y = 0, as tall as the world)
+   * and scrolls through the parallax. The sky behind it is drawn by Sky.
    */
   private createBackdrop(): void {
     const { height } = worldSize(WORLD);
     WORLD.backdrop.forEach((def, i) => {
-      const depth = BACKDROP_DEPTH + i;
-      const key = backdropKey(def.id);
-      let obj: Backdrop['obj'];
-      if (def.fixed && def.viewX !== undefined) {
-        obj = this.add.image(0, def.centerY ?? height / 2, key).setScrollFactor(0, 1);
-      } else {
-        obj = this.add.tileSprite(0, 0, 1, height, key).setOrigin(0, 0);
-        if (def.fixed) obj.setScrollFactor(0, 1);
-        else this.parallax.add(obj, def);
-      }
-      this.backdrop.push({ def, obj: obj.setDepth(depth) });
+      const obj = this.add.tileSprite(0, 0, 1, height, backdropKey(def.id)).setOrigin(0, 0).setDepth(BACKDROP_DEPTH + i);
+      this.parallax.add(obj, def);
+      this.backdrop.push({ def, obj });
     });
-    const sky = WORLD.backdrop[0];
-    if (sky?.fixed && this.textures.exists(backdropKey(sky.id))) {
-      const top = this.textures.getPixel(0, 0, backdropKey(sky.id));
-      if (top) {
-        this.skyAbove = this.add
-          .rectangle(0, 0, 1, 1, top.color)
-          .setOrigin(0, 1)
-          .setScrollFactor(0, 1)
-          .setDepth(BACKDROP_DEPTH - 1);
-      }
-    }
   }
 
-  /** Sizes the backdrop to the view (called on resize): fixed ones fill it, repeating ones cover every scroll position. */
-  private fitBackdrop(): void {
+  /** Sizes the sky, backdrop and end fade to the view (called on resize); `top`: the camera bounds' top. */
+  private fitBackdrop(top: number): void {
     const cam = this.cameras.main;
     const { width, height } = worldSize(WORLD);
-    for (const { def, obj } of this.backdrop) {
-      if (obj instanceof Phaser.GameObjects.Image) {
-        obj.x = Math.round(cam.width * (def.fixed ? (def.viewX ?? 0.5) : 0.5));
-      } else if (def.fixed) {
-        obj.setSize(cam.width, height);
-      } else {
-        // One view to the left and right of the world: enough at any zoom, parallax factor or centering.
-        obj.setSize(width + 2 * cam.width, height);
-        obj.tilePositionX = -cam.width; // keeps the pattern anchored to world x = 0
-        this.parallax.setBaseX(obj, -cam.width);
-      }
+    for (const { obj } of this.backdrop) {
+      // One view to the left and right of the world: enough at any zoom, parallax factor or centering.
+      obj.setSize(width + 2 * cam.width, height);
+      obj.tilePositionX = -cam.width; // keeps the pattern anchored to world x = 0
+      this.parallax.setBaseX(obj, -cam.width);
     }
-    this.skyAbove?.setSize(cam.width, Math.max(0, cam.height));
+    this.sky?.layout(cam.width, top);
+    this.endFade?.fit(top, height, cam.width);
   }
 
-  update(_time: number, delta: number): void {
-    if (!prefersReducedMotion()) {
+  update(time: number, delta: number): void {
+    const reduced = prefersReducedMotion();
+    if (!reduced) {
       for (const { def, obj } of this.backdrop) {
-        if (!def.fixed && def.drift && obj instanceof Phaser.GameObjects.TileSprite) obj.tilePositionX += (def.drift * delta) / 1000;
+        if (def.drift) obj.tilePositionX += (def.drift * delta) / 1000;
       }
     }
+    this.sky?.update(time, delta, reduced);
     if (!this.player) {
       this.pan(delta);
       return;
@@ -288,7 +279,7 @@ export class WorldScene extends Phaser.Scene {
     // Taller screens get more sky, never more ground: the world sits on the bottom edge.
     const top = -extraY;
     cam.setBounds(left, top, width + extraX, height + extraY);
-    this.fitBackdrop();
+    this.fitBackdrop(top);
     this.parallax.update(left, prefersReducedMotion());
   }
 
@@ -309,8 +300,11 @@ export class WorldScene extends Phaser.Scene {
       backdrop: this.backdrop.map(({ def, obj }) => ({
         id: def.id,
         loaded: obj.texture.key !== '__MISSING',
-        tileX: obj instanceof Phaser.GameObjects.TileSprite ? obj.tilePositionX : null,
+        tileX: obj.tilePositionX,
       })),
+      sky: this.sky?.debugState() ?? null,
+      fadeStartX: this.endFade?.startX ?? null,
+      walkLimitX: this.endFade?.walkLimitX ?? null,
       zoom: this.scale.zoom,
       cameraLerp: this.cameras.main.lerp.x,
       scrollX: this.cameras.main.scrollX,

@@ -35,30 +35,11 @@
   touch-action: none;
 }
 
-/* Clock, top left: straight on the view (outlined text, no panel). */
+/* Clock, top left (text styles shared with the 2D world's clock: panels.css). */
 .island-clock {
   position: absolute;
   top: max(var(--space-3), env(safe-area-inset-top));
   left: max(var(--space-4), env(safe-area-inset-left));
-  margin: 0;
-  min-height: var(--touch-target);
-  display: flex;
-  align-items: center;
-  gap: 0.5ch;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  color: var(--color-prompt-text);
-  text-shadow: var(--text-outline);
-  pointer-events: none;
-}
-
-.island-clock abbr {
-  text-decoration: none;
-}
-
-/* Empty until the island's clock is read (while loading). */
-.island-clock:has(time:empty) {
-  display: none;
 }
 
 /* Title: a screen-reader heading, shown for a moment as the "Lapis and Lore" title card after the island loads.
@@ -162,8 +143,8 @@
   grid-area: 3 / 2;
 }
 
-/* Sprint: a toggle above Jump. */
-.island-sprint {
+/* Sprint: a toggle above Jump, as wide as it (the .touch-button prefix outweighs the 2D toggle in hud.css). */
+.touch-button.island-sprint {
   position: absolute;
   right: max(var(--space-4), env(safe-area-inset-right));
   bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--touch-control-size) * 1.5 + var(--space-2));
