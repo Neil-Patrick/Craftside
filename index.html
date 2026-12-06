@@ -82,7 +82,7 @@
             id="island-view"
             class="island-view"
             role="img"
-            aria-label="Your character on a floating island at night: an enchanting table with a floating book, surrounded by bookshelves, cherry trees, candles, amethyst and a Nether portal."
+            aria-label="Your character on a floating island at night under the moon: an enchanting table with a floating book, surrounded by bookshelves, cherry trees, candles, amethyst and a Nether portal."
           ></div>
           <div class="island-top">
             <div class="island-info">
@@ -92,7 +92,14 @@
                 <span class="hint-touch">Walk with the arrow pad, jump with Jump. Drag to look around, pinch to zoom.</span>
               </p>
             </div>
-            <button id="portal-back" type="button" class="mc-button">Back through the portal</button>
+            <div class="island-actions">
+              <button id="portal-back" type="button" class="mc-button">Back through the portal</button>
+              <button id="island-sound" type="button" class="mc-button sound-toggle" aria-pressed="true">
+                <svg class="icon-sound-on" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5.5 2.5q1 1.5 0 3M6.5 1.5q2 2.5 0 5" stroke="currentColor" stroke-width="0.8" fill="none" /></svg>
+                <svg class="icon-sound-off" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5 2.5l2.5 3M7.5 2.5L5 5.5" stroke="currentColor" stroke-width="0.9" fill="none" /></svg>
+                Sound
+              </button>
+            </div>
           </div>
           <div class="island-dpad" role="group" aria-label="Walk">
             <button type="button" class="mc-button touch-button dpad-forward" data-move="forward" aria-label="Walk forward">

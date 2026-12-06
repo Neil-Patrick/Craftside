@@ -60,6 +60,8 @@ test.describe('island', () => {
     expect(s.lights).toBeLessThanOrEqual(10); // each point light costs on every pixel
     expect(s.shadows).toBe(true); // moon shadows on desktop
     expect(s.blocks).toBeGreaterThan(1000);
+    expect(s.sounds.missing).toBe(0);
+    expect(s.silhouette).toBe(true);
     expect(s.character.animation).toBe('Idle');
     expect(onSurface(s.character.y)).toBe(true);
     expect(s.character.airborne).toBe(false);
@@ -131,24 +133,83 @@ test.describe('island', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the book opens and faces the character near the table, closes away from it; runes fly, decor floats', async ({ page }, testInfo) => {
+  test('the book opens near the table and runes fly into it only then; it closes away from it; decor floats', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
     await enterWorld(page);
     await openIsland(page);
     let s = await island(page);
     expect(s.book).toEqual({ near: false, open: 0 }); // closed while nobody is near
-    expect(s.glyphsFlying).toBe(true);
+    expect(s.glyphsFlying).toBe(0); // no runes while it is closed
     expect(s.floating).toBeGreaterThan(50); // candles, end rods and glass panes, each its own piece
 
     await teleport(page, ...BY_THE_TABLE);
     await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);
     expect((await island(page)).book?.near).toBe(true);
+    await expect.poll(async () => (await island(page)).glyphsFlying, GAME_TIME).toBeGreaterThan(0);
+    await expect.poll(async () => (await island(page)).sounds.played, GAME_TIME).toContain('bookOpen');
     await page.screenshot({ path: 'test-results/screenshots/island-book.png' });
 
     await teleport(page, s.character.x, s.character.y + 1, s.character.z); // back where it arrived
     await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(0);
     s = await island(page);
     expect(s.book?.near).toBe(false);
+    expect(s.sounds.played).toContain('bookClose');
+    // Runes in the air finish their trip into the book; no new ones start.
+    await expect.poll(async () => (await island(page)).glyphsFlying, { timeout: 60_000 }).toBe(0);
+  });
+
+  test('zoomed out, the camera keeps its distance behind blocks', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
+    test.setTimeout(240_000); // many frames of software WebGL at the widest view
+    await enterWorld(page);
+    await openIsland(page);
+    await teleport(page, ...BY_THE_TABLE); // inside the ring of pillars and shelves
+    await expect.poll(async () => (await island(page)).character.airborne, GAME_TIME).toBe(false);
+    await page.locator('#island-view canvas').focus();
+    for (let i = 0; i < 8; i++) await page.keyboard.press('-'); // 9 blocks / 1.2^6 is past the 26 limit
+    await expect.poll(async () => (await island(page)).cameraDistance).toBeCloseTo(26, 1);
+    // Turn around: pillars and leaves pass in front, the zoom stays.
+    const canvas = page.locator('#island-view canvas');
+    const box = (await canvas.boundingBox())!;
+    for (let k = 0; k < 3; k++) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 240, box.y + box.height / 2 - 60, { steps: 2 });
+      await page.mouse.up();
+      expect((await island(page)).cameraDistance).toBeCloseTo(26, 1);
+    }
+    await page.screenshot({ path: 'test-results/screenshots/island-far.png' });
+  });
+
+  test('lighting follows the island clock (?time overrides it)', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
+    await enterWorld(page, 'Female builder', 'time=12:00');
+    await openIsland(page);
+    expect((await island(page)).timeOfDay).toEqual({ minutes: 720, phase: 'day' });
+    await expect(page.locator('#island-view')).toHaveAttribute('aria-label', /in daylight/);
+    await page.screenshot({ path: 'test-results/screenshots/island-day.png' });
+
+    await enterWorld(page, 'Female builder', 'time=23:00');
+    await openIsland(page);
+    expect((await island(page)).timeOfDay).toEqual({ minutes: 1380, phase: 'night' });
+    await expect(page.locator('#island-view')).toHaveAttribute('aria-label', /at night/);
+  });
+
+  test('sounds: footsteps by surface, and the island sound toggle mutes the whole site', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    await enterWorld(page);
+    await openIsland(page);
+    await page.keyboard.down('w');
+    await expect.poll(async () => (await island(page)).sounds.played, GAME_TIME).toContain('grass'); // arrives on grass
+    await page.keyboard.up('w');
+
+    const toggle = page.locator('#island-sound');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sound-toggle')).toHaveAttribute('aria-pressed', 'false'); // one setting for both
+    await page.locator('#sound-toggle').click(); // leave sound on for other checks
   });
 
   test('Space jumps and lands; Space on a focused button presses the button instead', async ({ page }, testInfo) => {
@@ -190,7 +251,7 @@ test.describe('island', () => {
     const s = await island(page);
     expect(s.particles).toBe(0);
     expect(s.damping).toBe(false);
-    expect(s.glyphsFlying).toBe(false); // runes hold still
+    expect(s.glyphsFlying).toBe(0); // runes hold still
     // The book still opens near the table, at once.
     await teleport(page, ...BY_THE_TABLE);
     await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);

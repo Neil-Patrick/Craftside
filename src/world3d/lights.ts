@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ISLAND } from '../data/island';
+import type { Lighting } from './time-of-day';
 
 type Source = keyof typeof ISLAND.lights.groups.sources;
 
@@ -54,11 +55,8 @@ export function lightGroups(root: THREE.Object3D, flames: THREE.Object3D[]): { s
 const NO_SHADOW = /stained_glass|portal|glyph|flame|fx_book/;
 const noShadow = (name: string) => NO_SHADOW.test(name) || ISLAND.float.materials.test(name);
 
-/**
- * Moon shadows over the whole island: blocks and plants cast and receive (cut-out leaves cast leaf-shaped
- * shadows), the shadow camera is fitted around the island's bounds as seen from the moon.
- */
-function castMoonShadows(scene: THREE.Scene, root: THREE.Object3D, moon: THREE.DirectionalLight): void {
+/** Blocks and plants cast and receive shadows (cut-out leaves cast leaf-shaped ones); effects and glass do not. */
+function castShadows(root: THREE.Object3D, light: THREE.DirectionalLight): void {
   const S = ISLAND.shadows;
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -66,23 +64,23 @@ function castMoonShadows(scene: THREE.Scene, root: THREE.Object3D, moon: THREE.D
     obj.castShadow = on;
     obj.receiveShadow = on;
   });
-  const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere());
-  const toMoon = new THREE.Vector3(...ISLAND.lights.moon.position).normalize();
-  moon.position.copy(sphere.center).addScaledVector(toMoon, sphere.radius * 2);
-  moon.target.position.copy(sphere.center);
-  scene.add(moon.target);
-  moon.castShadow = true;
-  const cam = moon.shadow.camera;
-  Object.assign(cam, { left: -sphere.radius, right: sphere.radius, top: sphere.radius, bottom: -sphere.radius, near: 0.5, far: sphere.radius * 4 });
-  cam.updateProjectionMatrix();
-  moon.shadow.mapSize.set(S.mapSize, S.mapSize);
-  moon.shadow.bias = S.bias;
-  moon.shadow.normalBias = S.normalBias;
+  light.castShadow = true;
+  light.shadow.mapSize.set(S.mapSize, S.mapSize);
+  light.shadow.bias = S.bias;
+  light.shadow.normalBias = S.normalBias;
+}
+
+export interface IslandLights {
+  /** Number of lights in the scene. */
+  count: number;
+  /** Sets the sky, the sun or moon, the sky fill, the lamps' strength and bloom for a time of day. */
+  apply(lighting: Lighting, bloom: { strength: number }): void;
 }
 
 /**
- * Moon (the main light; casts shadows when `shadows`), night-sky fill, the table and portal lights, and a
- * capped number of point lights at light blocks. Returns the number of lights.
+ * The sun or moon (one directional light; casts shadows when `shadows`), a sky fill, the table and portal
+ * lights, and a capped number of point lights at light blocks. Their colors and strengths come from the
+ * time of day (apply).
  */
 export function addLights(
   scene: THREE.Scene,
@@ -90,26 +88,47 @@ export function addLights(
   at: { book?: THREE.Vector3; portal?: THREE.Vector3 },
   flames: THREE.Object3D[],
   shadows: boolean,
-): number {
+): IslandLights {
   const L = ISLAND.lights;
-  const moon = new THREE.DirectionalLight(L.moon.color, L.moon.intensity);
-  moon.position.set(...L.moon.position);
-  scene.add(moon, new THREE.HemisphereLight(L.ambient.sky, L.ambient.ground, L.ambient.intensity));
-  if (shadows) castMoonShadows(scene, root, moon);
-  let count = 2;
+  const main = new THREE.DirectionalLight();
+  const fill = new THREE.HemisphereLight();
+  scene.add(main, main.target, fill);
+  // The shadow camera covers the island's bounds from any direction (a sphere looks the same from all sides).
+  const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere());
+  main.target.position.copy(sphere.center);
+  if (shadows) {
+    castShadows(root, main);
+    const cam = main.shadow.camera;
+    Object.assign(cam, { left: -sphere.radius, right: sphere.radius, top: sphere.radius, bottom: -sphere.radius, near: 0.5, far: sphere.radius * 4 });
+    cam.updateProjectionMatrix();
+  }
 
+  const lamps: { light: THREE.PointLight; intensity: number }[] = [];
   const point = (color: string, intensity: number, distance: number, p: THREE.Vector3) => {
     const light = new THREE.PointLight(color, intensity, distance, 2);
     light.position.copy(p);
     scene.add(light);
-    count++;
+    lamps.push({ light, intensity });
   };
   if (at.book) point(L.table.color, L.table.intensity, L.table.distance, at.book.clone().setY(at.book.y + L.table.offsetY));
   if (at.portal) point(L.portal.color, L.portal.intensity, L.portal.distance, at.portal);
-
   for (const g of lightGroups(root, flames).slice(0, L.groups.max)) {
     const s = L.groups.sources[g.source];
     point(s.color, s.intensity, s.distance, g.position);
   }
-  return count;
+
+  return {
+    count: 2 + lamps.length,
+    apply(lighting, bloom) {
+      scene.background = lighting.sky;
+      main.color.copy(lighting.light.color);
+      main.intensity = lighting.light.intensity;
+      main.position.copy(sphere.center).addScaledVector(lighting.light.direction, sphere.radius * 2);
+      fill.color.copy(lighting.ambient.sky);
+      fill.groundColor.copy(lighting.ambient.ground);
+      fill.intensity = lighting.ambient.intensity;
+      for (const l of lamps) l.light.intensity = l.intensity * lighting.lamps;
+      bloom.strength = lighting.bloom;
+    },
+  };
 }

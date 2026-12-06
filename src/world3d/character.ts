@@ -51,6 +51,12 @@ export class Character {
   private reduced = false;
   private velocityY = 0;
   private grounded = true;
+  /** Highest point of the current jump or fall. */
+  private airTop = 0;
+  /** Blocks dropped in a landing this frame (0 when none): for the landing sound. */
+  landing = 0;
+  /** Walking on the ground this frame: for footsteps. */
+  stepping = false;
   private readonly forward = new THREE.Vector3();
   private readonly right = new THREE.Vector3();
   private readonly move = new THREE.Vector3();
@@ -114,6 +120,7 @@ export class Character {
     if (input.left) this.move.sub(this.right);
 
     const walking = this.move.lengthSq() > 0;
+    this.landing = 0;
     if (walking) {
       this.move.normalize().multiplyScalar(C.speed * dt);
       // One axis at a time, so the character slides along walls instead of sticking.
@@ -124,6 +131,7 @@ export class Character {
       this.facing += this.reduced ? turn : turn * Math.min(1, C.turnRate * dt);
     }
     this.fall(dt, input.jump);
+    this.stepping = walking && this.grounded;
     this.play(walking ? 'Walk' : 'Idle');
 
     // The model follows the feet: instantly sideways and in the air, eased up stairs.
@@ -154,9 +162,9 @@ export class Character {
     const { x, z } = this.position;
     // Search from a little above the feet: in the air the body may graze a ledge by fits()' 0.01 tolerance.
     const ground = groundUnder(this.grid, C.body, x, z, this.position.y + 0.05) ?? this.position.y;
-    if (this.grounded && ground < this.position.y - 1e-3) this.grounded = false; // walked off a ledge
+    if (this.grounded && ground < this.position.y - 1e-3) this.takeOff(); // walked off a ledge
     if (this.grounded && jump) {
-      this.grounded = false;
+      this.takeOff();
       this.velocityY = C.jumpSpeed;
     }
     if (this.grounded) return;
@@ -171,9 +179,16 @@ export class Character {
       this.position.y = ground;
       this.velocityY = 0;
       this.grounded = true;
+      this.landing = Math.max(1e-3, this.airTop - ground);
     } else {
       this.position.y = next;
+      this.airTop = Math.max(this.airTop, next);
     }
+  }
+
+  private takeOff(): void {
+    this.grounded = false;
+    this.airTop = this.position.y;
   }
 
   /** Puts the character's feet at a place (automated tests only), standing on whatever is below. */
@@ -181,7 +196,7 @@ export class Character {
     this.position.set(x, y, z);
     this.root.position.copy(this.position);
     this.velocityY = 0;
-    this.grounded = false; // lands on the first surface below
+    this.takeOff(); // lands on the first surface below
   }
 
   get airborne(): boolean {

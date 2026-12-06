@@ -9,6 +9,7 @@ import { emit, on } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
 import type { CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
+import { ISLAND_DESCRIPTION } from './content/island';
 import { isMuted, setMuted } from './sound-setting';
 import { mountTouchControls } from './ui/controls';
 import { cssVar, must } from './ui/dom';
@@ -27,15 +28,19 @@ const portalScreen = must('#portal-screen');
 const portalTitle = must('#portal-title');
 const islandView = must('#island-view');
 const islandStatus = must('#island-status');
-const soundToggle = must<HTMLButtonElement>('#sound-toggle');
-
-// Sound on/off (remembered on this device; the game listens to the setting).
-const showSound = () => soundToggle.setAttribute('aria-pressed', String(!isMuted()));
+// Sound on/off: one toggle in the 2D HUD, one on the island; remembered on this device (the 2D game and
+// the island listen to the setting).
+const soundToggles = [...document.querySelectorAll<HTMLButtonElement>('.sound-toggle')];
+const showSound = () => {
+  for (const b of soundToggles) b.setAttribute('aria-pressed', String(!isMuted()));
+};
 showSound();
-soundToggle.addEventListener('click', () => {
-  setMuted(!isMuted());
-  showSound();
-});
+for (const b of soundToggles) {
+  b.addEventListener('click', () => {
+    setMuted(!isMuted());
+    showSound();
+  });
+}
 
 // Ways to use the portal: E and clicking it (handled by the game), the prompt, and the HUD button.
 const use = (id: InteractableId) => emit('interact', { id });
@@ -80,6 +85,7 @@ async function openIsland(): Promise<void> {
       characterModel: chosen.model,
       input: virtualInput,
       onPortal: travelBack,
+      onPhase: (phase) => islandView.setAttribute('aria-label', ISLAND_DESCRIPTION[phase]),
       onProgress: (share) => {
         if (thisVisit === visit) islandStatus.textContent = `Opening the portal… ${Math.round(share * 100)}%`;
       },

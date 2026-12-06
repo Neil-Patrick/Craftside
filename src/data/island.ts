@@ -2,6 +2,42 @@
 // and everything the export does not carry (lights, bloom, particles, camera limits).
 // Names here must match node and material names in public/models/island.gltf.
 
+export type DayPhase = 'night' | 'dawn' | 'day' | 'dusk';
+
+export interface TimeKey {
+  /** Minutes since midnight, island time. */
+  at: number;
+  phase: DayPhase;
+  /** Scene background. */
+  sky: string;
+  /** The sun or moon: color, strength, and where it shines from (a direction; only its angle counts). */
+  light: { color: string; intensity: number; position: readonly [number, number, number] };
+  /** Sky and ground fill (hemisphere light). */
+  ambient: { sky: string; ground: string; intensity: number };
+  bloom: number;
+  /** Strength of the table, portal and light-block lights (1 = full, at night). */
+  lamps: number;
+}
+
+const MOON = [-22, 45, 18] as const;
+/** Moonlight (soft white, casts shadows) and a dim night-sky fill that keeps shadows readable. */
+const NIGHT = {
+  phase: 'night',
+  sky: '#0b0c22',
+  light: { color: '#c9d4ff', intensity: 2, position: MOON },
+  ambient: { sky: '#56628f', ground: '#1d1a2a', intensity: 1 },
+  bloom: 0.35,
+  lamps: 1,
+} as const;
+const DAY = {
+  phase: 'day',
+  sky: '#8ec5f0',
+  light: { color: '#fff4e0', intensity: 2.6, position: [0, 60, -12] },
+  ambient: { sky: '#b8d4f0', ground: '#4a4030', intensity: 1.6 },
+  bloom: 0.15,
+  lamps: 0.3,
+} as const;
+
 /** Material names, without the "minecraft_block-" prefix Blender adds. */
 export const ISLAND = {
   model: 'models/island.gltf',
@@ -86,21 +122,20 @@ export const ISLAND = {
     maxPolar: 0.48 * Math.PI,
     /** How fast the camera catches up with the character (per second); instant under reduced motion. */
     follow: 10,
-    /** Camera collision: checks along the view line in these steps; stops this far before a block, never nearer than collisionNear. */
-    collisionStep: 0.2,
-    collisionMargin: 0.35,
-    collisionNear: 0.8,
+    /**
+     * The camera keeps its distance even when blocks are in the way; the character then shows through them
+     * as a flat silhouette (drawn only where something is in front of it).
+     */
+    silhouette: { color: '#d9c4ff', opacity: 0.45 },
     /** + / -: zoom factor per press. (Turning is by dragging only.) */
     zoomStep: 1.2,
   },
 
   /**
-   * Night lighting: the moon is the main light (soft white, casts shadows), a dim night-sky fill, and the
-   * table, portal and light blocks as small colored accents. One preset, so a day/night cycle can add more.
+   * The table, portal and light blocks: small colored point lights. Their strength is scaled by the time of
+   * day (timeOfDay `lamps`). The sun or moon and the sky fill come from timeOfDay.
    */
   lights: {
-    moon: { color: '#c9d4ff', intensity: 2, position: [-22, 45, 18] },
-    ambient: { sky: '#56628f', ground: '#1d1a2a', intensity: 1 }, // keeps shadows readable, never pitch black
     table: { color: '#a77ce8', intensity: 8, distance: 7, offsetY: 0.6 },
     portal: { color: '#9a6ae0', intensity: 6, distance: 6 },
     /** Point lights at groups of light blocks. Each light costs on every pixel: keep this small. */
@@ -116,12 +151,53 @@ export const ISLAND = {
   },
 
   /**
-   * Moon shadows, on desktop only (phones and small screens skip them to stay smooth). The shadow camera
+   * Lighting follows the time of day in the Philippines (Asia/Manila, UTC+8, no daylight saving), blended
+   * between these keyframes (minutes since midnight). One directional light is the sun by day and the moon
+   * by night; it fades almost out at dawn and dusk while it swaps, so the jump in direction is not seen.
+   * Sunrise there is about 05:30-06:15 and sunset 17:30-18:30 through the year: approximate, not per date.
+   * `?time=HH:MM` in the URL overrides the clock (tests and previews).
+   */
+  timeOfDay: {
+    timeZone: 'Asia/Manila',
+    keys: [
+      { at: 0, ...NIGHT },
+      { at: 5 * 60, ...NIGHT },
+      { at: 5 * 60 + 35, phase: 'dawn', sky: '#2b2650', light: { color: '#9aa0d8', intensity: 0.2, position: MOON }, ambient: { sky: '#6a6496', ground: '#221d2e', intensity: 1.1 }, bloom: 0.3, lamps: 0.9 },
+      { at: 5 * 60 + 50, phase: 'dawn', sky: '#6a4a72', light: { color: '#ff9a6a', intensity: 0.1, position: [50, 3, -8] }, ambient: { sky: '#8f7aa6', ground: '#2a2230', intensity: 1.2 }, bloom: 0.28, lamps: 0.8 },
+      { at: 6 * 60 + 20, phase: 'dawn', sky: '#e8a98a', light: { color: '#ffb27a', intensity: 1.6, position: [45, 14, -8] }, ambient: { sky: '#c9a6b8', ground: '#3a2e2a', intensity: 1.4 }, bloom: 0.22, lamps: 0.55 },
+      { at: 7 * 60 + 15, ...DAY, light: { ...DAY.light, position: [25, 60, -12] } },
+      { at: 16 * 60 + 45, ...DAY, light: { ...DAY.light, position: [-25, 60, -12] } },
+      { at: 17 * 60 + 45, phase: 'dusk', sky: '#e88a5c', light: { color: '#ff9a5a', intensity: 1.6, position: [-45, 14, -8] }, ambient: { sky: '#b08aa8', ground: '#35262a', intensity: 1.4 }, bloom: 0.22, lamps: 0.55 },
+      { at: 18 * 60 + 10, phase: 'dusk', sky: '#5a3a64', light: { color: '#ff8a5a', intensity: 0.1, position: [-50, 3, -8] }, ambient: { sky: '#7a6496', ground: '#2a2030', intensity: 1.2 }, bloom: 0.28, lamps: 0.8 },
+      { at: 18 * 60 + 30, phase: 'dusk', sky: '#231f45', light: { color: '#9aa0d8', intensity: 0.2, position: MOON }, ambient: { sky: '#5f5a8e', ground: '#1f1b2c', intensity: 1.05 }, bloom: 0.32, lamps: 0.95 },
+      { at: 19 * 60 + 15, ...NIGHT },
+    ] as readonly TimeKey[],
+  },
+
+  /**
+   * Sounds on the island (Minecraft sounds from the player's own install: scripts/textures.json, never
+   * committed). Positional sounds fade out linearly to silence at maxDistance.
+   */
+  sounds: {
+    folder: 'assets/mc/sounds/',
+    /** Footsteps: one every `interval` seconds while walking; landing plays the step louder. */
+    step: { interval: 0.42, volume: 0.22, landVolume: 0.4, minFall: 0.6 },
+    /** The block under the feet (material name) picks the step sound; anything else sounds like stone. */
+    surfaces: { wood: /planks|_log|bookshelf/, grass: /grass|dirt|leaves|petals/ },
+    book: { volume: 0.6, refDistance: 2, maxDistance: 14 },
+    portal: { hum: 0.4, trigger: 0.5, refDistance: 2, maxDistance: 9 },
+    /** Every minDelay..maxDelay seconds, an amethyst chime or a candle crackle somewhere near its block. */
+    ambient: { minDelay: 3, maxDelay: 8, volume: 0.5, refDistance: 2, maxDistance: 12, voices: 4 },
+  },
+
+  /**
+   * Sun or moon shadows, on desktop only (phones and small screens skip them to stay smooth). The shadow camera
    * is fitted to the island's bounds; bias values keep blocks free of shadow stripes.
    */
   shadows: { mapSize: 2048, bias: -0.0004, normalBias: 0.03 },
 
-  bloom: { strength: 0.35, radius: 0.35, threshold: 0.9 },
+  /** Bloom strength comes from timeOfDay. */
+  bloom: { radius: 0.35, threshold: 0.9 },
 
   particles: {
     /** Amethyst sparkles: rise slowly from the amethyst blocks. */

@@ -5,9 +5,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ISLAND } from '../data/island';
+import { ISLAND, type DayPhase } from '../data/island';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
-import { asset, cssVar } from '../ui/dom';
+import { asset } from '../ui/dom';
 import { BlockGrid } from './blocks';
 import { Book } from './book';
 import { Character, type MoveInput } from './character';
@@ -15,6 +15,8 @@ import { Effects } from './effects';
 import { Floaters } from './float';
 import { addLights } from './lights';
 import { fixMaterials } from './materials';
+import { IslandSounds } from './sounds';
+import { islandMinutes, lightingAt } from './time-of-day';
 
 export interface IslandView {
   /** One key step: zoom (+1 = closer). */
@@ -31,11 +33,13 @@ interface Options {
   onProgress?: (share: number) => void;
   /** The character walked into the island's portal (called once). */
   onPortal?: () => void;
+  /** The time of day's phase, at the start and whenever it changes (for the view's description). */
+  onPhase?: (phase: DayPhase) => void;
 }
 
 /** Small screens: bloom at half resolution (it is blurred anyway) to spare phone GPUs. */
 const SMALL_SCREEN_PX = 900;
-/** Moon shadows on desktop only: touch devices (phones, tablets) skip them to stay smooth. */
+/** Sun and moon shadows on desktop only: touch devices (phones, tablets) skip them to stay smooth. */
 const wantShadows = () => !window.matchMedia('(pointer: coarse)').matches;
 
 function findAll(root: THREE.Object3D, name: string): THREE.Object3D[] {
@@ -60,6 +64,70 @@ function spawnPoint(portal: THREE.Object3D | undefined, book: THREE.Vector3): { 
   return { at, facing: Math.atan2(book.x - at.x, book.z - at.z) };
 }
 
+/**
+ * The character's silhouette where blocks hide it: after the scene is drawn, (1) the character's visible
+ * pixels are marked in the stencil (its depth equals the final depth there), then (2) the character is drawn
+ * flat where something is in front of it (depth greater) and not marked; it marks as it goes, so
+ * overlapping limbs are drawn once.
+ */
+class SilhouettePass extends RenderPass {
+  private readonly mark = new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: false,
+    depthFunc: THREE.EqualDepth,
+    stencilWrite: true,
+    stencilRef: 1,
+    stencilZPass: THREE.ReplaceStencilOp,
+  });
+  private readonly flat: THREE.MeshBasicMaterial;
+
+  constructor(scene: THREE.Scene, camera: THREE.Camera) {
+    super(scene, camera);
+    const S = ISLAND.camera.silhouette;
+    this.flat = new THREE.MeshBasicMaterial({
+      color: S.color,
+      transparent: true,
+      opacity: S.opacity,
+      depthWrite: false,
+      depthFunc: THREE.GreaterDepth,
+      stencilWrite: true,
+      stencilRef: 1,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilZPass: THREE.ReplaceStencilOp,
+    });
+    this.clear = false;
+  }
+
+  render(...args: Parameters<RenderPass['render']>): void {
+    // Without the sky: a colored background makes three.js clear the frame first.
+    const sky = this.scene.background;
+    this.scene.background = null;
+    this.overrideMaterial = this.mark;
+    super.render(...args);
+    this.overrideMaterial = this.flat;
+    super.render(...args);
+    this.scene.background = sky;
+  }
+
+  dispose(): void {
+    this.mark.dispose();
+    this.flat.dispose();
+    super.dispose();
+  }
+}
+
+/** The character's silhouette is drawn from this camera layer (the character's meshes are on it too). */
+const SILHOUETTE_LAYER = 1;
+
+/** Meshes the character can stand on (for the footstep sound's surface). */
+function groundMeshes(root: THREE.Object3D): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && !([obj.material].flat() as THREE.Material[]).every((m) => ISLAND.materials.walkThrough.test(m.name))) out.push(obj);
+  });
+  return out;
+}
+
 /** World positions of the vertices of meshes whose material name contains `part`, thinned out (every `step`th). */
 function pointsOf(root: THREE.Object3D, part: string, step: number): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
@@ -76,7 +144,7 @@ function pointsOf(root: THREE.Object3D, part: string, step: number): THREE.Vecto
  * Opens the 3D island in `container` (own canvas, separate from the Phaser game).
  * Resolves once the model and its textures are loaded and the render loop runs.
  */
-export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal }: Options): Promise<IslandView> {
+export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal, onPhase }: Options): Promise<IslandView> {
   const missing: string[] = [];
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => onProgress?.(total ? loaded / total : 0);
@@ -88,7 +156,6 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   island.updateMatrixWorld(true);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(cssVar('--color-island-bg'));
   scene.add(island);
 
   const unknownTints = fixMaterials(island);
@@ -110,9 +177,10 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const target = book ? book.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
   const portalCenter = portal ? new THREE.Box3().setFromObject(portal).getCenter(new THREE.Vector3()) : undefined;
   const shadows = wantShadows();
-  const lightCount = addLights(scene, island, { book: target, portal: portalCenter }, flames, shadows);
+  const lights = addLights(scene, island, { book: target, portal: portalCenter }, flames, shadows);
   // Sparkles rise from the amethyst; runes fly from the bookshelves into the book.
-  const effects = new Effects(scene, glyphs, flames, portal, pointsOf(island, 'amethyst', 8), {
+  const amethyst = pointsOf(island, 'amethyst', 8);
+  const effects = new Effects(scene, glyphs, flames, portal, amethyst, {
     shelves: pointsOf(island, 'bookshelf', 1),
     book: book ? target : undefined,
   });
@@ -120,13 +188,15 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const bookMotion = book ? new Book(book) : null;
   if (bookMotion?.missingHalves) console.warn(`Craftside: ${N.book} has no FX_BookHalf children; it cannot open and close.`);
 
-  // Walking stops at every block but small and flat things; the camera also sees through leaves.
+  // Walking stops at every block but small and flat things.
   const M = ISLAND.materials;
   const grid = new BlockGrid(island, (name) => !M.walkThrough.test(name));
-  const viewGrid = new BlockGrid(island, (name) => !M.cutout.test(name));
   const spawn = spawnPoint(portal, target);
   const character = new Character(characterGltf, grid, spawn.at, spawn.facing);
   scene.add(character.root);
+  character.root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) obj.layers.enable(SILHOUETTE_LAYER);
+  });
   if (character.missingAnimations.length) console.warn(`Craftside: ${characterModel} has no ${character.missingAnimations.join(' / ')} animation.`);
 
   // Renderer and camera
@@ -135,6 +205,8 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Shadows are drawn once per frame (by the main pass), not again by the silhouette pass.
+  renderer.shadowMap.autoUpdate = false;
   const canvas = renderer.domElement;
   canvas.classList.add('island-canvas');
   // Focusable, and focused when dragged: focus must never fall back to <body>, where the island's keys would be lost.
@@ -158,11 +230,15 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     maxPolarAngle: C.maxPolar,
   });
 
-  // Bloom: only the brightest parts glow (emissive glyphs, flames, portal, lanterns).
-  const composer = new EffectComposer(renderer);
+  // The composer's buffers keep a stencil, for the silhouette.
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
   composer.addPass(new RenderPass(scene, camera));
+  const silhouetteCamera = new THREE.PerspectiveCamera();
+  const silhouette = new SilhouettePass(scene, silhouetteCamera);
+  composer.addPass(silhouette);
+  // Bloom: only the brightest parts glow (emissive glyphs, flames, portal, lanterns).
   const B = ISLAND.bloom;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), B.strength, B.radius, B.threshold);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0, B.radius, B.threshold);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -192,12 +268,33 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   setMotion(prefersReducedMotion());
   const stopMotion = onReducedMotionChange(setMotion);
 
+  // Light by the time of day (Philippine time), checked once a minute.
+  let minutes = 0;
+  let phase: DayPhase | null = null;
+  const applyTime = () => {
+    minutes = islandMinutes();
+    const lighting = lightingAt(minutes);
+    lights.apply(lighting, bloom);
+    if (lighting.phase !== phase) onPhase?.(lighting.phase);
+    phase = lighting.phase;
+  };
+  applyTime();
+  let lastClock = 0;
+
+  // Sounds load in the background: the island shows without waiting for them.
+  const sounds = new IslandSounds(scene, camera, {
+    ground: groundMeshes(island),
+    book: book ? target : undefined,
+    portal: portalCenter,
+    amethyst,
+    candles: flames.map((f) => f.getWorldPosition(new THREE.Vector3())),
+  });
+  sounds.resume();
+  void sounds.load();
+
   const timer = new THREE.Timer();
   let frames = 0;
   const follow = new THREE.Vector3();
-  const wanted = new THREE.Vector3();
-  const ray = new THREE.Vector3();
-  const probe = new THREE.Vector3();
   // The island's portal: walking up into its opening (from either side) goes back, once the character has
   // stepped away from it. The opening starts a block above the grass (the frame's bottom row), so the body
   // only has to touch the opening's area, not stand inside the surface.
@@ -219,25 +316,18 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     if (!portalArmed) portalArmed = portalBox.distanceToPoint(p) > ISLAND.portalArmDistance;
     else if (portalBox.intersectsBox(bodyBox)) {
       portalUsed = true;
+      sounds.portalTrigger();
       onPortal?.();
     }
   };
-  /** Keeps solid blocks out from between the character and the camera: moves the camera in front of them. */
-  const avoidBlocks = () => {
-    ray.copy(camera.position).sub(controls.target);
-    const length = ray.length();
-    ray.divideScalar(length);
-    for (let t = C.collisionStep; t < length; t += C.collisionStep) {
-      probe.copy(controls.target).addScaledVector(ray, t);
-      if (viewGrid.solidAt(probe.x, probe.y, probe.z)) {
-        camera.position.copy(controls.target).addScaledVector(ray, Math.max(C.collisionNear, t - C.collisionMargin));
-        return;
-      }
-    }
-  };
+  const cues = { feet: character.position, stepping: false, landing: 0, bookNear: false };
   renderer.setAnimationLoop((time) => {
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1); // a hidden tab must not make particles jump
+    if (time - lastClock > 60_000) {
+      lastClock = time;
+      applyTime();
+    }
     character.update(dt, input, camera);
     checkPortal();
     bookMotion?.update(dt, character.position);
@@ -248,12 +338,16 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     controls.target.add(follow);
     camera.position.add(follow);
     controls.update(dt);
-    // Draw from in front of any blocks in the way, but keep the chosen distance for the next frame.
-    wanted.copy(camera.position);
-    avoidBlocks();
-    effects.update(dt, camera);
+    effects.update(dt, camera, (bookMotion?.openness ?? 0) > 0.5);
+    cues.stepping = character.stepping;
+    cues.landing = character.landing;
+    cues.bookNear = bookMotion?.near ?? false;
+    sounds.update(dt, cues);
+    // The silhouette pass sees only the character's layer, through the same lens.
+    silhouetteCamera.copy(camera, false);
+    silhouetteCamera.layers.set(SILHOUETTE_LAYER);
+    renderer.shadowMap.needsUpdate = shadows;
     composer.render(dt);
-    camera.position.copy(wanted);
     frames++;
   });
 
@@ -266,9 +360,27 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   };
   const current = () => spherical.setFromVector3(offset.copy(camera.position).sub(controls.target));
 
-  // Start behind the character, looking past it toward the table (blocks in between are avoided). Portrait screens see less sideways: further back.
+  // Start behind the character, looking past it toward the table. Portrait screens see less sideways: further back.
+  // The first view must be clear (the portal stands right behind the arrival): look from higher up, or
+  // else come closer. After that the camera keeps whatever distance the player picks.
   const narrow = THREE.MathUtils.clamp(1 / camera.aspect, 1, 1.6);
-  place(spawn.facing + Math.PI, C.startPolar, C.distance * narrow);
+  const probe = new THREE.Vector3();
+  const clearView = (theta: number, phi: number, radius: number) => {
+    offset.setFromSpherical(spherical.set(radius, phi, theta)).divideScalar(radius);
+    for (let t = 0.5; t <= radius; t += 0.25) {
+      probe.copy(controls.target).addScaledVector(offset, t);
+      if (grid.solidAt(probe.x, probe.y, probe.z)) return false;
+    }
+    return true;
+  };
+  const startView = (theta: number) => {
+    for (let radius = C.distance * narrow; radius >= C.minDistance; radius -= 0.5) {
+      for (let phi = C.startPolar; phi >= C.minPolar; phi -= 0.05) if (clearView(theta, phi, radius)) return { phi, radius };
+    }
+    return { phi: C.startPolar, radius: C.distance * narrow };
+  };
+  const start = startView(spawn.facing + Math.PI);
+  place(spawn.facing + Math.PI, start.phi, start.radius);
 
   // Automated UI checks (?e2e) read the island's state.
   const e2e = new URLSearchParams(window.location.search).has('e2e');
@@ -280,7 +392,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         notFound,
         glyphs: glyphs.length,
         flames: flames.length,
-        lights: lightCount,
+        lights: lights.count,
         shadows,
         particles: effects.particleCount,
         glyphsFlying: effects.glyphsFlying,
@@ -301,6 +413,9 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         },
         bookAt: { x: target.x, y: target.y, z: target.z },
         portalAt: portalCenter ? { x: portalCenter.x, y: portalCenter.y, z: portalCenter.z } : null,
+        timeOfDay: { minutes, phase },
+        silhouette: silhouette.enabled,
+        sounds: sounds.debugState(),
       }),
       teleport: (x, y, z) => character.place(x, y, z),
     };
@@ -315,6 +430,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       renderer.setAnimationLoop(null);
       canvas.removeEventListener('pointerdown', takeFocus);
       character.dispose();
+      sounds.dispose();
       observer.disconnect();
       stopMotion();
       controls.dispose();

@@ -103,14 +103,18 @@ interface Billboard {
 }
 
 /**
- * Rune flight, as at a Minecraft enchanting table: each rune starts at a bookshelf, flies to the book on a
- * gentle arc (speeding up), shrinks away into it, and starts again from another shelf. Typed arrays, no
+ * Rune flight, as at a Minecraft enchanting table: while the book is open, each rune starts at a bookshelf,
+ * flies to the book on a gentle arc (speeding up), shrinks away into it, and starts again from another shelf.
+ * When the book closes, runes in the air finish their trip and no new ones start. Typed arrays, no
  * allocation per frame.
  */
 class GlyphFlight {
   private readonly start: Float32Array;
+  /** Seconds into the current flight; negative = waiting to launch; NaN = resting (hidden). */
   private readonly age: Float32Array;
   private readonly duration: Float32Array;
+  /** Runes in the air right now. */
+  flying = 0;
 
   constructor(
     private readonly glyphs: Billboard[],
@@ -119,33 +123,44 @@ class GlyphFlight {
   ) {
     const n = glyphs.length;
     this.start = new Float32Array(n * 3);
-    this.age = new Float32Array(n);
+    this.age = new Float32Array(n).fill(NaN);
     this.duration = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      this.launch(i);
-      this.age[i] = Math.random() * this.duration[i]; // stagger: a steady stream
-    }
+    for (const g of glyphs) g.obj.visible = false; // the book starts closed
   }
 
-  private launch(i: number): void {
+  private launch(i: number, delay: number): void {
     const F = ISLAND.glyphFlight;
     const shelf = this.shelves[Math.floor(Math.random() * this.shelves.length)];
     this.start[i * 3] = shelf.x + (Math.random() - 0.5) * 0.6;
     this.start[i * 3 + 1] = shelf.y + 0.2 + Math.random() * 0.4;
     this.start[i * 3 + 2] = shelf.z + (Math.random() - 0.5) * 0.6;
-    this.age[i] = 0;
+    this.age[i] = -delay;
     this.duration[i] = THREE.MathUtils.lerp(F.minDuration, F.maxDuration, Math.random());
   }
 
-  update(dt: number): void {
+  update(dt: number, active: boolean): void {
     const F = ISLAND.glyphFlight;
     const { book } = this;
+    this.flying = 0;
     for (let i = 0; i < this.glyphs.length; i++) {
+      const g = this.glyphs[i];
+      if (Number.isNaN(this.age[i])) {
+        // Resting: start again (staggered, so the stream builds up) once the book is open.
+        if (!active) continue;
+        this.launch(i, Math.random() * F.maxDuration);
+      }
       this.age[i] += dt;
-      if (this.age[i] >= this.duration[i]) this.launch(i);
+      if (this.age[i] < 0 && !active) this.age[i] = NaN; // closed before it left the shelf
+      if (this.age[i] >= this.duration[i]) {
+        if (active) this.launch(i, 0);
+        else this.age[i] = NaN; // into the book; rests until it opens again
+      }
+      const visible = this.age[i] >= 0;
+      g.obj.visible = visible;
+      if (!visible) continue;
+      this.flying++;
       const t = this.age[i] / this.duration[i];
       const e = t * t; // speeds up toward the book
-      const g = this.glyphs[i];
       const sx = this.start[i * 3];
       const sy = this.start[i * 3 + 1];
       const sz = this.start[i * 3 + 2];
@@ -154,6 +169,17 @@ class GlyphFlight {
       const shrink = 1 - THREE.MathUtils.smoothstep(t, F.shrinkFrom, 1);
       g.obj.scale.setScalar(Math.max(1e-3, g.baseScale * grow * shrink));
     }
+  }
+
+  /** Reduced motion: every rune rests, visible, at its exported place. */
+  rest(): void {
+    this.age.fill(NaN);
+    this.flying = 0;
+  }
+
+  /** Back from reduced motion: hidden until the book opens. */
+  hide(): void {
+    for (const g of this.glyphs) g.obj.visible = false;
   }
 }
 
@@ -212,16 +238,22 @@ export class Effects {
     for (const d of this.drifts) scene.add(d.points);
   }
 
-  /** Reduced motion: no particles, rune flight, flicker or swirl (runes hold their exported places, the portal its first frame). */
+  /** Reduced motion: no particles, rune flight, flicker or swirl (runes rest at their exported places, the portal holds its first frame). */
   setReducedMotion(reduced: boolean): void {
     this.reduced = reduced;
     for (const d of this.drifts) d.points.visible = !reduced;
-    for (const b of this.glyphs) b.obj.position.copy(b.base);
+    for (const b of this.glyphs) {
+      b.obj.position.copy(b.base);
+      b.obj.visible = true;
+    }
     for (const b of [...this.glyphs, ...this.flames]) b.obj.scale.setScalar(b.baseScale);
+    if (reduced) this.flight?.rest();
+    else this.flight?.hide();
     if (reduced) for (const t of this.portalTextures) t.offset.y = 0;
   }
 
-  update(dt: number, camera: THREE.Camera): void {
+  /** `bookOpen`: runes fly to the book only while it is open. */
+  update(dt: number, camera: THREE.Camera, bookOpen: boolean): void {
     // Billboards always, so glyphs and flames never show their thin edge.
     for (const b of this.glyphs) b.obj.quaternion.multiplyQuaternions(b.parentInverse, camera.quaternion);
     for (const b of this.flames) b.obj.quaternion.multiplyQuaternions(b.parentInverse, camera.quaternion);
@@ -229,7 +261,7 @@ export class Effects {
 
     this.time += dt;
     const t = this.time;
-    this.flight?.update(dt);
+    this.flight?.update(dt, bookOpen);
     for (const b of this.flames) {
       const flicker = 1 + 0.08 * Math.sin(t * 13 + b.phase) + 0.05 * Math.sin(t * 29 + b.phase * 2);
       b.obj.scale.setScalar(b.baseScale * flicker);
@@ -240,8 +272,9 @@ export class Effects {
     for (const d of this.drifts) d.update(dt, this.tmp);
   }
 
-  get glyphsFlying(): boolean {
-    return !this.reduced && !!this.flight;
+  /** Runes in the air (0 while the book is closed or under reduced motion). */
+  get glyphsFlying(): number {
+    return this.reduced ? 0 : (this.flight?.flying ?? 0);
   }
 
   get particleCount(): number {

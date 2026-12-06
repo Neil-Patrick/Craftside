@@ -70,8 +70,9 @@ export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
 export const state = (page: Page): Promise<GameState> =>
   page.evaluate(() => (window as unknown as { __craftside: { state: () => GameState } }).__craftside.state());
 
-export async function enterWorld(page: Page, name = 'Female builder'): Promise<void> {
-  await page.goto('/?e2e');
+/** `query`: more URL parameters, e.g. 'time=12:00' (the island's clock). */
+export async function enterWorld(page: Page, name = 'Female builder', query = ''): Promise<void> {
+  await page.goto(`/?e2e${query ? `&${query}` : ''}`);
   await page.getByText(name, { exact: true }).click();
   await page.getByRole('button', { name: 'Enter the world' }).click();
   // Phaser loads after the choice and WebGL runs in software in headless Chromium: allow time.
@@ -85,7 +86,7 @@ export interface IslandState {
   glyphs: number;
   flames: number;
   lights: number;
-  /** Moon shadows (desktop only). */
+  /** Sun and moon shadows (desktop only). */
   shadows: boolean;
   particles: number;
   damping: boolean;
@@ -94,14 +95,19 @@ export interface IslandState {
   cameraDistance: number;
   blocks: number;
   character: { x: number; y: number; z: number; animation: 'Idle' | 'Walk' | null; airborne: boolean };
-  /** Runes fly from the shelves into the book (false under reduced motion). */
-  glyphsFlying: boolean;
+  /** Runes in the air, flying from the shelves into the open book (0 while it is closed and under reduced motion). */
+  glyphsFlying: number;
   /** Floating pieces that bob (candles, end rods, glass panes). */
   floating: number;
   book: { near: boolean; open: number } | null;
   bookAt: { x: number; y: number; z: number };
   portalAt: { x: number; y: number; z: number } | null;
   portalArmed: boolean;
+  /** The island's clock (Philippine time, or ?time=HH:MM). */
+  timeOfDay: { minutes: number; phase: 'night' | 'dawn' | 'day' | 'dusk' };
+  silhouette: boolean;
+  /** Missing sound files, and the last sounds played (step sounds by surface: grass, wood, stone). */
+  sounds: { missing: number; played: string[] };
 }
 
 type IslandHook = { state: () => IslandState; teleport: (x: number, y: number, z: number) => void };

@@ -80,7 +80,7 @@
   --color-underground: #2a1e17;     /* below the world on tall screens */
   --color-portal: #5a1e9c;          /* fade color when entering the portal */
   --color-portal-glow: #a75cff;     /* soft light around the portal */
-  --color-island-bg: #0b0c22;       /* night sky behind the 3D island (also the 3D scene background) */
+  --color-island-bg: #0b0c22;       /* behind the 3D island while it loads (the scene's sky follows the time of day: src/data/island.ts) */
   --color-prompt-bg: rgb(0 0 0 / 0.75);
   --color-prompt-text: #ffffff;
 
