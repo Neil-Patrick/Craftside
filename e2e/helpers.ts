@@ -46,6 +46,8 @@ export interface GameState {
   fadeStartX: number | null;
   walkLimitX: number | null;
   portalX: number;
+  /** The Brewing Guide portal (coming soon): its x (world px), whether the player is near, and its sign's anchor. */
+  brewing: { x: number; near: boolean; anchor: GameState['portalAnchor'] } | null;
   portalNear: boolean;
   portalState: 'idle' | 'entering' | 'away';
   cameraFaded: boolean;
@@ -173,7 +175,7 @@ export interface IslandState {
   /** Rune meshes shown (0 while the book is closed; all of them, still, under reduced motion). */
   runesVisible: number;
   /** Missing sound files, and the last sounds played (step sounds by surface: grass, wood, stone). */
-  sounds: { missing: number; played: string[]; volume: number };
+  sounds: { missing: number; played: string[]; volume: number; ambience: 'night' | 'dawn' | 'day' | 'dusk'; ambiencePlays: number; ambienceLast: 'day' | 'night' | null };
 }
 
 type IslandHook = {

@@ -22,6 +22,11 @@ export interface PortalDef {
   swirl: string;
   /** Our enchanted book, floating over the archway (under the HTML "Lapis and Lore" sign). */
   book?: string;
+  /** Coming soon: it does not open (a soft sound and a shaking sign instead). */
+  soon?: boolean;
+  /** Tint of the light around it and of its sparks (CSS colors); default: the portal tokens and purple. */
+  glow?: string;
+  sparks?: string[];
 }
 
 /** Anything that scrolls with parallax: scroll 1 moves with the player; below 1 is farther away, above 1 nearer. */

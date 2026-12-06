@@ -1,5 +1,8 @@
-/* Loading screen (index.html #loader, hidden by src/ui/loader.ts): the logo is built block by block
-   from the top (yellow) to the bottom (purple), the stars twinkle, then the wordmark fades in. */
+/* Loading screen (index.html #loader, hidden by src/ui/loader.ts): the logo is built block by block from the top
+   (yellow) to the bottom (purple); each block lands with a small bounce and a puff of dust. Then a light sweeps
+   over it, the wordmark's letters rise one by one, and the bar shows the world's real loading progress.
+   Around it: a pulsing glow, sparkles drifting up, now and then a shooting star. All of it stops under reduced
+   motion. The styles are linked from the head so the logo is sized before any script runs. */
 .loader {
   position: fixed;
   inset: 0;
@@ -11,7 +14,9 @@
   gap: var(--space-5);
   padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
     max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  overflow: hidden;
   background: var(--color-world-bg);
+  color: var(--color-on-world);
   transition: opacity var(--duration-loader-fade) var(--ease-out);
 }
 
@@ -24,15 +29,48 @@
   display: none;
 }
 
+.loader-stage {
+  position: relative;
+  width: var(--loader-logo-size);
+  aspect-ratio: 1;
+}
+
 .loader-logo {
-  width: min(16rem, 60vw, 40vh);
-  height: auto;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
   shape-rendering: crispEdges;
 }
 
+.loader-glow {
+  position: absolute;
+  inset: -25%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color-loader-glow) 0%, transparent 65%);
+  animation: loader-glow var(--duration-loader-glow) ease-in-out infinite;
+}
+
+@keyframes loader-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+/* Blocks: drop in with a bounce, then the glint turns each one pale once, from the top left to the
+   bottom right (--g is its place along that diagonal, 0..1). The glint starts after the last block landed. */
 .loader-logo rect {
-  animation: loader-drop var(--duration-loader-block) var(--ease-out) calc(var(--i) * var(--duration-loader-step)) both;
+  --built: calc(31 * var(--duration-loader-step) + var(--duration-loader-block));
+  animation:
+    loader-drop var(--duration-loader-block) var(--ease-out) calc(var(--i) * var(--duration-loader-step)) both,
+    loader-glint var(--duration-loader-glint) ease-in-out calc(var(--built) + var(--g) * 700ms);
 }
 
 .loader-logo .loader-star {
@@ -43,13 +81,27 @@
 }
 
 @keyframes loader-drop {
-  from {
+  0% {
     opacity: 0;
     transform: translateY(-32px);
   }
-  to {
+  55% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  78% {
+    transform: translateY(-3px);
+  }
+  100% {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Once: the block turns pale for a moment and back to its own color (the frames at 0% and 100% are its fill). */
+@keyframes loader-glint {
+  40% {
+    fill: var(--color-loader-glint);
   }
 }
 
@@ -59,24 +111,135 @@
   }
 }
 
+/* Dust: a few pixels at the bottom of each block puff up and out where it lands (the landing is at 55% of the drop). */
+.loader-dust {
+  fill: var(--color-loader-dust);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: loader-dust var(--duration-loader-dust) ease-out calc(var(--i) * var(--duration-loader-step) + var(--duration-loader-block) * 0.55) both;
+}
+
+@keyframes loader-dust {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.6);
+  }
+}
+
+/* Sparkles drift up from the logo, one by one (--x, --y: where each starts, --d: its delay). */
+.loader-sparkle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--loader-pixel);
+  height: var(--loader-pixel);
+  background: var(--color-loader-dust);
+  opacity: 0;
+  animation: loader-sparkle var(--duration-loader-sparkle) ease-out calc(var(--d) + 1500ms) infinite;
+}
+
+@keyframes loader-sparkle {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4rem);
+  }
+}
+
+/* A shooting star crosses the corner of the sky now and then (most of the round it is invisible). */
+.loader-shooting {
+  position: absolute;
+  top: 12%;
+  right: 10%;
+  width: calc(var(--loader-pixel) * 8);
+  height: calc(var(--loader-pixel) / 2);
+  background: linear-gradient(to left, var(--color-loader-dust), transparent);
+  opacity: 0;
+  transform: rotate(28deg);
+  animation: loader-shooting var(--duration-loader-shooting) linear 2s infinite;
+}
+
+@keyframes loader-shooting {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(28deg);
+  }
+  1% {
+    opacity: 1;
+  }
+  9% {
+    opacity: 0;
+    transform: translate(-14rem, 7.5rem) rotate(28deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-14rem, 7.5rem) rotate(28deg);
+  }
+}
+
 .loader-word {
+  display: flex;
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
   color: var(--color-on-world);
   text-shadow: var(--text-outline);
-  animation: loader-word-in var(--duration-loader-word) var(--ease-out) calc(31 * var(--duration-loader-step) + var(--duration-loader-block)) both;
 }
 
-@keyframes loader-word-in {
+.loader-letter {
+  animation: loader-letter-rise var(--duration-loader-word) var(--ease-out)
+    calc(31 * var(--duration-loader-step) + var(--duration-loader-block) + var(--i) * var(--duration-loader-letter)) both;
+}
+
+@keyframes loader-letter-rise {
   from {
     opacity: 0;
+    transform: translateY(0.6em);
   }
   to {
     opacity: 1;
+    transform: none;
   }
 }
 
-:root[data-motion='reduce'] :is(.loader-logo rect, .loader-logo .loader-star, .loader-word) {
+/* Progress bar: a pixel frame with lapis inside and a green fill (--progress, 0..1, set by src/ui/loader.ts). */
+.loader-bar {
+  width: min(16rem, 60vw);
+  height: var(--loader-bar-height);
+  border: var(--panel-border-width) solid var(--color-bar-border);
+  background: var(--color-bar-track);
+}
+
+.loader-bar-fill {
+  display: block;
+  width: calc(var(--progress, 0) * 100%);
+  height: 100%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--loader-pixel) * 2), rgb(0 0 0 / 0.25) calc(var(--loader-pixel) * 2) calc(var(--loader-pixel) * 2 + 2px)),
+    linear-gradient(to bottom, var(--color-bar-fill-light) 0 30%, var(--color-bar-fill) 30% 100%);
+  transition: width var(--duration-loader-bar) var(--ease-out);
+}
+
+:root[data-motion='reduce'] :is(.loader-logo rect, .loader-logo .loader-star, .loader-letter, .loader-glow) {
+  animation: none;
+}
+
+:root[data-motion='reduce'] :is(.loader-dust, .loader-sparkle, .loader-shooting) {
+  display: none;
   animation: none;
 }

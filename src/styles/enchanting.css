@@ -134,6 +134,14 @@
   scroll-behavior: smooth;
 }
 
+.book-spread {
+  display: grid;
+}
+
+.book-spread[hidden] {
+  display: none;
+}
+
 .book-page {
   position: relative;
   display: grid;
@@ -143,9 +151,57 @@
   padding: var(--page-padding);
 }
 
-/* The last page leaves room under its last line for the scroll arrow. */
-.enchant-results {
+/* The last page leaves room under its last line for the arrows at the bottom. */
+.book-page:last-child {
   padding-bottom: calc(var(--touch-target) + 2 * var(--space-3));
+}
+
+/* Above the pages: bookmark tabs for the two spreads, and Close. */
+.book-top {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.book-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.book-tab {
+  min-height: var(--touch-target);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-book-cover-dark);
+  color: var(--color-page);
+  border: 2px solid var(--color-book-cover-dark);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* Narrow phones: both tabs on one line beside Close, with short labels (their names stay whole). */
+@media (max-width: 26rem) {
+  .book-tab-more {
+    display: none;
+  }
+}
+
+.book-tab:hover {
+  border-color: var(--color-paper-border);
+}
+
+.book-tab[aria-selected='true'] {
+  background: var(--color-page);
+  color: var(--color-ink-heading);
+  border-color: var(--color-paper-border);
+}
+
+.book-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .page-number {
@@ -166,14 +222,13 @@
 
 .enchanting .enchant-title {
   margin: 0;
-  padding-right: var(--touch-target); /* clear of the close button */
   font-size: var(--text-xl);
 }
 
-/* Close (an x at the top right) and the scroll arrow (bottom center): paper tabs over the pages. */
-:is(.book-close, .book-scroll) {
-  position: absolute;
-  z-index: 2;
+/* Close (top right, beside the tabs), the scroll arrow (bottom center) and the page-turn arrows (bottom corners):
+   paper tabs; the arrows lie over the pages. */
+:is(.book-close, .book-scroll, .book-turn) {
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--touch-target);
@@ -185,28 +240,40 @@
   cursor: pointer;
 }
 
-:is(.book-close, .book-scroll):hover {
+:is(.book-scroll, .book-turn) {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--book-frame) + var(--space-2));
+}
+
+:is(.book-close, .book-scroll, .book-turn):hover {
   background: var(--color-paper-slot-hover);
   border-color: var(--color-paper-border-strong);
 }
 
-:is(.book-close, .book-scroll):focus-visible {
+:is(.book-close, .book-scroll, .book-turn):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
 .book-close {
-  top: calc(var(--book-frame) + var(--space-2));
-  right: calc(var(--book-frame) + var(--space-2));
+  margin-left: auto;
 }
 
 .book-scroll {
-  bottom: calc(var(--book-frame) + var(--space-2));
   left: 50%;
   transform: translateX(-50%);
 }
 
-.book-scroll[hidden] {
+.book-turn.is-prev {
+  left: calc(var(--book-frame) + var(--space-2));
+}
+
+.book-turn.is-next {
+  right: calc(var(--book-frame) + var(--space-2));
+}
+
+:is(.book-scroll, .book-turn)[hidden] {
   display: none;
 }
 
@@ -229,43 +296,25 @@
   transform: scaleX(-1);
 }
 
-/* One page (narrow screens): red stitching down the spine on the left, a folded corner at the bottom right,
-   a dashed line between the choices and the results. */
-.enchanting::before,
-.enchanting::after {
+/* One page (narrow screens): red stitching down the spine on the left, a dashed line between the two pages. */
+.enchanting::before {
   content: '';
   position: absolute;
   z-index: 1;
-  pointer-events: none;
-}
-
-.enchanting::before {
-  top: calc(var(--book-frame) + var(--space-2));
+  top: calc(var(--book-frame) + var(--touch-target) + var(--space-4));
   bottom: calc(var(--book-frame) + var(--space-2));
   left: calc(var(--book-frame) + var(--space-1));
   width: 3px;
   background: repeating-linear-gradient(to bottom, var(--color-ribbon) 0 var(--space-2), transparent var(--space-2) var(--space-3));
-}
-
-.enchanting::after {
-  right: var(--book-frame);
-  bottom: var(--book-frame);
-  width: var(--space-5);
-  height: var(--space-5);
-  background: linear-gradient(to top left, var(--color-book-cover) 50%, var(--color-paper-selected) 50%);
-  box-shadow: -1px -1px 0 var(--color-paper-border);
+  pointer-events: none;
 }
 
 .book-page {
   padding-left: calc(var(--page-padding) + var(--space-2));
 }
 
-.enchant-form + .enchant-results {
+.book-page + .book-page {
   border-top: 2px dashed var(--color-paper-border);
-}
-
-.enchant-summary {
-  padding-right: var(--touch-target); /* clear of the close button when the pages are side by side */
 }
 
 .enchant-group {
@@ -518,11 +567,213 @@
   content: '- ' / '';
 }
 
+/* Pages 3 and 4: the anvil order. */
+.anvil-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+/* A link-like button in the ink of the page ("Change Item"). */
+.book-link {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-1);
+  background: none;
+  color: var(--color-ink-heading);
+  border: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.book-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.anvil-choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One enchantment: a checkbox with its name, and its level (when it has more than one). */
+.anvil-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-slot-bg);
+  border: 2px solid var(--color-slot-border);
+}
+
+.anvil-choice.is-on {
+  background: var(--color-slot-bg-selected);
+  border-color: var(--color-slot-border-selected);
+}
+
+.anvil-choice.is-blocked {
+  border-style: dashed;
+}
+
+.anvil-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.anvil-check input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-ink-heading);
+}
+
+.anvil-check input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.anvil-level {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  background: var(--color-page);
+  color: var(--color-ink);
+  border: 2px solid var(--color-slot-border);
+  border-radius: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+.anvil-level:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.anvil-reason {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.anvil-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.anvil-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.anvil-mode input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-ink-heading);
+}
+
+.anvil-mode input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.anvil-summary {
+  margin: 0;
+}
+
+.anvil-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+/* A step: "1." then what goes left and right on the anvil, and its cost. */
+.anvil-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-slot-bg);
+  border: 2px solid var(--color-slot-border);
+  counter-increment: step;
+}
+
+.anvil-step::before {
+  content: counter(step) '.';
+  font-family: var(--font-display);
+  color: var(--color-ink-heading);
+}
+
+.anvil-step-parts {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.anvil-step-part {
+  font-size: var(--text-sm);
+}
+
+.anvil-step-cost {
+  font-family: var(--font-display);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.anvil-step.is-expensive {
+  border-style: dashed;
+  border-color: var(--color-ink-heading);
+}
+
+.anvil-step.is-expensive .anvil-step-cost {
+  color: var(--color-ink-heading);
+}
+
+.anvil-totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.anvil-totals dt {
+  font-size: var(--text-sm);
+}
+
+.anvil-totals dd {
+  margin: 0;
+  font-family: var(--font-display);
+  text-align: right;
+}
+
 /* Wide screens: the book lies open, choices on the left page, results on the right, a spine between them
    (drawn on the pages' box, so it stays put while they scroll); flourishes instead of the stitching. */
 @media (min-width: 64rem) {
-  .book-pages {
+  .book-spread {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .book-pages {
     background:
       linear-gradient(
         to right,
@@ -539,12 +790,18 @@
     padding: var(--page-padding) var(--space-5) calc(var(--touch-target) + 2 * var(--space-3));
   }
 
-  .enchant-form + .enchant-results {
+  .book-page + .book-page {
     border-top: 0;
   }
 
-  .enchanting::before,
-  .enchanting::after {
+  /* The anvil's results stay in view while the long list of enchantments on the left page scrolls. */
+  .anvil-results {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+
+  .enchanting::before {
     display: none;
   }
 

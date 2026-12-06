@@ -48,6 +48,16 @@
   --color-scrim-edge: rgb(10 8 16 / 0.7);
   --color-on-world: #f2eee6;        /* text on world bg, 16.1:1 */
   --color-on-world-muted: #b9b2c7;  /* 9.1:1 on world bg */
+  --color-loader-glow: rgb(178 114 255 / 0.35); /* behind the loading logo */
+  --color-loader-glint: #fff6d6;    /* the light sweeping over it */
+  --color-loader-dust: #ece3fb;     /* pixel dust and sparkles */
+  --color-bar-border: #000000;      /* the loading bar */
+  --color-bar-track: #1b2a6b;       /* lapis */
+  --color-bar-fill: #4fb83a;
+  --color-bar-fill-light: #8be85a;
+  --loader-logo-size: min(16rem, 60vw, 40vh);
+  --loader-pixel: 4px;              /* dust, sparkles and the shooting star */
+  --loader-bar-height: 1.25rem;
 
   /* Minecraft-inspired GUI panel (our own CSS, no Mojang UI images) */
   --color-panel-bg: #c6c6c6;
@@ -81,7 +91,10 @@
   --color-enchant-glow: #b77cff;    /* decorative glow, not text (prompt border) */
   --color-lapis: #2f5fd0;           /* Lapis and Lore: title sheen, panel shimmer (decorative) */
   --color-lapis-light: #8fb2ff;
-  --color-lore-gold: #ffd76a;       /* the title's glint, sparkles (decorative) */
+  --color-soon: #c9262a;            /* the Brewing Guide's "Coming Soon" sign: glow (decorative) */
+  --color-soon-light: #ff7a5a;      /* its letters and sparkles */
+  --color-soon-glint: #ffd9a8;      /* and their glint */
+  --color-lore-gold: #ffd76a;      /* the title's glint, sparkles (decorative) */
   --color-xp: #7ed320;              /* volume slider fill, like the XP bar */
   --color-xp-dark: #2f5a0c;
   --color-key-bg: #f4f4f4;          /* keycaps in the guide; panel text 12.9:1 */
@@ -151,11 +164,18 @@
   --duration-title-hold: 5000ms;     /* and stays this long (also under reduced motion) */
   --duration-title-letter: 60ms;     /* delay between the title's letters rising in */
   --duration-shimmer: 4s;            /* the enchanted sheen across panels and the title */
-  --duration-loader-block: 260ms;    /* one block of the loading logo dropping in */
+  --duration-loader-block: 340ms;    /* one block of the loading logo dropping in (with a small bounce) */
   --duration-loader-step: 35ms;      /* delay between blocks */
   --duration-loader-word: 500ms;     /* the wordmark fading in after the build */
   --duration-loader-twinkle: 1600ms; /* the logo's stars */
   --duration-loader-fade: 400ms;     /* the loading screen leaving */
+  --duration-loader-letter: 55ms;    /* delay between the wordmark's letters rising */
+  --duration-loader-dust: 420ms;     /* the puff where a block lands */
+  --duration-loader-glow: 3200ms;    /* the glow behind the logo, one pulse */
+  --duration-loader-glint: 600ms;    /* a block's flash in the light sweep over the logo */
+  --duration-loader-sparkle: 3600ms; /* a sparkle drifting up */
+  --duration-loader-shooting: 7s;    /* a shooting star passes once per round */
+  --duration-loader-bar: 300ms;      /* the progress bar filling */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -167,5 +187,6 @@
   --duration-travel: 0ms;
   --duration-intro: 0ms;
   --duration-loader-fade: 0ms;
+  --duration-loader-bar: 0ms;
   --duration-title-letter: 0ms; /* the title card still fades in and out: no movement, just opacity */
 }

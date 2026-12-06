@@ -10,6 +10,8 @@ export const portalSwirlKey = (id: string) => `portal-swirl:${id}`;
 export const portalBookKey = (id: string) => `portal-book:${id}`;
 export const skyBodyKey = (id: 'sun' | 'moon') => `sky:${id}`;
 export const GLOW_TEXTURE = 'glow';
+/** A portal's light: the shared glow, or its own when its tint is set in world.json. */
+export const glowKey = (id: string, own = false) => (own ? `glow:${id}` : GLOW_TEXTURE);
 export const SPARK_TEXTURE = 'spark';
 
 export interface TextureLoadState {

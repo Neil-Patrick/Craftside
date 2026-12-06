@@ -241,6 +241,21 @@ test.describe('island', () => {
     await page.keyboard.up('w');
   });
 
+  test('sounds: ambience follows the clock (day wind and leaves, night fireflies and crickets)', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard; software WebGL is slow');
+    test.setTimeout(240_000); // loads the 3D island (twice for the ambience); slow when the whole suite runs
+    for (const [time, set, phase] of [['12:00', 'day', 'day'], ['23:00', 'night', 'night']] as const) {
+      await enterWorld(page, 'Female Builder', `time=${time}`);
+      await openIsland(page);
+      expect((await island(page)).sounds.ambience).toBe(phase);
+      await expect.poll(async () => (await island(page)).sounds.ambiencePlays, { timeout: 45_000 }).toBeGreaterThan(0);
+      const sounds = (await island(page)).sounds;
+      expect(sounds.missing).toBe(0);
+      expect(sounds.ambienceLast).toBe(set);
+      expect(sounds.played).toContain(`${set}Ambience`);
+    }
+  });
+
   test('intro: the instructions show while loading, then go into the help button; the title card comes and goes', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);

@@ -6,11 +6,14 @@
 import { EXCLUSIVE_LABELS, ITEMS, MAX_BOOKSHELVES, type ItemDef, type Material } from '../data/enchanting';
 import { enchantingReport, offers, roman, type Needs, type Result } from '../enchanting';
 import { asset, must } from './dom';
+import { mountAnvil } from './anvil';
 import { playUiSound } from './ui-sound';
 
 /** Undyed leather armor's color (the game tints the gray leather icon with it). */
 const LEATHER = '#a06540';
 const DEFAULT_MATERIAL = 'diamond';
+type Spread = 'table' | 'anvil';
+const SPREADS: readonly Spread[] = ['table', 'anvil'];
 
 export interface Enchanting {
   /** The character came near the table or left it: shows or hides the Enchant button. */
@@ -126,9 +129,12 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
   const available = must('.enchant-available', dialog);
   const unavailable = must('.enchant-unavailable', dialog);
   const notes = must('.enchant-note-list', dialog);
-  const title = must('.panel-title', dialog);
   const pages = must('.book-pages', dialog);
   const scrollButton = must<HTMLButtonElement>('.book-scroll', dialog);
+  const tabs = [...dialog.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const spreads = [...dialog.querySelectorAll<HTMLElement>('.book-spread')];
+  const prevButton = must<HTMLButtonElement>('.book-turn.is-prev', dialog);
+  const nextButton = must<HTMLButtonElement>('.book-turn.is-next', dialog);
 
   let item: ItemDef = ITEMS.find((i) => i.kind === 'pickaxe') ?? ITEMS[0];
   let material: Material | null = item.materials?.find((m) => m.id === DEFAULT_MATERIAL) ?? null;
@@ -247,7 +253,13 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
       if (set) groups.set(set, [...(groups.get(set) ?? []), r.enchantment.name]);
     }
     for (const [set, names] of groups) {
-      if (names.length > 1) notesItems.push(`Only one of ${EXCLUSIVE_LABELS[set as keyof typeof EXCLUSIVE_LABELS]} at a time: ${names.join(', ')}.`);
+      if (names.length < 2) continue;
+      // Riptide's set is one-sided in the game: Riptide excludes Loyalty and Channeling, but those two go together.
+      if (set === 'riptide') {
+        if (names.includes('Riptide')) notesItems.push(`Riptide can't go with ${names.filter((n) => n !== 'Riptide').join(' or ')}.`);
+        continue;
+      }
+      notesItems.push(`Only one of ${EXCLUSIVE_LABELS[set as keyof typeof EXCLUSIVE_LABELS]} at a time: ${names.join(', ')}.`);
     }
     if (item.kind === 'book') notesItems.push('A book keeps only one enchantment: if it rolls more, one is removed at random.');
     notesItems.push('Each offer costs its Lapis Lazuli and only 1, 2 or 3 levels; the level shown is just the level you need.');
@@ -309,11 +321,63 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
   pages.addEventListener('scroll', updateScroll, { passive: true });
   const resized = new ResizeObserver(updateScroll);
   resized.observe(pages);
-  for (const page of pages.children) resized.observe(page);
+  for (const page of pages.querySelectorAll('.book-page')) resized.observe(page);
   scrollButton.addEventListener('click', () => {
     if (atEnd) pages.scrollTo({ top: 0 });
     else pages.scrollBy({ top: pages.clientHeight * 0.8 });
   });
+
+  // Two spreads: the enchanting table (pages 1-2) and the anvil order (pages 3-4). Bookmark tabs jump to one;
+  // the arrows at the bottom corners turn the page. The guide reopens on the spread used last.
+  let spread: Spread = 'table';
+  const spreadTitle = (name: Spread) => must(name === 'table' ? '#enchanting-title' : '#anvil-title', dialog);
+  function showSpread(name: Spread, sound = true): void {
+    spread = name;
+    for (const s of spreads) s.hidden = s.dataset.spread !== name;
+    for (const tab of tabs) {
+      const on = tab.getAttribute('aria-controls') === `book-spread-${name}`;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
+    const i = SPREADS.indexOf(name);
+    prevButton.hidden = i === 0;
+    nextButton.hidden = i === SPREADS.length - 1;
+    pages.scrollTop = 0;
+    if (name === 'anvil') anvil.render(itemName(), item, material);
+    updateScroll();
+    if (sound) playUiSound('pageTurn');
+  }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      const name = tab.getAttribute('aria-controls')?.replace('book-spread-', '') as Spread;
+      if (name !== spread) showSpread(name);
+    });
+    // Arrow keys, Home and End move between the tabs (and open their spread).
+    tab.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(tab);
+      const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs[(to + tabs.length) % tabs.length];
+      next.click();
+      next.focus();
+    });
+  }
+  for (const button of [prevButton, nextButton]) {
+    button.addEventListener('click', () => {
+      const i = SPREADS.indexOf(spread) + Number(button.dataset.turn);
+      if (!SPREADS[i]) return;
+      showSpread(SPREADS[i]);
+      (prevButton.hidden ? nextButton : prevButton).focus(); // the pressed arrow may be gone on the new spread
+    });
+  }
+  for (const link of dialog.querySelectorAll<HTMLButtonElement>('[data-turn-to]')) {
+    link.addEventListener('click', () => {
+      showSpread(link.dataset.turnTo as Spread);
+      spreadTitle(spread).focus({ preventScroll: true });
+    });
+  }
+  const anvil = mountAnvil(must('#book-spread-anvil', dialog));
 
   // The button follows the table on the view while the character is near.
   let near = false;
@@ -359,10 +423,9 @@ export function mountEnchanting(dialog: HTMLDialogElement, openButton: HTMLButto
       opener = by ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       render();
       dialog.showModal();
-      pages.scrollTop = 0;
-      updateScroll();
+      showSpread(spread, false);
       playUiSound('pageTurn');
-      title.focus({ preventScroll: true });
+      spreadTitle(spread).focus({ preventScroll: true });
     },
     close() {
       if (!dialog.open) return false;

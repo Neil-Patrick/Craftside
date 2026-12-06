@@ -1,7 +1,7 @@
-// The enchanting table, Java Edition 26.3: what it can offer, for which items, at which levels. Values from the
+// The enchanting table and anvil, Java Edition 26.3: what it can offer, for which items, at which levels. Values from the
 // game's own data (data/minecraft/enchantment/*.json and the enchantable item tags in the 26.3 jar) and, for
 // enchantability (set in the game's code), https://minecraft.wiki/w/Enchanting_mechanics and /w/Spear.
-// Data only; the formulas are in src/enchanting.ts.
+// Data only; the formulas are in src/enchanting.ts (table) and src/anvil.ts (anvil).
 
 /** Item kinds the table can enchant. Shears, shields, elytra, brushes and the like have no enchantability: never. */
 export type ItemKind =
@@ -111,6 +111,8 @@ export interface EnchantmentDef {
   maxLevel: number;
   /** Chance to be picked among the candidates (relative). */
   weight: number;
+  /** The game's anvil_cost: levels per enchantment level when added from an item (half, at least 1, from a book). */
+  anvilCost: number;
   /** The range of the modified level (see src/enchanting.ts) that gives each level. */
   minCost: Cost;
   maxCost: Cost;
@@ -128,6 +130,7 @@ const e = (
   name: string,
   maxLevel: number,
   weight: number,
+  anvilCost: number,
   min: [number, number],
   max: [number, number],
   table: readonly ItemKind[],
@@ -137,6 +140,7 @@ const e = (
   name,
   maxLevel,
   weight,
+  anvilCost,
   minCost: { base: min[0], perLevel: min[1] },
   maxCost: { base: max[0], perLevel: max[1] },
   table: more.treasure ? [] : table,
@@ -147,54 +151,54 @@ const e = (
 
 export const ENCHANTMENTS: readonly EnchantmentDef[] = [
   // Armor
-  e('protection', 'Protection', 4, 10, [1, 11], [12, 11], ARMOR_KINDS, { exclusive: 'armor' }),
-  e('fire_protection', 'Fire Protection', 4, 5, [10, 8], [18, 8], ARMOR_KINDS, { exclusive: 'armor' }),
-  e('blast_protection', 'Blast Protection', 4, 2, [5, 8], [13, 8], ARMOR_KINDS, { exclusive: 'armor' }),
-  e('projectile_protection', 'Projectile Protection', 4, 5, [3, 6], [9, 6], ARMOR_KINDS, { exclusive: 'armor' }),
-  e('thorns', 'Thorns', 3, 1, [10, 20], [60, 20], ['chestplate'], { supported: ARMOR_KINDS }),
-  e('respiration', 'Respiration', 3, 2, [10, 10], [40, 10], ['helmet']),
-  e('aqua_affinity', 'Aqua Affinity', 1, 2, [1, 0], [41, 0], ['helmet']),
-  e('feather_falling', 'Feather Falling', 4, 5, [5, 6], [11, 6], ['boots']),
-  e('depth_strider', 'Depth Strider', 3, 2, [10, 10], [25, 10], ['boots'], { exclusive: 'boots' }),
-  e('frost_walker', 'Frost Walker', 2, 2, [10, 10], [25, 10], ['boots'], { treasure: true, supported: ['boots'], exclusive: 'boots' }),
-  e('soul_speed', 'Soul Speed', 3, 1, [10, 10], [25, 10], [], { treasure: true, supported: ['boots'] }),
-  e('swift_sneak', 'Swift Sneak', 3, 1, [25, 25], [75, 25], [], { treasure: true, supported: ['leggings'] }),
+  e('protection', 'Protection', 4, 10, 1, [1, 11], [12, 11], ARMOR_KINDS, { exclusive: 'armor' }),
+  e('fire_protection', 'Fire Protection', 4, 5, 2, [10, 8], [18, 8], ARMOR_KINDS, { exclusive: 'armor' }),
+  e('blast_protection', 'Blast Protection', 4, 2, 4, [5, 8], [13, 8], ARMOR_KINDS, { exclusive: 'armor' }),
+  e('projectile_protection', 'Projectile Protection', 4, 5, 2, [3, 6], [9, 6], ARMOR_KINDS, { exclusive: 'armor' }),
+  e('thorns', 'Thorns', 3, 1, 8, [10, 20], [60, 20], ['chestplate'], { supported: ARMOR_KINDS }),
+  e('respiration', 'Respiration', 3, 2, 4, [10, 10], [40, 10], ['helmet']),
+  e('aqua_affinity', 'Aqua Affinity', 1, 2, 4, [1, 0], [41, 0], ['helmet']),
+  e('feather_falling', 'Feather Falling', 4, 5, 2, [5, 6], [11, 6], ['boots']),
+  e('depth_strider', 'Depth Strider', 3, 2, 4, [10, 10], [25, 10], ['boots'], { exclusive: 'boots' }),
+  e('frost_walker', 'Frost Walker', 2, 2, 4, [10, 10], [25, 10], ['boots'], { treasure: true, supported: ['boots'], exclusive: 'boots' }),
+  e('soul_speed', 'Soul Speed', 3, 1, 8, [10, 10], [25, 10], [], { treasure: true, supported: ['boots'] }),
+  e('swift_sneak', 'Swift Sneak', 3, 1, 8, [25, 25], [75, 25], [], { treasure: true, supported: ['leggings'] }),
   // Melee
-  e('sharpness', 'Sharpness', 5, 10, [1, 11], [21, 11], MELEE, { supported: [...MELEE, 'axe'], exclusive: 'damage' }),
-  e('smite', 'Smite', 5, 5, [5, 8], [25, 8], MELEE, { supported: [...MELEE, 'axe', 'mace'], exclusive: 'damage' }),
-  e('bane_of_arthropods', 'Bane of Arthropods', 5, 5, [5, 8], [25, 8], MELEE, { supported: [...MELEE, 'axe', 'mace'], exclusive: 'damage' }),
-  e('knockback', 'Knockback', 2, 5, [5, 20], [55, 20], MELEE),
-  e('fire_aspect', 'Fire Aspect', 2, 2, [10, 20], [60, 20], MELEE, { supported: [...MELEE, 'mace'] }),
-  e('looting', 'Looting', 3, 2, [15, 9], [65, 9], MELEE),
-  e('sweeping_edge', 'Sweeping Edge', 3, 2, [5, 9], [20, 9], ['sword']),
-  e('lunge', 'Lunge', 3, 5, [5, 8], [25, 8], ['spear']),
+  e('sharpness', 'Sharpness', 5, 10, 1, [1, 11], [21, 11], MELEE, { supported: [...MELEE, 'axe'], exclusive: 'damage' }),
+  e('smite', 'Smite', 5, 5, 2, [5, 8], [25, 8], MELEE, { supported: [...MELEE, 'axe', 'mace'], exclusive: 'damage' }),
+  e('bane_of_arthropods', 'Bane of Arthropods', 5, 5, 2, [5, 8], [25, 8], MELEE, { supported: [...MELEE, 'axe', 'mace'], exclusive: 'damage' }),
+  e('knockback', 'Knockback', 2, 5, 2, [5, 20], [55, 20], MELEE),
+  e('fire_aspect', 'Fire Aspect', 2, 2, 4, [10, 20], [60, 20], MELEE, { supported: [...MELEE, 'mace'] }),
+  e('looting', 'Looting', 3, 2, 4, [15, 9], [65, 9], MELEE),
+  e('sweeping_edge', 'Sweeping Edge', 3, 2, 4, [5, 9], [20, 9], ['sword']),
+  e('lunge', 'Lunge', 3, 5, 2, [5, 8], [25, 8], ['spear']),
   // Mace
-  e('density', 'Density', 5, 5, [5, 8], [25, 8], ['mace'], { exclusive: 'damage' }),
-  e('breach', 'Breach', 4, 2, [15, 9], [65, 9], ['mace'], { exclusive: 'damage' }),
-  e('wind_burst', 'Wind Burst', 3, 2, [15, 9], [65, 9], [], { treasure: true, supported: ['mace'] }),
+  e('density', 'Density', 5, 5, 2, [5, 8], [25, 8], ['mace'], { exclusive: 'damage' }),
+  e('breach', 'Breach', 4, 2, 4, [15, 9], [65, 9], ['mace'], { exclusive: 'damage' }),
+  e('wind_burst', 'Wind Burst', 3, 2, 4, [15, 9], [65, 9], [], { treasure: true, supported: ['mace'] }),
   // Tools
-  e('efficiency', 'Efficiency', 5, 10, [1, 10], [51, 10], MINING),
-  e('fortune', 'Fortune', 3, 2, [15, 9], [65, 9], MINING, { exclusive: 'mining' }),
-  e('silk_touch', 'Silk Touch', 1, 1, [15, 0], [65, 0], MINING, { exclusive: 'mining' }),
+  e('efficiency', 'Efficiency', 5, 10, 1, [1, 10], [51, 10], MINING),
+  e('fortune', 'Fortune', 3, 2, 4, [15, 9], [65, 9], MINING, { exclusive: 'mining' }),
+  e('silk_touch', 'Silk Touch', 1, 1, 8, [15, 0], [65, 0], MINING, { exclusive: 'mining' }),
   // Bow, crossbow, trident, fishing rod
-  e('power', 'Power', 5, 10, [1, 10], [16, 10], ['bow']),
-  e('punch', 'Punch', 2, 2, [12, 20], [37, 20], ['bow']),
-  e('flame', 'Flame', 1, 2, [20, 0], [50, 0], ['bow']),
-  e('infinity', 'Infinity', 1, 1, [20, 0], [50, 0], ['bow'], { exclusive: 'bow' }),
-  e('multishot', 'Multishot', 1, 2, [20, 0], [50, 0], ['crossbow'], { exclusive: 'crossbow' }),
-  e('piercing', 'Piercing', 4, 10, [1, 10], [50, 0], ['crossbow'], { exclusive: 'crossbow' }),
-  e('quick_charge', 'Quick Charge', 3, 5, [12, 20], [50, 0], ['crossbow']),
-  e('impaling', 'Impaling', 5, 2, [1, 8], [21, 8], ['trident'], { exclusive: 'damage' }),
-  e('riptide', 'Riptide', 3, 2, [17, 7], [50, 0], ['trident'], { exclusive: 'riptide' }),
-  e('loyalty', 'Loyalty', 3, 5, [12, 7], [50, 0], ['trident'], { exclusive: 'riptide' }),
-  e('channeling', 'Channeling', 1, 1, [25, 0], [50, 0], ['trident'], { exclusive: 'riptide' }),
-  e('luck_of_the_sea', 'Luck of the Sea', 3, 2, [15, 9], [65, 9], ['fishing_rod']),
-  e('lure', 'Lure', 3, 2, [15, 9], [65, 9], ['fishing_rod']),
+  e('power', 'Power', 5, 10, 1, [1, 10], [16, 10], ['bow']),
+  e('punch', 'Punch', 2, 2, 4, [12, 20], [37, 20], ['bow']),
+  e('flame', 'Flame', 1, 2, 4, [20, 0], [50, 0], ['bow']),
+  e('infinity', 'Infinity', 1, 1, 8, [20, 0], [50, 0], ['bow'], { exclusive: 'bow' }),
+  e('multishot', 'Multishot', 1, 2, 4, [20, 0], [50, 0], ['crossbow'], { exclusive: 'crossbow' }),
+  e('piercing', 'Piercing', 4, 10, 1, [1, 10], [50, 0], ['crossbow'], { exclusive: 'crossbow' }),
+  e('quick_charge', 'Quick Charge', 3, 5, 2, [12, 20], [50, 0], ['crossbow']),
+  e('impaling', 'Impaling', 5, 2, 4, [1, 8], [21, 8], ['trident'], { exclusive: 'damage' }),
+  e('riptide', 'Riptide', 3, 2, 4, [17, 7], [50, 0], ['trident'], { exclusive: 'riptide' }),
+  e('loyalty', 'Loyalty', 3, 5, 2, [12, 7], [50, 0], ['trident'], { exclusive: 'riptide' }),
+  e('channeling', 'Channeling', 1, 1, 8, [25, 0], [50, 0], ['trident'], { exclusive: 'riptide' }),
+  e('luck_of_the_sea', 'Luck of the Sea', 3, 2, 4, [15, 9], [65, 9], ['fishing_rod']),
+  e('lure', 'Lure', 3, 2, 4, [15, 9], [65, 9], ['fishing_rod']),
   // Any durable item
-  e('unbreaking', 'Unbreaking', 3, 5, [5, 8], [55, 8], DURABILITY),
-  e('mending', 'Mending', 1, 2, [25, 25], [75, 25], [], { treasure: true, supported: DURABILITY, exclusive: 'bow' }),
-  e('binding_curse', 'Curse of Binding', 1, 1, [25, 0], [50, 0], [], { treasure: true, supported: ARMOR_KINDS }),
-  e('vanishing_curse', 'Curse of Vanishing', 1, 1, [25, 0], [50, 0], [], { treasure: true, supported: DURABILITY }),
+  e('unbreaking', 'Unbreaking', 3, 5, 2, [5, 8], [55, 8], DURABILITY),
+  e('mending', 'Mending', 1, 2, 4, [25, 25], [75, 25], [], { treasure: true, supported: DURABILITY, exclusive: 'bow' }),
+  e('binding_curse', 'Curse of Binding', 1, 1, 8, [25, 0], [50, 0], [], { treasure: true, supported: ARMOR_KINDS }),
+  e('vanishing_curse', 'Curse of Vanishing', 1, 1, 8, [25, 0], [50, 0], [], { treasure: true, supported: DURABILITY }),
 ];
 
 /** The table's three offers: lapis and levels paid (the shown level is only required). */

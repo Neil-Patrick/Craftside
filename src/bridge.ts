@@ -8,18 +8,23 @@ export interface BridgeEvents {
   /** game → UI: where to show the "Press E" prompt for an interactable, in CSS px relative to #game */
   prompt: { id: InteractableId; visible: boolean; x: number; y: number };
   /**
-   * game → UI: where the portal's "Lapis and Lore" sign stands (above its book), in CSS px relative to #game;
+   * game → UI: where a portal's HTML sign stands ("Lapis and Lore" above its book; "Coming Soon" over the Brewing
+   * Guide portal), in CSS px relative to #game;
    * `viewWidth`: the game view's width in CSS px; `zoom`: the world's pixel zoom. Not visible while there is
-   * no player (title screen) or the camera is still gliding down; `onScreen`: the point is inside the view.
+   * no player (title screen) or the camera is still gliding down; `onScreen`: the portal (its archway) is at least partly inside the view.
    * Sent only when something changed.
    */
-  'portal:anchor': { visible: boolean; onScreen: boolean; x: number; y: number; viewWidth: number; zoom: number };
+  'portal:anchor': { id: InteractableId; visible: boolean; onScreen: boolean; x: number; y: number; viewWidth: number; zoom: number };
+  /** game → UI: the player tried to use something that is not open yet (the Brewing Guide portal): its sign shakes */
+  'interact:denied': { id: InteractableId };
   /** UI → game: the player asked to use something (prompt, portal sign, clicking it) */
   interact: { id: InteractableId };
   /** game → UI: the portal effect finished; show what is behind the portal */
   'portal:enter': undefined;
   /** UI → game: the player came back through the portal */
   'portal:return': undefined;
+  /** game → UI: how much of the world's files have loaded (0..1; the loading screen's bar) */
+  'load:progress': { progress: number };
 }
 
 type Key = keyof BridgeEvents;

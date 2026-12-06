@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLAND } from '../data/island';
+import { ISLAND, type DayPhase } from '../data/island';
 import { effectiveVolume, onVolumeChange } from '../settings';
 import { asset } from '../ui/dom';
 
@@ -17,6 +17,8 @@ const VARIANTS = {
   bookClose: range('item/book/close_put', 2),
   amethyst: range('block/amethyst/resonate', 4),
   candle: range('block/candle/ambient', 9),
+  dayAmbience: [...range('block/dry_grass/wind', 12), ...range('block/poplar_leaves/ambient', 24)],
+  nightAmbience: [...range('block/firefly_bush/firefly_bush', 11), 'block/deadbush/sandblock_version/crickets', 'block/deadbush/sandblock_version/insect1'],
   portalHum: ['portal/portal'],
   portalTrigger: ['portal/trigger'],
 } as const;
@@ -46,6 +48,8 @@ export interface SoundCues {
   landing: number;
   /** The character is near the book (it opens). */
   bookNear: boolean;
+  /** Phase of the island's clock: picks the day or night ambience. */
+  phase: DayPhase;
 }
 
 export class IslandSounds {
@@ -58,6 +62,11 @@ export class IslandSounds {
   private readonly book: THREE.PositionalAudio;
   private readonly hum: THREE.PositionalAudio;
   private readonly voices: THREE.PositionalAudio[];
+  private readonly nature: THREE.PositionalAudio[];
+  private natureTimer = 0;
+  private nextNature = 0;
+  private naturePlays = 0;
+  private natureSet: 'day' | 'night' | null = null;
   private readonly ray = new THREE.Raycaster();
   private readonly origin = new THREE.Vector3();
   private static readonly DOWN = new THREE.Vector3(0, -1, 0);
@@ -89,12 +98,15 @@ export class IslandSounds {
     this.book = placed(places.book, S.book.refDistance, S.book.maxDistance);
     this.hum = placed(places.portal, S.portal.refDistance, S.portal.maxDistance);
     this.voices = Array.from({ length: S.ambient.voices }, () => placed(undefined, S.ambient.refDistance, S.ambient.maxDistance));
+    const N = S.ambience;
+    this.nature = Array.from({ length: N.voices }, () => placed(undefined, N.refDistance, N.maxDistance));
     this.ray.far = 0.8;
 
     // Muting and the volume (settings) set the listener's master volume.
     this.listener.setMasterVolume(effectiveVolume());
     this.stopMute = onVolumeChange((v) => this.listener.setMasterVolume(v));
     this.ambientTimer = this.ambientDelay();
+    this.natureTimer = this.natureDelay();
   }
 
   /** Loads every variant (in the background; missing files are reported once and stay silent), then starts the portal's hum. */
@@ -121,9 +133,9 @@ export class IslandSounds {
     if (this.listener.context.state === 'suspended') void this.listener.context.resume();
   }
 
-  private start(audio: THREE.Audio | THREE.PositionalAudio, name: SoundName, volume: number, loop = false, rate = 1): void {
+  private start(audio: THREE.Audio | THREE.PositionalAudio, name: SoundName, volume: number, loop = false, rate = 1): boolean {
     const buffer = this.buffers.get(pick(VARIANTS[name]));
-    if (!buffer) return;
+    if (!buffer) return false;
     if (audio.isPlaying) audio.stop();
     audio.setBuffer(buffer);
     audio.setLoop(loop);
@@ -132,6 +144,7 @@ export class IslandSounds {
     audio.play();
     if (this.recent.length === RECENT) this.recent.shift();
     this.recent.push(name);
+    return true;
   }
 
   /** The kind of block under the feet, from the material of the surface right below. */
@@ -155,6 +168,26 @@ export class IslandSounds {
     return THREE.MathUtils.lerp(A.minDelay, A.maxDelay, Math.random());
   }
 
+  private natureDelay(): number {
+    const N = ISLAND.sounds.ambience;
+    return THREE.MathUtils.lerp(N.minDelay, N.maxDelay, Math.random());
+  }
+
+  /** One day or night sound (by the phase) at a random point around the listener. */
+  private playNature(cues: SoundCues): void {
+    const N = ISLAND.sounds.ambience;
+    const night = Math.random() < N.nightShare[cues.phase];
+    const voice = this.nature[this.nextNature];
+    this.nextNature = (this.nextNature + 1) % this.nature.length;
+    const angle = Math.random() * Math.PI * 2;
+    const radius = THREE.MathUtils.lerp(N.minRadius, N.maxRadius, Math.random());
+    voice.position.set(cues.feet.x + Math.cos(angle) * radius, cues.feet.y + 1 + Math.random() * 3, cues.feet.z + Math.sin(angle) * radius);
+    if (this.start(voice, night ? 'nightAmbience' : 'dayAmbience', N.volume)) {
+      this.naturePlays++;
+      this.natureSet = night ? 'night' : 'day';
+    }
+  }
+
   update(dt: number, cues: SoundCues): void {
     const S = ISLAND.sounds;
     // Footsteps: the first right away, then one per interval; a landing plays one louder.
@@ -175,6 +208,12 @@ export class IslandSounds {
       this.start(this.book, cues.bookNear ? 'bookOpen' : 'bookClose', S.book.volume);
     }
     this.bookNear = cues.bookNear;
+
+    this.natureTimer -= dt;
+    if (this.natureTimer <= 0) {
+      this.natureTimer = this.natureDelay();
+      this.playNature(cues);
+    }
 
     // Now and then, an amethyst chime or a candle crackle at one of their blocks.
     this.ambientTimer -= dt;
@@ -199,12 +238,18 @@ export class IslandSounds {
   }
 
   debugState() {
-    return { missing: this.missing.size, played: [...this.recent], volume: this.listener.getMasterVolume() };
+    return {
+      missing: this.missing.size,
+      played: [...this.recent],
+      volume: this.listener.getMasterVolume(),
+      ambiencePlays: this.naturePlays,
+      ambienceLast: this.natureSet,
+    };
   }
 
   dispose(): void {
     this.stopMute();
-    for (const a of [...this.steps, this.book, this.hum, ...this.voices]) {
+    for (const a of [...this.steps, this.book, this.hum, ...this.voices, ...this.nature]) {
       if (a.isPlaying) a.stop();
       a.disconnect();
       a.removeFromParent();

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { emit, keysBelongToUi, on, type BridgeEvents } from '../bridge';
+import { emit, keysBelongToUi, on } from '../bridge';
 import type { CharacterDef } from '../data/characters';
 import { CHARACTERS, SPRITE } from '../data/characters';
 import { WORLD, worldSize, type BackdropDef } from '../data/world';
@@ -18,6 +18,7 @@ import {
   bakeLayers,
   composeGlow,
   composeSpark,
+  glowKey,
   layerKey,
   preloadWorldArt,
   trackLoadErrors,
@@ -57,6 +58,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly parallax = new Parallax();
   private player: Player | null = null;
   private panDir = 1;
+  /** Every portal in world.json; `portal` is the one that opens (the Nether portal), the others are coming soon. */
+  private readonly portals: Portal[] = [];
   private portal?: Portal;
   private readonly backdrop: Backdrop[] = [];
   /** Set in create (debugState can be read while the scene still loads). */
@@ -71,8 +74,6 @@ export class WorldScene extends Phaser.Scene {
   private boundsRight = 0;
   private worldTop = 0;
   private skyTop = 0;
-  /** Where the portal's HTML sign goes; reused, sent only when it changes. */
-  private readonly anchor: BridgeEvents['portal:anchor'] = { visible: false, onScreen: false, x: 0, y: 0, viewWidth: 0, zoom: 1 };
 
   constructor() {
     super('world');
@@ -85,6 +86,7 @@ export class WorldScene extends Phaser.Scene {
 
   preload(): void {
     trackLoadErrors(this, this.textureState);
+    this.load.on('progress', (progress: number) => emit('load:progress', { progress }));
     preloadWorldArt(this, WORLD);
     this.sounds.preload();
     // Every character (two small sheets), so the title screen can switch to any of them without loading.
@@ -97,6 +99,7 @@ export class WorldScene extends Phaser.Scene {
     this.sounds.reportMissing();
     bakeLayers(this, WORLD);
     composeGlow(this, cssVar('--color-portal-glow'));
+    for (const p of WORLD.props) if (p.glow) composeGlow(this, p.glow, glowKey(p.id, true));
     composeSpark(this);
 
     this.createBackdrop();
@@ -111,11 +114,13 @@ export class WorldScene extends Phaser.Scene {
     this.endFade = new EndFade(this, WORLD, END_FADE_DEPTH);
 
     const play = (name: Parameters<Sounds['play']>[0]) => this.sounds.play(name);
-    const portalDef = WORLD.props.find((p) => p.type === 'portal');
-    if (portalDef) this.portal = new Portal(this, WORLD, portalDef, cssVar('--color-portal'), play);
+    for (const def of WORLD.props) {
+      if (def.type === 'portal') this.portals.push(new Portal(this, WORLD, def, cssVar('--color-portal'), play));
+    }
+    this.portal = this.portals.find((p) => !p.soon);
 
     const offInteract = on('interact', ({ id }) => {
-      if (id === 'portal' && this.player && !this.glide) this.portal?.enter();
+      if (this.player && !this.glide) this.portals.find((p) => p.anchor.id === id)?.use();
     });
     const offReturn = on('portal:return', () => {
       if (!this.portal) return;
@@ -134,7 +139,7 @@ export class WorldScene extends Phaser.Scene {
       // No key capture: the page keeps arrow keys and E for overlays and form controls.
       this.keys = this.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, shift: K.SHIFT }, false) as MoveKeys;
       this.input.keyboard.on('keydown-E', (e: KeyboardEvent) => {
-        if (!e.repeat && this.player && !keysBelongToUi(e.target) && this.portal?.proximity.isNear) this.portal.enter();
+        if (!e.repeat && this.player && !this.glide && !keysBelongToUi(e.target)) this.portals.find((p) => p.proximity.isNear)?.use();
       });
     }
 
@@ -146,10 +151,10 @@ export class WorldScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.fitCamera();
     this.setCharacter(this.character, false);
-    this.portal?.setMotion(prefersReducedMotion());
+    for (const p of this.portals) p.setMotion(prefersReducedMotion());
     const offMotion = onReducedMotionChange((reduced) => {
       if (this.player) cam.setLerp(this.cameraLerp(), this.cameraLerp());
-      this.portal?.setMotion(reduced);
+      for (const p of this.portals) p.setMotion(reduced);
       if (reduced && this.glide) this.endGlide();
       else this.fitCamera();
     });
@@ -184,7 +189,7 @@ export class WorldScene extends Phaser.Scene {
   setCharacter(character: CharacterDef | null, ready = true): void {
     const fromSky = !this.player || !!this.glide;
     this.cancelGlide();
-    this.portal?.reset(); // Main Menu during the portal's fade, or after the island: no way in left open
+    for (const p of this.portals) p.reset(); // Main Menu during the portal's fade, or after the island: no way in left open
     this.player?.sprite.destroy();
     this.player = null;
     this.character = character;
@@ -200,10 +205,10 @@ export class WorldScene extends Phaser.Scene {
       }
       this.settleOnPlayer();
     } else {
-      if (this.portal) this.portal.usable = false;
+      for (const p of this.portals) p.usable = false;
       cam.stopFollow();
       cam.resetFX(); // no portal fade left over the sky
-      this.portal?.update(Number.NEGATIVE_INFINITY); // no prompt without a player
+      for (const p of this.portals) p.update(Number.NEGATIVE_INFINITY); // no prompt without a player
       this.fitCamera(); // the sky view: the camera above the world, at once
     }
     if (ready) this.onReady();
@@ -215,7 +220,7 @@ export class WorldScene extends Phaser.Scene {
     if (!player) return;
     const cam = this.cameras.main;
     this.fitCamera();
-    if (this.portal) this.portal.usable = true;
+    for (const p of this.portals) p.usable = true;
     cam.setScroll(this.playerScrollX(player.sprite.x), this.playerScrollY(player.sprite.y));
     this.followPlayer();
   }
@@ -276,26 +281,10 @@ export class WorldScene extends Phaser.Scene {
     cam.setScroll(Math.min(max, Math.max(this.boundsLeft, x)), cam.scrollY);
   }
 
-  /** Tells the UI where the portal's "Lapis and Lore" sign goes (CSS px over #game); only when it changed. */
-  private sendPortalAnchor(): void {
-    const portal = this.portal;
-    if (!portal) return;
-    const cam = this.cameras.main;
-    const zoom = this.scale.zoom;
-    const x = Math.round((portal.centerX - cam.worldView.x) * zoom);
-    const y = Math.round((portal.signY - cam.worldView.y) * zoom);
-    const viewWidth = Math.round(cam.width * zoom);
+  /** Tells the UI where each portal's sign goes (CSS px over #game); only when one changed. */
+  private sendPortalAnchors(): void {
     const visible = !!this.player && !this.glide;
-    const onScreen = x >= 0 && x <= viewWidth;
-    const a = this.anchor;
-    if (a.x === x && a.y === y && a.visible === visible && a.onScreen === onScreen && a.viewWidth === viewWidth && a.zoom === zoom) return;
-    a.x = x;
-    a.y = y;
-    a.visible = visible;
-    a.onScreen = onScreen;
-    a.viewWidth = viewWidth;
-    a.zoom = zoom;
-    emit('portal:anchor', a);
+    for (const p of this.portals) p.sendAnchor(visible);
   }
 
   /**
@@ -333,7 +322,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     this.sky?.update(time, delta, reduced);
-    this.sendPortalAnchor();
+    this.sendPortalAnchors();
     if (!this.player) {
       this.pan(delta);
       return;
@@ -347,11 +336,11 @@ export class WorldScene extends Phaser.Scene {
     const k = keysBelongToUi() ? undefined : this.keys;
     const left = virtualInput.left || !!(k && (k.left.isDown || k.a.isDown));
     const right = virtualInput.right || !!(k && (k.right.isDown || k.d.isDown));
-    const dir = this.portal?.locksMovement ? 0 : Number(right) - Number(left);
+    const dir = this.portals.some((p) => p.locksMovement) ? 0 : Number(right) - Number(left);
     const sprint = virtualInput.sprint || !!(k && k.shift.isDown);
     this.player.update(dir, delta, sprint);
     this.footsteps(this.player.isWalking, delta);
-    this.portal?.update(this.player.sprite.x);
+    for (const p of this.portals) p.update(this.player.sprite.x);
   }
 
   /** One step sound right away, then one per interval while walking. */
@@ -402,6 +391,7 @@ export class WorldScene extends Phaser.Scene {
   /** Read-only snapshot for automated UI checks. */
   debugState() {
     const s = this.player?.sprite;
+    const soon = this.portals.find((p) => p.soon);
     return {
       character: this.character?.id ?? null,
       playerX: s?.x ?? null,
@@ -429,7 +419,9 @@ export class WorldScene extends Phaser.Scene {
       /** The camera is gliding down from the sky to the new player. */
       gliding: !!this.glide,
       /** Where the portal's HTML sign goes (the last values sent to the UI). */
-      portalAnchor: { ...this.anchor },
+      portalAnchor: this.portal ? { ...this.portal.anchor } : null,
+      /** The Brewing Guide portal (coming soon): where it stands, whether the player is near it, its sign's anchor. */
+      brewing: soon ? { x: soon.centerX, near: soon.proximity.isNear, anchor: { ...soon.anchor } } : null,
       gameSize: { width: this.scale.width, height: this.scale.height },
       muted: this.sound.mute,
       volume: this.sound.volume,

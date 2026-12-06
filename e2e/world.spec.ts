@@ -166,13 +166,11 @@ test.describe('world', () => {
     expect(await clouds()).toBe(before);
   });
 
-  test('the clouds drift slowly', async ({ page }) => {
+  test('the clouds stay still while the camera is still', async ({ page }) => {
     await enterWorld(page);
     const clouds = () => state(page).then((st) => st.backdrop.find((b) => b.id === 'clouds')!.tileX!);
     const before = await clouds();
     await page.waitForTimeout(1_500);
-    const drift = (await clouds()) - before;
-    expect(drift).toBeGreaterThan(1); // about 4 px per second
-    expect(drift).toBeLessThan(15);
+    expect(await clouds()).toBe(before); // no drift of their own (they still scroll with the camera, slowly)
   });
 });

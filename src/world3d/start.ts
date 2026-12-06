@@ -317,7 +317,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   canvas.addEventListener('pointerup', onRelease);
   const onView = new THREE.Vector3();
 
-  const cues = { feet: character.position, stepping: false, sprinting: false, landing: 0, bookNear: false };
+  const cues = { feet: character.position, stepping: false, sprinting: false, landing: 0, bookNear: false, phase: phase as DayPhase };
   renderer.setAnimationLoop((time) => {
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1); // a hidden tab must not make particles jump
@@ -342,6 +342,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     const near = bookMotion?.near ?? false;
     if (near !== cues.bookNear) onTableNear?.(near);
     cues.bookNear = near;
+    cues.phase = phase;
     sounds.update(dt, cues);
     renderer.shadowMap.needsUpdate = shadows;
     outline.setStrength(outlineGate.update(dt, camera.position, character.root.position, reduced));
@@ -424,7 +425,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         silhouette: outline.enabled,
         hiddenShare: outlineGate.hiddenShare,
         runesVisible: glyphs.reduce((n, g) => n + (g.visible ? 1 : 0), 0),
-        sounds: sounds.debugState(),
+        sounds: { ...sounds.debugState(), ambience: phase },
       }),
       teleport: (x, y, z) => character.place(x, y, z),
       // The camera around the character: azimuth and polar angle (radians), distance (clamped like the player's).

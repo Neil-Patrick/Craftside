@@ -95,6 +95,7 @@ test.describe('enchanting table', () => {
 
   test('layout: no horizontal scroll and 44px targets at several widths', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'widths are set explicitly on desktop');
+    test.setTimeout(240_000); // loads the 3D island (twice for the ambience); slow when the whole suite runs
     await toTheTable(page);
     await enchant(page).click();
     for (const width of [320, 768, 1280]) {
@@ -189,5 +190,101 @@ test.describe('enchanting table', () => {
     expect(await hasHorizontalOverflow(page)).toBe(false);
     expect(await smallTouchTargets(page, '#enchanting')).toEqual([]);
     await page.screenshot({ path: 'test-results/screenshots/enchanting-mobile.png' });
+  });
+});
+
+// Pages 3 and 4: the anvil order, behind the bookmark tab or the page-turn arrow.
+test.describe('anvil order', () => {
+  test.setTimeout(120_000);
+  test.skip(({ isMobile }) => isMobile, 'covered on desktop; the layout test checks phone widths');
+
+  const anvilSpread = (page: Page) => dialog(page).locator('#book-spread-anvil');
+  const choice = (page: Page, name: string) => anvilSpread(page).locator('.anvil-choice').filter({ hasText: name });
+  const stepCosts = async (page: Page) =>
+    (await anvilSpread(page).locator('.anvil-step-cost').allTextContents()).map((t) => Number.parseInt(t, 10));
+  const total = async (page: Page, term: string) =>
+    Number(await anvilSpread(page).locator('.anvil-totals dt', { hasText: term }).locator('xpath=following-sibling::dd[1]').textContent());
+
+  test('the arrows and tabs turn between the table and the anvil, with a page turn', async ({ page }) => {
+    const problems = trackProblems(page);
+    await enterWorld(page);
+    await page.keyboard.press('q');
+    await expect(dialog(page)).toBeVisible();
+    const turns = () => page.evaluate(() => (window as unknown as { __craftsideUiSound: { played: { pageTurn: number } } }).__craftsideUiSound.played.pageTurn);
+    const before = await turns();
+
+    await dialog(page).getByRole('button', { name: 'Next Page' }).click();
+    await expect(anvilSpread(page)).toBeVisible();
+    await expect(dialog(page).locator('#book-spread-table')).toBeHidden();
+    await expect(dialog(page).getByRole('tab', { name: 'Anvil Order' })).toHaveAttribute('aria-selected', 'true');
+    await expect(anvilSpread(page)).toContainText('Page 3 of 4');
+    await expect(anvilSpread(page)).toContainText('Page 4 of 4');
+    await expect(dialog(page).getByRole('button', { name: 'Previous Page' })).toBeFocused();
+    expect(await turns()).toBeGreaterThan(before);
+
+    await dialog(page).getByRole('button', { name: 'Previous Page' }).click();
+    await expect(dialog(page).locator('#book-spread-table')).toBeVisible();
+
+    // Keyboard: the tabs move with the arrow keys.
+    await dialog(page).getByRole('tab', { name: 'Enchanting Table' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(anvilSpread(page)).toBeVisible();
+    await expect(dialog(page).getByRole('tab', { name: 'Anvil Order' })).toBeFocused();
+
+    // It reopens on the spread used last.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('q');
+    await expect(anvilSpread(page)).toBeVisible();
+    await expect(page.locator('#anvil-title')).toBeFocused();
+    await page.screenshot({ path: 'test-results/screenshots/anvil-empty.png' });
+    expect(problems).toEqual([]);
+  });
+
+  test('a sword with Sharpness V, Unbreaking III and Mending: the steps and totals', async ({ page }) => {
+    await enterWorld(page);
+    await page.keyboard.press('q');
+    await choose(page, 'Sword');
+    await dialog(page).getByRole('tab', { name: 'Anvil Order' }).click();
+    await expect(anvilSpread(page).locator('.anvil-item-name')).toHaveText('Diamond Sword');
+
+    await choice(page, 'Sharpness').locator('.anvil-check').click();
+    // Smite and Bane of Arthropods cannot go with Sharpness.
+    await expect(choice(page, 'Smite').getByRole('checkbox')).toBeDisabled();
+    await expect(choice(page, 'Smite')).toContainText("Can't go with Sharpness");
+    await choice(page, 'Unbreaking').locator('.anvil-check').click();
+    await choice(page, 'Mending').locator('.anvil-check').click();
+    await expect(choice(page, 'Sharpness').getByRole('combobox', { name: 'Sharpness Level' })).toHaveValue('5');
+
+    const steps = anvilSpread(page).locator('.anvil-step');
+    await expect(steps).toHaveCount(3); // three books: three anvil steps
+    const costs = await stepCosts(page);
+    expect(await total(page, 'Levels')).toBe(costs.reduce((a, b) => a + b, 0));
+    await expect(anvilSpread(page).locator('.anvil-step.is-expensive')).toHaveCount(0);
+    await anvilSpread(page).locator('.anvil-results').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'test-results/screenshots/anvil-sword.png' });
+
+    // Fewest Levels never needs more levels than Least XP.
+    const xpLevels = await total(page, 'Levels');
+    await anvilSpread(page).getByLabel('Fewest Levels').check();
+    expect(await total(page, 'Levels')).toBeLessThanOrEqual(xpLevels);
+
+    // An item that has been on the anvil six times already: too expensive.
+    await page.getByLabel('Prior Work on the Item').fill('6');
+    await expect(anvilSpread(page).locator('.anvil-step.is-expensive').first()).toBeVisible();
+    await expect(anvilSpread(page).locator('.anvil-summary')).toContainText('Too Expensive');
+  });
+
+  test('layout of the anvil pages: no horizontal scroll and 44px targets', async ({ page }) => {
+    await enterWorld(page);
+    await page.keyboard.press('q');
+    await dialog(page).getByRole('tab', { name: 'Anvil Order' }).click();
+    await choice(page, 'Efficiency').locator('.anvil-check').click();
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(anvilSpread(page)).toBeVisible();
+      expect(await hasHorizontalOverflow(page), `h-scroll at ${width}px`).toBe(false);
+      expect(await smallTouchTargets(page, '#enchanting'), `small targets at ${width}px`).toEqual([]);
+      await page.screenshot({ path: `test-results/screenshots/anvil-${width}.png` });
+    }
   });
 });

@@ -215,6 +215,22 @@ export const ISLAND = {
     portal: { hum: 0.2, trigger: 0.25, refDistance: 2, maxDistance: 9 },
     /** Every minDelay..maxDelay seconds, an amethyst chime or a candle crackle somewhere near its block. */
     ambient: { minDelay: 3, maxDelay: 8, volume: 0.5, refDistance: 2, maxDistance: 12, voices: 4 },
+    /**
+     * Quiet nature sounds all around, by the time of day: wind and leaves by day, fireflies and crickets by
+     * night. Every minDelay..maxDelay seconds one plays at a random point minRadius..maxRadius from the listener.
+     * nightShare is the chance (0..1) that the night set is chosen, per phase (dawn and dusk blend the two).
+     */
+    ambience: {
+      minDelay: 2.5,
+      maxDelay: 6,
+      volume: 0.2,
+      refDistance: 4,
+      maxDistance: 20,
+      minRadius: 4,
+      maxRadius: 14,
+      voices: 3,
+      nightShare: { night: 1, dawn: 0.4, day: 0, dusk: 0.6 },
+    },
   },
 
   /**

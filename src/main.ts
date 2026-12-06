@@ -1,5 +1,3 @@
-import './styles/tokens.css';
-import './styles/base.css';
 import './styles/panel.css';
 import './styles/select.css';
 import './styles/hud.css';
@@ -7,13 +5,12 @@ import './styles/island.css';
 import './styles/panels.css';
 import './styles/title.css';
 import './styles/enchanting.css';
-import './styles/loader.css';
 
-import { emit, on } from './bridge';
+import { emit, on, type BridgeEvents } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
 import { type CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
-import './motion'; // marks <html data-motion> for the CSS before anything is shown
+import { prefersReducedMotion } from './motion'; // also marks <html data-motion> for the CSS before anything is shown
 import { ISLAND_DESCRIPTION } from './content/island';
 import type { DayPhase } from './data/island';
 import { getSetting, setSetting } from './settings';
@@ -41,6 +38,7 @@ const prompt = must<HTMLButtonElement>('#interact-prompt');
 const promptKeys = must('.prompt-keys', prompt);
 const promptTouch = must('.prompt-touch', prompt);
 const portalSign = must<HTMLButtonElement>('#portal-sign');
+const brewingSign = must('#brewing-sign');
 const portalScreen = must('#portal-screen');
 const portalTitle = must('#portal-title');
 const islandView = must('#island-view');
@@ -64,6 +62,7 @@ function openEnchanting(by?: HTMLElement | null): void {
 const islandHud = mountIslandHud(portalScreen, panels, must('#guide'));
 splitTitle(titleLogo, 14);
 splitTitle(portalSign, 6);
+splitTitle(brewingSign, 6);
 
 const place = () => ui.dataset.place as Place;
 function setPlace(next: Place): void {
@@ -75,16 +74,35 @@ function setPlace(next: Place): void {
 const use = (id: InteractableId) => emit('interact', { id });
 portalSign.addEventListener('click', () => use('portal'));
 
-// The sign stands over the portal's book, sized to the world's pixels (CSS: .portal-sign); while the portal
-// is out of view it waits at the nearest edge of the screen, so it can always be reached.
-on('portal:anchor', ({ visible, x, y, viewWidth, zoom }) => {
-  portalSign.hidden = !visible;
-  if (!visible) return;
-  const style = portalSign.style;
+// The "Lapis and Lore" sign stands over the portal's book, sized to the world's pixels (CSS: .portal-sign); while
+// the portal is out of view it waits at the nearest edge of the screen, so it can always be reached. The red
+// "Coming Soon" sign over the Brewing Guide portal is not a button and simply hides while its portal is out of view.
+function placeSign(sign: HTMLElement, { x, y, viewWidth, zoom }: BridgeEvents['portal:anchor']): void {
+  const style = sign.style;
   style.setProperty('--anchor-x', `${x}px`);
   style.setProperty('--anchor-y', `${y}px`);
   style.setProperty('--view-width', `${viewWidth}px`);
   style.setProperty('--world-zoom', String(zoom));
+}
+on('portal:anchor', (anchor) => {
+  if (anchor.id === 'brewing') {
+    brewingSign.hidden = !anchor.visible || !anchor.onScreen;
+    if (!brewingSign.hidden) placeSign(brewingSign, anchor);
+  } else {
+    portalSign.hidden = !anchor.visible;
+    if (anchor.visible) placeSign(portalSign, anchor);
+  }
+});
+
+// Trying something that is not open yet: its sign shakes once (not under reduced motion).
+on('interact:denied', ({ id }) => {
+  if (id !== 'brewing' || prefersReducedMotion()) return;
+  brewingSign.classList.remove('is-shaking');
+  void brewingSign.offsetWidth; // restart the animation
+  brewingSign.classList.add('is-shaking');
+});
+brewingSign.addEventListener('animationend', (e) => {
+  if (e.animationName === 'sign-shake') brewingSign.classList.remove('is-shaking');
 });
 
 // One prompt, shown for whichever interactable the player is near.

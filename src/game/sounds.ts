@@ -14,6 +14,7 @@ const SOUNDS = {
   'portal-ambient': { volume: 0.15, variants: ['portal/portal'] },
   'portal-trigger': { volume: 0.25, variants: ['portal/trigger'] },
   'portal-travel': { volume: 0.18, variants: ['portal/travel'] },
+  'not-yet': { volume: 0.2, variants: ['note/bass'] }, // a soft low note: the Brewing Guide is not open yet
 } as const satisfies Record<string, { volume: number; variants: readonly string[] }>;
 
 export type SoundName = keyof typeof SOUNDS;

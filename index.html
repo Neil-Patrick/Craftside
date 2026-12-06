@@ -9,48 +9,98 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/assets/fonts/monocraft-latin.woff" as="font" type="font/woff" crossorigin />
+    <!-- Critical styles for the loading screen, in the head so it paints right (Vite bundles these; main.ts does not import them) -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/loader.css" />
   </head>
   <body>
     <!-- Loading screen: painted before any script (src/ui/loader.ts hides it). The logo is public/favicon.svg
          (rects only). Each block's --i is its order: top (yellow) first, bottom (purple) last. -->
     <div id="loader" class="loader" role="status" aria-label="Loading Craftside">
-      <svg class="loader-logo" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-            <rect style="--i: 0" x="160" y="32" width="192" height="32" fill="#FFDE3B" />
-            <rect style="--i: 1" x="96" y="64" width="320" height="32" fill="#FFD43B" />
-            <rect style="--i: 2" x="64" y="96" width="160" height="32" fill="#FFC93B" />
-            <rect style="--i: 3" x="224" y="96" width="96" height="32" fill="#C79D2E" />
-            <rect style="--i: 4" x="320" y="96" width="64" height="32" fill="#FFC93B" />
-            <rect style="--i: 5" x="384" y="96" width="64" height="32" fill="#B272FF" />
-            <rect style="--i: 6" x="64" y="128" width="128" height="32" fill="#FFBF3B" />
-            <rect style="--i: 7" x="192" y="128" width="32" height="32" fill="#C7952E" />
-            <rect style="--i: 8" x="320" y="128" width="32" height="32" fill="#C7952E" />
-            <rect style="--i: 9" x="352" y="128" width="96" height="32" fill="#B06DFF" />
-            <rect style="--i: 10" x="32" y="160" width="128" height="32" fill="#FFB43C" />
-            <rect style="--i: 11" x="160" y="160" width="32" height="32" fill="#C78D2F" />
-            <rect style="--i: 12" x="352" y="160" width="96" height="32" fill="#8751C7" />
-            <rect style="--i: 13" x="32" y="192" width="128" height="32" fill="#FFAA3C" />
-            <rect style="--i: 14" x="32" y="224" width="128" height="32" fill="#FF9F3C" />
-            <rect style="--i: 15" x="32" y="256" width="128" height="32" fill="#FD953C" />
-            <rect style="--i: 16" x="32" y="288" width="128" height="32" fill="#FA8A3C" />
-            <rect style="--i: 17" x="32" y="320" width="32" height="32" fill="#C0632F" />
-            <rect style="--i: 18" x="64" y="320" width="96" height="32" fill="#F67F3C" />
-            <rect style="--i: 19" x="160" y="320" width="32" height="32" fill="#8347D4" />
-            <rect style="--i: 20" x="352" y="320" width="96" height="32" fill="#8347D4" />
-            <rect style="--i: 21" x="64" y="352" width="64" height="32" fill="#F3753B" />
-            <rect style="--i: 22" x="128" y="352" width="96" height="32" fill="#753EC3" />
-            <rect style="--i: 23" x="320" y="352" width="128" height="32" fill="#753EC3" />
-            <rect style="--i: 24" x="64" y="384" width="32" height="32" fill="#BA532E" />
-            <rect style="--i: 25" x="96" y="384" width="320" height="32" fill="#6736B2" />
-            <rect style="--i: 26" x="416" y="384" width="32" height="32" fill="#502A8B" />
-            <rect style="--i: 27" x="96" y="416" width="64" height="32" fill="#45237E" />
-            <rect style="--i: 28" x="160" y="416" width="192" height="32" fill="#582DA1" />
-            <rect style="--i: 29" x="352" y="416" width="64" height="32" fill="#45237E" />
-            <rect style="--i: 30" x="160" y="448" width="192" height="32" fill="#3A1D70" />
+      <span class="loader-shooting" aria-hidden="true"></span>
+      <div class="loader-stage">
+        <span class="loader-glow" aria-hidden="true"></span>
+        <svg class="loader-logo" width="256" height="256" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+            <rect style="--i: 0; --g: 0.3" x="160" y="32" width="192" height="32" fill="#FFDE3B" />
+            <rect style="--i: 1; --g: 0.33" x="96" y="64" width="320" height="32" fill="#FFD43B" />
+            <rect style="--i: 2; --g: 0.25" x="64" y="96" width="160" height="32" fill="#FFC93B" />
+            <rect style="--i: 3; --g: 0.38" x="224" y="96" width="96" height="32" fill="#C79D2E" />
+            <rect style="--i: 4; --g: 0.45" x="320" y="96" width="64" height="32" fill="#FFC93B" />
+            <rect style="--i: 5; --g: 0.52" x="384" y="96" width="64" height="32" fill="#B272FF" />
+            <rect style="--i: 6; --g: 0.27" x="64" y="128" width="128" height="32" fill="#FFBF3B" />
+            <rect style="--i: 7; --g: 0.34" x="192" y="128" width="32" height="32" fill="#C7952E" />
+            <rect style="--i: 8; --g: 0.47" x="320" y="128" width="32" height="32" fill="#C7952E" />
+            <rect style="--i: 9; --g: 0.53" x="352" y="128" width="96" height="32" fill="#B06DFF" />
+            <rect style="--i: 10; --g: 0.27" x="32" y="160" width="128" height="32" fill="#FFB43C" />
+            <rect style="--i: 11; --g: 0.34" x="160" y="160" width="32" height="32" fill="#C78D2F" />
+            <rect style="--i: 12; --g: 0.56" x="352" y="160" width="96" height="32" fill="#8751C7" />
+            <rect style="--i: 13; --g: 0.3" x="32" y="192" width="128" height="32" fill="#FFAA3C" />
+            <rect style="--i: 14; --g: 0.33" x="32" y="224" width="128" height="32" fill="#FF9F3C" />
+            <rect style="--i: 15; --g: 0.36" x="32" y="256" width="128" height="32" fill="#FD953C" />
+            <rect style="--i: 16; --g: 0.39" x="32" y="288" width="128" height="32" fill="#FA8A3C" />
+            <rect style="--i: 17; --g: 0.38" x="32" y="320" width="32" height="32" fill="#C0632F" />
+            <rect style="--i: 18; --g: 0.44" x="64" y="320" width="96" height="32" fill="#F67F3C" />
+            <rect style="--i: 19; --g: 0.5" x="160" y="320" width="32" height="32" fill="#8347D4" />
+            <rect style="--i: 20; --g: 0.72" x="352" y="320" width="96" height="32" fill="#8347D4" />
+            <rect style="--i: 21; --g: 0.45" x="64" y="352" width="64" height="32" fill="#F3753B" />
+            <rect style="--i: 22; --g: 0.53" x="128" y="352" width="96" height="32" fill="#753EC3" />
+            <rect style="--i: 23; --g: 0.73" x="320" y="352" width="128" height="32" fill="#753EC3" />
+            <rect style="--i: 24; --g: 0.47" x="64" y="384" width="32" height="32" fill="#BA532E" />
+            <rect style="--i: 25; --g: 0.64" x="96" y="384" width="320" height="32" fill="#6736B2" />
+            <rect style="--i: 26; --g: 0.81" x="416" y="384" width="32" height="32" fill="#502A8B" />
+            <rect style="--i: 27; --g: 0.55" x="96" y="416" width="64" height="32" fill="#45237E" />
+            <rect style="--i: 28; --g: 0.67" x="160" y="416" width="192" height="32" fill="#582DA1" />
+            <rect style="--i: 29; --g: 0.8" x="352" y="416" width="64" height="32" fill="#45237E" />
+            <rect style="--i: 30; --g: 0.7" x="160" y="448" width="192" height="32" fill="#3A1D70" />
             <rect class="loader-star" style="--i: 31" x="328" y="232" width="16" height="16" fill="#ECE3FB" />
             <rect class="loader-star" style="--i: 32" x="424" y="264" width="16" height="16" fill="#ECE3FB" fill-opacity="0.7" />
             <rect class="loader-star" style="--i: 33" x="264" y="296" width="16" height="16" fill="#ECE3FB" fill-opacity="0.5" />
-      </svg>
-      <p class="loader-word" aria-hidden="true">Craftside</p>
+          <g class="loader-dusts">
+            <path class="loader-dust" style="--i: 0" d="M162 56h8v8h-8zM252 56h8v8h-8zM342 56h8v8h-8z" />
+            <path class="loader-dust" style="--i: 1" d="M98 88h8v8h-8zM252 88h8v8h-8zM406 88h8v8h-8z" />
+            <path class="loader-dust" style="--i: 2" d="M66 120h8v8h-8zM140 120h8v8h-8zM214 120h8v8h-8z" />
+            <path class="loader-dust" style="--i: 3" d="M226 120h8v8h-8zM268 120h8v8h-8zM310 120h8v8h-8z" />
+            <path class="loader-dust" style="--i: 4" d="M322 120h8v8h-8zM348 120h8v8h-8zM374 120h8v8h-8z" />
+            <path class="loader-dust" style="--i: 5" d="M386 120h8v8h-8zM412 120h8v8h-8zM438 120h8v8h-8z" />
+            <path class="loader-dust" style="--i: 6" d="M66 152h8v8h-8zM124 152h8v8h-8zM182 152h8v8h-8z" />
+            <path class="loader-dust" style="--i: 7" d="M194 152h8v8h-8zM214 152h8v8h-8z" />
+            <path class="loader-dust" style="--i: 8" d="M322 152h8v8h-8zM342 152h8v8h-8z" />
+            <path class="loader-dust" style="--i: 9" d="M354 152h8v8h-8zM396 152h8v8h-8zM438 152h8v8h-8z" />
+            <path class="loader-dust" style="--i: 10" d="M34 184h8v8h-8zM92 184h8v8h-8zM150 184h8v8h-8z" />
+            <path class="loader-dust" style="--i: 11" d="M162 184h8v8h-8zM182 184h8v8h-8z" />
+            <path class="loader-dust" style="--i: 12" d="M354 184h8v8h-8zM396 184h8v8h-8zM438 184h8v8h-8z" />
+            <path class="loader-dust" style="--i: 13" d="M34 216h8v8h-8zM92 216h8v8h-8zM150 216h8v8h-8z" />
+            <path class="loader-dust" style="--i: 14" d="M34 248h8v8h-8zM92 248h8v8h-8zM150 248h8v8h-8z" />
+            <path class="loader-dust" style="--i: 15" d="M34 280h8v8h-8zM92 280h8v8h-8zM150 280h8v8h-8z" />
+            <path class="loader-dust" style="--i: 16" d="M34 312h8v8h-8zM92 312h8v8h-8zM150 312h8v8h-8z" />
+            <path class="loader-dust" style="--i: 17" d="M34 344h8v8h-8zM54 344h8v8h-8z" />
+            <path class="loader-dust" style="--i: 18" d="M66 344h8v8h-8zM108 344h8v8h-8zM150 344h8v8h-8z" />
+            <path class="loader-dust" style="--i: 19" d="M162 344h8v8h-8zM182 344h8v8h-8z" />
+            <path class="loader-dust" style="--i: 20" d="M354 344h8v8h-8zM396 344h8v8h-8zM438 344h8v8h-8z" />
+            <path class="loader-dust" style="--i: 21" d="M66 376h8v8h-8zM92 376h8v8h-8zM118 376h8v8h-8z" />
+            <path class="loader-dust" style="--i: 22" d="M130 376h8v8h-8zM172 376h8v8h-8zM214 376h8v8h-8z" />
+            <path class="loader-dust" style="--i: 23" d="M322 376h8v8h-8zM380 376h8v8h-8zM438 376h8v8h-8z" />
+            <path class="loader-dust" style="--i: 24" d="M66 408h8v8h-8zM86 408h8v8h-8z" />
+            <path class="loader-dust" style="--i: 25" d="M98 408h8v8h-8zM252 408h8v8h-8zM406 408h8v8h-8z" />
+            <path class="loader-dust" style="--i: 26" d="M418 408h8v8h-8zM438 408h8v8h-8z" />
+            <path class="loader-dust" style="--i: 27" d="M98 440h8v8h-8zM124 440h8v8h-8zM150 440h8v8h-8z" />
+            <path class="loader-dust" style="--i: 28" d="M162 440h8v8h-8zM252 440h8v8h-8zM342 440h8v8h-8z" />
+            <path class="loader-dust" style="--i: 29" d="M354 440h8v8h-8zM380 440h8v8h-8zM406 440h8v8h-8z" />
+            <path class="loader-dust" style="--i: 30" d="M162 472h8v8h-8zM252 472h8v8h-8zM342 472h8v8h-8z" />
+          </g>
+        </svg>
+        <span class="loader-sparkle" style="--x: 12%; --y: 70%; --d: 0ms"></span>
+        <span class="loader-sparkle" style="--x: 86%; --y: 55%; --d: 900ms"></span>
+        <span class="loader-sparkle" style="--x: 30%; --y: 25%; --d: 1700ms"></span>
+        <span class="loader-sparkle" style="--x: 70%; --y: 18%; --d: 2500ms"></span>
+        <span class="loader-sparkle" style="--x: 50%; --y: 85%; --d: 3100ms"></span>
+        <span class="loader-sparkle" style="--x: 92%; --y: 80%; --d: 600ms"></span>
+      </div>
+      <p class="loader-word" aria-hidden="true"><span class="loader-letter" style="--i: 0">C</span><span class="loader-letter" style="--i: 1">r</span><span class="loader-letter" style="--i: 2">a</span><span class="loader-letter" style="--i: 3">f</span><span class="loader-letter" style="--i: 4">t</span><span class="loader-letter" style="--i: 5">s</span><span class="loader-letter" style="--i: 6">i</span><span class="loader-letter" style="--i: 7">d</span><span class="loader-letter" style="--i: 8">e</span></p>
+      <div class="loader-bar" role="progressbar" aria-label="Loading the World" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="loader-bar-fill"></span>
+      </div>
     </div>
     <div id="app">
       <!-- Phaser canvas: the world (sky, layers, player, portal, particles); also the title screen's backdrop -->
@@ -111,6 +161,12 @@
             <span class="title-word" aria-hidden="true">Lapis and Lore</span>
             <span class="title-sparkles" aria-hidden="true"></span>
           </button>
+          <!-- The Brewing Guide portal's sign: red, not a button (nothing to do yet), hidden while its portal is out of
+               view. aria-hidden: the prompt and the nearby announcement already say "Brewing Guide: Coming Soon". -->
+          <p id="brewing-sign" class="portal-sign is-soon" aria-hidden="true" hidden>
+            <span class="title-word">Coming Soon</span>
+            <span class="title-sparkles"></span>
+          </p>
           <div class="hud-top">
             <!-- The world's clock (Philippine time; the sky follows it), set in main.ts. Not a live region. -->
             <p class="clock world-clock"><time id="world-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
@@ -345,9 +401,17 @@
              An open book (our own CSS in the spirit of a book and quill): the frame stays put, the pages scroll
              inside it (no scrollbar: the arrow at the bottom scrolls them). data-owns-keys: the 2D world does not walk behind it. -->
         <dialog id="enchanting" class="enchanting" aria-labelledby="enchanting-title" data-owns-keys>
-          <div id="enchanting-pages" class="book-pages" tabindex="0" role="region" aria-label="Enchanting Table Pages">
+          <div class="book-top">
+            <div class="book-tabs" role="tablist" aria-label="Guide Sections">
+              <button id="book-tab-table" type="button" class="book-tab" role="tab" aria-selected="true" aria-controls="book-spread-table" aria-label="Enchanting Table"><span class="book-tab-more">Enchanting </span>Table</button>
+              <button id="book-tab-anvil" type="button" class="book-tab" role="tab" aria-selected="false" aria-controls="book-spread-anvil" aria-label="Anvil Order" tabindex="-1">Anvil<span class="book-tab-more"> Order</span></button>
+            </div>
+            <button type="button" class="book-close" aria-label="Close" data-enchant-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          </div>
+          <div id="enchanting-pages" class="book-pages" tabindex="0" role="region" aria-label="Guide Pages">
+            <div id="book-spread-table" class="book-spread" role="tabpanel" aria-labelledby="book-tab-table" data-spread="table">
             <form class="enchant-form book-page" novalidate>
-              <p class="page-number" aria-hidden="true">Page 1 of 2</p>
+              <p class="page-number" aria-hidden="true">Page 1 of 4</p>
               <h2 id="enchanting-title" class="panel-title enchant-title" tabindex="-1">Enchanting Table</h2>
               <fieldset class="enchant-group">
                 <legend>Item</legend>
@@ -376,7 +440,7 @@
               <svg class="book-flourish" viewBox="0 0 8 4" width="32" height="16" aria-hidden="true" focusable="false"><path d="M0 3h5v1H0zM5 2h1v1H5zM6 1h1v1H6zM7 0h1v1H7zM2 2h1v1H2zM1 1h1v1H1zM2 0h2v1H2z" fill="currentColor" /></svg>
             </form>
             <div class="enchant-results book-page">
-              <p class="page-number" aria-hidden="true">Page 2 of 2</p>
+              <p class="page-number" aria-hidden="true">Page 2 of 4</p>
               <p class="enchant-summary" role="status"></p>
               <section class="enchant-section" aria-labelledby="enchant-offers-title">
                 <h3 id="enchant-offers-title">Table Offers</h3>
@@ -392,8 +456,49 @@
               </section>
               <svg class="book-flourish is-right" viewBox="0 0 8 4" width="32" height="16" aria-hidden="true" focusable="false"><path d="M0 3h5v1H0zM5 2h1v1H5zM6 1h1v1H6zM7 0h1v1H7zM2 2h1v1H2zM1 1h1v1H1zM2 0h2v1H2z" fill="currentColor" /></svg>
             </div>
+            </div>
+            <!-- Pages 3 and 4: the anvil order (src/anvil.ts): which enchantments to put on the item, and the cheapest
+                 order to combine their books. -->
+            <div id="book-spread-anvil" class="book-spread" role="tabpanel" aria-labelledby="book-tab-anvil" data-spread="anvil" hidden>
+              <form class="anvil-form book-page" novalidate>
+                <p class="page-number" aria-hidden="true">Page 3 of 4</p>
+                <h2 id="anvil-title" class="panel-title enchant-title" tabindex="-1">Anvil Order</h2>
+                <p class="anvil-item"><span class="anvil-item-name"></span> <button type="button" class="book-link" data-turn-to="table">Change Item</button></p>
+                <fieldset class="enchant-group">
+                  <legend>Enchantments</legend>
+                  <ul class="anvil-choices"></ul>
+                </fieldset>
+                <div class="enchant-field">
+                  <label for="anvil-prior">Prior Work on the Item</label>
+                  <input id="anvil-prior" class="enchant-level" type="number" inputmode="numeric" min="0" max="6" step="1" value="0" aria-describedby="anvil-prior-note" />
+                  <p id="anvil-prior-note" class="enchant-note">How many times it has been on an anvil already (0 for a new item).</p>
+                </div>
+                <fieldset class="enchant-group">
+                  <legend>Optimize For</legend>
+                  <div class="anvil-modes">
+                    <label class="anvil-mode"><input type="radio" name="anvil-mode" value="xp" checked /> Least XP</label>
+                    <label class="anvil-mode"><input type="radio" name="anvil-mode" value="levels" /> Fewest Levels</label>
+                  </div>
+                </fieldset>
+                <svg class="book-flourish" viewBox="0 0 8 4" width="32" height="16" aria-hidden="true" focusable="false"><path d="M0 3h5v1H0zM5 2h1v1H5zM6 1h1v1H6zM7 0h1v1H7zM2 2h1v1H2zM1 1h1v1H1zM2 0h2v1H2z" fill="currentColor" /></svg>
+              </form>
+              <div class="anvil-results book-page">
+                <p class="page-number" aria-hidden="true">Page 4 of 4</p>
+                <p class="anvil-summary" role="status"></p>
+                <section class="enchant-section" aria-labelledby="anvil-steps-title">
+                  <h3 id="anvil-steps-title">Steps</h3>
+                  <ol class="anvil-steps"></ol>
+                </section>
+                <section class="enchant-section" aria-labelledby="anvil-total-title">
+                  <h3 id="anvil-total-title">In Total</h3>
+                  <dl class="anvil-totals"></dl>
+                </section>
+                <svg class="book-flourish is-right" viewBox="0 0 8 4" width="32" height="16" aria-hidden="true" focusable="false"><path d="M0 3h5v1H0zM5 2h1v1H5zM6 1h1v1H6zM7 0h1v1H7zM2 2h1v1H2zM1 1h1v1H1zM2 0h2v1H2z" fill="currentColor" /></svg>
+              </div>
+            </div>
           </div>
-          <button type="button" class="book-close" aria-label="Close" data-enchant-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          <button type="button" class="book-turn is-prev" aria-label="Previous Page" data-turn="-1" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 0h1v8H5zM4 1h1v6H4zM3 2h1v4H3zM2 3h1v2H2z" fill="currentColor" /></svg></button>
+          <button type="button" class="book-turn is-next" aria-label="Next Page" data-turn="1"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h1v8H2zM3 1h1v6H3zM4 2h1v4H4zM5 3h1v2H5z" fill="currentColor" /></svg></button>
           <button type="button" class="book-scroll" aria-controls="enchanting-pages" aria-label="Scroll Down" hidden><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 2h8v1H0zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3z" fill="currentColor" /></svg></button>
         </dialog>
 

@@ -94,6 +94,60 @@
   animation: sparkle 3200ms ease-out var(--d) infinite both;
 }
 
+/* "Coming Soon" over the Brewing Guide portal: the same letters in red, not a button (the game hides it while its
+   portal is out of view, so it is not clamped to the edge). Shakes once when the player tries the portal. */
+.portal-sign.is-soon {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  cursor: default;
+  pointer-events: none;
+  transform: translate(calc(var(--anchor-x, 0px) - 50%), calc(var(--anchor-y, 0px) - 100%));
+}
+
+.portal-sign.is-soon .title-word {
+  filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.85)) drop-shadow(0 0 0.35em var(--color-soon));
+}
+
+.portal-sign.is-soon .title-letter {
+  background-image: linear-gradient(105deg, var(--color-soon-light) 0 38%, var(--color-soon-glint) 46% 54%, var(--color-soon-light) 62% 100%);
+}
+
+.portal-sign.is-soon .title-sparkle {
+  background: var(--color-soon-light);
+}
+
+.portal-sign.is-soon .title-sparkle:nth-child(3n) {
+  background: var(--color-soon-glint);
+}
+
+.portal-sign.is-shaking .title-word {
+  animation: sign-shake 360ms linear 1;
+}
+
+@keyframes sign-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-0.25em);
+  }
+  40% {
+    transform: translateX(0.25em);
+  }
+  60% {
+    transform: translateX(-0.15em);
+  }
+  80% {
+    transform: translateX(0.15em);
+  }
+}
+
+:root[data-motion='reduce'] .portal-sign.is-shaking .title-word {
+  animation: none;
+}
+
 /* "Press E" prompt, positioned above the table or door by the game (transform set in main.ts) */
 .interact-prompt {
   position: absolute;

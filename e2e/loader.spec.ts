@@ -11,6 +11,8 @@ test.describe('loading screen', () => {
     const problems = trackProblems(page);
     const start = Date.now();
     await page.goto('/?e2e&loader');
+    await page.waitForTimeout(500); // mid-build
+    await page.screenshot({ path: 'test-results/screenshots/loader.png' });
     const loader = page.locator('#loader');
     await expect(loader).toBeVisible();
     await expect(loader).toHaveAttribute('role', 'status');
@@ -20,8 +22,7 @@ test.describe('loading screen', () => {
     await expect(loader.locator('svg rect.loader-star')).toHaveCount(3);
     await expect(loader.locator('svg')).toHaveAttribute('aria-hidden', 'true');
     await expect(loader.locator('.loader-word')).toHaveText('Craftside');
-    await page.waitForTimeout(600); // mid-build
-    await page.screenshot({ path: 'test-results/screenshots/loader.png' });
+    await expect(loader.getByRole('progressbar', { name: 'Loading the World' })).toBeVisible();
 
     await expect(loader).toBeHidden({ timeout: 10_000 });
     expect(Date.now() - start).toBeGreaterThanOrEqual(1900);
@@ -57,11 +58,40 @@ test.describe('loading screen', () => {
     await page.goto('/?e2e&loader');
     const loader = page.locator('#loader');
     await expect(loader).toBeVisible();
-    const names = await loader.locator('svg rect, .loader-word').evaluateAll((els) => els.map((e) => getComputedStyle(e).animationName));
+    const names = await loader.locator('svg rect, svg path, .loader-letter, .loader-glow').evaluateAll((els) => els.map((e) => getComputedStyle(e).animationName));
     expect(new Set(names)).toEqual(new Set(['none']));
     const opacity = await loader.locator('svg rect').first().evaluate((e) => getComputedStyle(e).opacity);
     expect(opacity).toBe('1');
     await expect(loader).toBeHidden({ timeout: 10_000 });
     await expect(page.locator('#title-logo')).toBeFocused();
+  });
+
+  test('the progress bar fills to 100% (aria-valuenow) before the loader hides', async ({ page }) => {
+    await page.goto('/?e2e&loader');
+    const loader = page.locator('#loader');
+    const bar = loader.getByRole('progressbar', { name: 'Loading the World' });
+    await expect(bar).toHaveAttribute('aria-valuemin', '0');
+    await expect(bar).toHaveAttribute('aria-valuemax', '100');
+    await expect(bar).toHaveAttribute('aria-valuenow', '100', { timeout: 10_000 });
+    await expect(loader).toBeVisible(); // the minimum has not passed yet
+    await expect(loader).toBeHidden({ timeout: 10_000 });
+  });
+
+  test('the first paint (no script) has the logo at its loader size on the dark background', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 720 } });
+    try {
+      const page = await context.newPage();
+      await page.goto('/');
+      const logo = page.locator('#loader .loader-logo');
+      await expect(logo).toBeVisible();
+      const box = (await logo.boundingBox())!;
+      expect(box.height).toBeLessThanOrEqual(720 * 0.4 + 1);
+      expect(box.width).toBeLessThanOrEqual(720 * 0.4 + 1);
+      const rgb = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const [r, g, b] = rgb.match(/\d+/g)!.map(Number);
+      expect(Math.max(r, g, b), `body background ${rgb} is dark`).toBeLessThan(60);
+    } finally {
+      await context.close();
+    }
   });
 });

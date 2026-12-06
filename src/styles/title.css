@@ -180,23 +180,32 @@
   /* At the bottom of the screen, after the menu (which centers itself in the space above it). */
   flex: none;
   width: 100%;
-  max-width: 32rem;
-  margin-inline: auto;
   padding-top: var(--space-4);
   text-align: center;
 }
 
+/* One line wherever it fits: the size follows the width (about 45 widths of the font fit the line), from
+   --text-sm down to 0.7rem; narrower than that it wraps to two lines at --text-sm. The wording is required text. */
 .title-note {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: clamp(0.7rem, calc((100vw - 2 * var(--space-4)) / 45), var(--text-sm));
+  white-space: nowrap;
   color: var(--color-on-world);
   text-shadow: var(--text-outline);
+}
+
+@media (max-width: 34rem) {
+  .title-note {
+    font-size: var(--text-sm);
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
 
 .title-actions {
   display: grid;
   gap: var(--space-3);
-  width: min(22rem, 100%);
+  width: min(30rem, 100%);
 }
 
 .title-button {
@@ -217,12 +226,31 @@
 }
 
 .title-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  display: flex;
   gap: var(--space-2);
 }
 
+/* Each label stays on one line, next to its icon; the buttons share the row by the length of their label. */
 .title-row .title-button {
+  flex: 1 1 auto;
+  width: auto;
+  gap: var(--space-1);
   padding-inline: var(--space-2);
   font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* The narrowest phones: the long label gets the first line, the other two share the second. */
+@media (max-width: 22.5rem) {
+  .title-note {
+    font-size: var(--text-xs); /* two lines, not three */
+  }
+
+  .title-row {
+    flex-wrap: wrap;
+  }
+
+  .title-row .title-button:first-child {
+    flex-basis: 100%;
+  }
 }

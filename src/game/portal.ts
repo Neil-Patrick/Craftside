@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { emit } from '../bridge';
+import { emit, type BridgeEvents } from '../bridge';
+import type { InteractableId } from '../content/interactables';
 import type { PortalDef, WorldDef } from '../data/world';
 import { prefersReducedMotion } from '../motion';
 import { Proximity } from './interactable';
 import type { SoundName } from './sounds';
-import { GLOW_TEXTURE, portalBookKey, portalFrameKey, portalSwirlKey, SPARK_TEXTURE } from './textures';
+import { glowKey, portalBookKey, portalFrameKey, portalSwirlKey, SPARK_TEXTURE } from './textures';
 
 const FRAME_RATE = 10; // swirl frames per second
 /** Depths: glow behind the ground, swirl, then the frame over it, the book over that; the player (depth 10) walks in front. */
@@ -18,10 +19,14 @@ const BOOK = { overlap: 5, bob: 2, bobMs: 1800, shine: 0x8fb2ff, shineMs: 1500, 
 const ENTER_FADE_MS = 700;
 const RETURN_FADE_MS = 500;
 const REDUCED_ENTER_MS = 300; // reduced motion: no fade, a short pause so the sound starts
+const DEFAULT_SPARKS = ['#c08cff', '#9a52ee', '#ead6ff']; // the swirl's colors
 
 type State = 'idle' | 'entering' | 'away';
 
-/** The Nether portal (our own art): archway, animated swirl, glow and particles; walking in (or clicking it) leads away. */
+/**
+ * A portal (our own art): archway, animated swirl, glow and particles; walking in (or clicking it) leads away.
+ * One that is `soon` (the Brewing Guide) looks the same in other colors but never opens: using it only plays a soft sound.
+ */
 export class Portal {
   readonly proximity: Proximity;
   private state: State = 'idle';
@@ -37,6 +42,11 @@ export class Portal {
   private readonly book?: { img: Phaser.GameObjects.Image; shine: Phaser.GameObjects.Image; y: number; tweens: Phaser.Tweens.Tween[] };
   /** World y just above the book (or the archway), where the HTML "Lapis and Lore" sign stands. */
   readonly signY: number;
+  /** Half the archway's width, world px: it counts as on screen while any of it is in view. */
+  private readonly halfWidth: number;
+  /** The sign's anchor, reused; sent to the UI only when it changes. */
+  readonly anchor: BridgeEvents['portal:anchor'];
+  readonly soon: boolean;
   /** The way in that is under way (fade or pause), so it can be called off. */
   private entering?: { done: () => void; timer?: Phaser.Time.TimerEvent };
 
@@ -54,11 +64,14 @@ export class Portal {
     this.topY = def.row * ts;
     this.promptY = this.topY + height / 2;
     const centerX = left + width / 2;
+    this.soon = !!def.soon;
+    this.halfWidth = (width + 2 * ts) / 2;
+    this.anchor = { id: def.id as InteractableId, visible: false, onScreen: false, x: 0, y: 0, viewWidth: 0, zoom: 1 };
     const c = Phaser.Display.Color.HexStringToColor(color);
     this.fade = { r: c.red, g: c.green, b: c.blue };
 
     this.glow = scene.add
-      .image(centerX, this.topY + height / 2, GLOW_TEXTURE)
+      .image(centerX, this.topY + height / 2, glowKey(def.id, !!def.glow))
       .setDisplaySize(width * 3, height * 2)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.5)
@@ -100,7 +113,7 @@ export class Portal {
         frequency: 160,
         maxAliveParticles: 12,
         alpha: { start: 0.9, end: 0 },
-        tint: [0xc08cff, 0x9a52ee, 0xead6ff], // the swirl's colors
+        tint: (def.sparks ?? DEFAULT_SPARKS).map((hex) => Phaser.Display.Color.HexStringToColor(hex).color),
         emitting: false,
       })
       .setDepth(DEPTH.sparks);
@@ -113,10 +126,10 @@ export class Portal {
       .setOrigin(0, 0)
       .setInteractive({ useHandCursor: true })
       .on('pointerup', (pointer: Phaser.Input.Pointer) => {
-        if (this.usable && pointer.event?.target === scene.game.canvas) this.enter();
+        if (this.usable && pointer.event?.target === scene.game.canvas) this.use();
       });
 
-    this.proximity = new Proximity(scene, 'portal', centerX);
+    this.proximity = new Proximity(scene, def.id as InteractableId, centerX);
   }
 
   get centerX(): number {
@@ -131,7 +144,7 @@ export class Portal {
   }
 
   update(playerX: number): void {
-    if (this.proximity.update(playerX) && this.proximity.isNear) this.playSound('portal-ambient');
+    if (this.proximity.update(playerX) && this.proximity.isNear && !this.soon) this.playSound('portal-ambient');
     // In the opening, clear of the book and the sign above the archway.
     this.proximity.prompt(this.proximity.isNear && this.state === 'idle', this.promptY);
   }
@@ -167,8 +180,41 @@ export class Portal {
     );
   }
 
+  /** E, the prompt, the sign or a click: in, or (a portal that is coming soon) a soft "not yet". */
+  use(): void {
+    if (!this.soon) {
+      this.enter();
+      return;
+    }
+    this.playSound('not-yet');
+    emit('interact:denied', { id: this.anchor.id });
+  }
+
+  /**
+   * Tells the UI where this portal's sign goes (CSS px over #game); only when it changed. `visible`: there is a
+   * player and the camera is not gliding.
+   */
+  sendAnchor(visible: boolean): void {
+    const cam = this.scene.cameras.main;
+    const zoom = this.scene.scale.zoom;
+    const x = Math.round((this.centerX - cam.worldView.x) * zoom);
+    const y = Math.round((this.signY - cam.worldView.y) * zoom);
+    const viewWidth = Math.round(cam.width * zoom);
+    const reach = Math.round(this.halfWidth * zoom);
+    const onScreen = x >= -reach && x <= viewWidth + reach;
+    const a = this.anchor;
+    if (a.x === x && a.y === y && a.visible === visible && a.onScreen === onScreen && a.viewWidth === viewWidth && a.zoom === zoom) return;
+    a.x = x;
+    a.y = y;
+    a.visible = visible;
+    a.onScreen = onScreen;
+    a.viewWidth = viewWidth;
+    a.zoom = zoom;
+    emit('portal:anchor', a);
+  }
+
   /** Into the portal: sound, purple fade, then the UI shows what is behind it. */
-  enter(): void {
+  private enter(): void {
     if (this.state !== 'idle') return;
     this.state = 'entering';
     this.proximity.prompt(false, this.topY);

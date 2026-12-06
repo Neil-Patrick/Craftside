@@ -4,7 +4,7 @@ import { enterWorld, gotoTitle, pickCharacter, state, trackProblems, waitForTitl
 // The 2D sky follows the clock (Philippine time; ?time=HH:MM overrides it), like the island, and the world
 // ends in black. The title screen runs the same world without a player, so most checks run there.
 
-const WORLD_WIDTH_PX = 400; // 25 tiles x 16px, see src/data/world.json
+const WORLD_WIDTH_PX = 496; // 31 tiles x 16px, see src/data/world.json
 
 /** The title screen at this time of day, once the world (and its sky) has started. */
 async function skyAt(page: Page, time: string) {

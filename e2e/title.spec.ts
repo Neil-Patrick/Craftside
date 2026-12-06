@@ -167,6 +167,44 @@ test.describe('title screen', () => {
     });
   }
 
+  // The row buttons (How to Play, Settings, About) and the footer note keep to one line each, with room to spare.
+  for (const width of [320, 360, 768, 1280]) {
+    test(`menu row labels and the footer are one line, nothing overflows at ${width}px`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name === 'mobile', 'widths are set explicitly on desktop');
+      await page.setViewportSize({ width, height: 800 });
+      await gotoTitle(page);
+      await page.evaluate(() => document.fonts.ready);
+      const lines = await title(page).evaluate((root) => {
+        const oneLine = (el: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) ?? el); // the label's text, not its icon
+          const rows = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+          return rows.size;
+        };
+        const labels = [...root.querySelectorAll('.title-row .title-button')].map((b) => ({ name: b.textContent, lines: oneLine(b), height: b.getBoundingClientRect().height, scroll: b.scrollWidth - b.clientWidth }));
+        const play = root.querySelector('.title-primary')!.getBoundingClientRect().height;
+        const note = root.querySelector('.title-note')!;
+        return { labels, play, noteLines: oneLine(note), noteOverflow: note.scrollWidth - note.clientWidth };
+      });
+      expect(lines.labels).toHaveLength(3);
+      for (const l of lines.labels) {
+        expect(l.lines, `${l.name} is one line`).toBe(1);
+        expect(l.height, `${l.name} is not taller than Play`).toBeLessThanOrEqual(lines.play);
+        expect(l.scroll, `${l.name} fits`).toBeLessThanOrEqual(0);
+      }
+      expect(new Set(lines.labels.map((l) => Math.round(l.height))).size, 'the three buttons are equally tall').toBe(1);
+      expect(lines.noteOverflow).toBeLessThanOrEqual(0);
+      if (width >= 768) expect(lines.noteLines, 'the footer is one line').toBe(1);
+      else expect(lines.noteLines, 'the footer is at most two lines').toBeLessThanOrEqual(2);
+      const note = (await title(page).locator('.title-note').boundingBox())!;
+      expect(note.x).toBeGreaterThanOrEqual(0);
+      expect(note.x + note.width).toBeLessThanOrEqual(width);
+      expect(await hasHorizontalOverflow(page)).toBe(false);
+      expect(await smallTouchTargets(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/screenshots/title-menu-${width}.png` });
+    });
+  }
+
   test('layout at several widths: no horizontal scroll, 44px targets', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'widths are set explicitly on desktop');
     await gotoTitle(page);
