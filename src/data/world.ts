@@ -48,6 +48,8 @@ export interface WorldDef {
   tileSize: number;
   floorRow: number;
   spawnCol: number;
+  /** speed: world px per second (4 tiles/s); sprintFactor: speed (and walk animation, footstep) multiplier while sprinting. */
+  player: { speed: number; sprintFactor: number };
   /** Our own 16px tilesets (one row of frames), by id: image path under public/. */
   sheets: Record<string, string>;
   legend: Record<string, LegendEntry>;

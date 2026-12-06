@@ -57,7 +57,7 @@ test.describe('world', () => {
   test('keyboard: D/A and arrow keys walk, facing flips, idle on release', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
-    const start = (await state(page)).playerX;
+    const start = (await state(page)).playerX!;
 
     await page.keyboard.down('d');
     await page.waitForTimeout(500);
@@ -66,16 +66,16 @@ test.describe('world', () => {
     expect(s.soundsPlayed).toContain('step');
     await page.keyboard.up('d');
     s = await state(page);
-    expect(s.playerX).toBeGreaterThan(start + 10);
+    expect(s.playerX!).toBeGreaterThan(start + 10);
     expect(s.facingLeft).toBe(false);
     await expect.poll(async () => (await state(page)).anim).toBe('builder-f-idle');
 
-    const mid = s.playerX;
+    const mid = s.playerX!;
     await page.keyboard.down('ArrowLeft');
     await page.waitForTimeout(400);
     await page.keyboard.up('ArrowLeft');
     s = await state(page);
-    expect(s.playerX).toBeLessThan(mid - 10);
+    expect(s.playerX!).toBeLessThan(mid - 10);
     expect(s.facingLeft).toBe(true);
     await page.screenshot({ path: 'test-results/screenshots/world-walk-left.png' });
   });
@@ -89,11 +89,24 @@ test.describe('world', () => {
     expect((await state(page)).playerX).toBe(8); // half the 16px sprite from the left edge
   });
 
-  test('desktop shows the key hint, not touch buttons', async ({ page }, testInfo) => {
+  test('the help button opens the Outside guide; desktop shows no touch buttons', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'desktop only');
     await enterWorld(page);
-    await expect(page.locator('#hud .hint-keys')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Walk Left' })).toBeHidden();
+    const help = page.getByRole('button', { name: 'How to Play' });
+    await help.click();
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+    const guide = page.locator('#guide');
+    await expect(guide).toBeVisible();
+    // Outside only (its section heading is shown only where both sections are, on the title screen).
+    await expect(guide.locator('.guide-section[data-for="world"]')).toBeVisible();
+    await expect(guide.locator('.guide-section[data-for="island"]')).toBeHidden();
+    await expect(guide.locator('.guide-section[data-for="world"] .guide-keys')).toBeVisible();
+    await expect(guide.locator('.guide-section[data-for="world"] .guide-touch')).toBeHidden();
+    await expect(guide).toContainText('Sprint');
+    await page.keyboard.press('Escape');
+    await expect(guide).toBeHidden();
+    await expect(help).toBeFocused();
   });
 
   test('touch: hold the arrow buttons to walk', async ({ page }, testInfo) => {
@@ -101,20 +114,19 @@ test.describe('world', () => {
     await enterWorld(page, 'Male Builder');
     const right = page.getByRole('button', { name: 'Walk Right' });
     await expect(right).toBeVisible();
-    await expect(page.locator('#hud .hint-touch')).toBeVisible();
-    for (const b of await page.locator('#hud .touch-button').all()) {
+        for (const b of await page.locator('#hud .touch-button').all()) {
       const box = await b.boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
 
-    const start = (await state(page)).playerX;
+    const start = (await state(page)).playerX!;
     await right.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     await page.waitForTimeout(500);
     expect((await state(page)).anim).toBe('builder-m-walk');
     await right.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     const s = await state(page);
-    expect(s.playerX).toBeGreaterThan(start + 10);
+    expect(s.playerX!).toBeGreaterThan(start + 10);
     await expect.poll(async () => (await state(page)).anim).toBe('builder-m-idle');
     await page.screenshot({ path: 'test-results/screenshots/world-mobile.png' });
   });
@@ -122,11 +134,11 @@ test.describe('world', () => {
   test('screen reader activation of a walk button takes a short step', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'buttons are shown on touch devices');
     await enterWorld(page);
-    const start = (await state(page)).playerX;
+    const start = (await state(page)).playerX!;
     // A click with detail 0 is what keyboard / assistive-tech activation produces.
     await page.getByRole('button', { name: 'Walk Right' }).dispatchEvent('click', { detail: 0 });
     await page.waitForTimeout(400);
-    const moved = (await state(page)).playerX - start;
+    const moved = (await state(page)).playerX! - start;
     expect(moved).toBeGreaterThan(5);
     expect(moved).toBeLessThan(30);
   });

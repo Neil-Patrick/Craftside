@@ -1,36 +1,45 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { enterWorld, state } from './helpers';
 
-test.describe('sound', () => {
-  test('the Sound button mutes and unmutes, and the choice is remembered', async ({ page }) => {
-    await enterWorld(page);
-    const toggle = page.getByRole('button', { name: 'Sound', exact: true });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect((await state(page)).muted).toBe(false);
-    const box = (await toggle.boundingBox())!;
-    expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
-    expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.locator('#settings')).toBeVisible();
+}
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+test.describe('sound', () => {
+  test('the Sound switch in Settings mutes and unmutes, and the choice is remembered', async ({ page }) => {
+    await enterWorld(page);
+    await openSettings(page);
+    const sound = page.getByRole('switch', { name: 'Sound' });
+    await expect(sound).toBeChecked();
+    expect((await state(page)).muted).toBe(false);
+
+    await sound.uncheck();
+    await expect(sound).not.toBeChecked();
     expect((await state(page)).muted).toBe(true);
 
     await enterWorld(page); // navigates again: a fresh visit
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await openSettings(page);
+    await expect(sound).not.toBeChecked();
     expect((await state(page)).muted).toBe(true);
 
-    await toggle.click();
+    await sound.check();
     expect((await state(page)).muted).toBe(false);
   });
 
-  test('keyboard: the Sound button follows the Lapis and Lore button in Tab order', async ({ page }, testInfo) => {
+  test('keyboard: Settings opens with Enter, the Sound switch is reached by Tab and toggled with Space', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
+    await page.getByRole('button', { name: 'Settings' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#settings .panel-title')).toBeFocused();
+    await page.keyboard.press('Tab'); // Close
+    await expect(page.getByRole('button', { name: 'Close' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    const toggle = page.getByRole('button', { name: 'Sound', exact: true });
-    await expect(toggle).toBeFocused();
+    const sound = page.getByRole('switch', { name: 'Sound' });
+    await expect(sound).toBeFocused();
     await page.keyboard.press('Space');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(sound).not.toBeChecked();
+    expect((await state(page)).muted).toBe(true);
   });
 });

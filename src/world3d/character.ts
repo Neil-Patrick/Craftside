@@ -10,6 +10,7 @@ export interface MoveInput {
   left: boolean;
   right: boolean;
   jump: boolean;
+  sprint: boolean;
 }
 
 type Anim = 'Idle' | 'Walk';
@@ -57,6 +58,8 @@ export class Character {
   landing = 0;
   /** Walking on the ground this frame: for footsteps. */
   stepping = false;
+  /** Sprinting and moving this frame: for footsteps and the e2e state. */
+  sprinting = false;
   private readonly forward = new THREE.Vector3();
   private readonly right = new THREE.Vector3();
   private readonly move = new THREE.Vector3();
@@ -121,8 +124,12 @@ export class Character {
 
     const walking = this.move.lengthSq() > 0;
     this.landing = 0;
+    this.sprinting = walking && input.sprint;
+    const pace = this.sprinting ? C.sprintFactor : 1;
+    const walk = this.actions.get('Walk');
+    if (walk) walk.timeScale = pace;
     if (walking) {
-      this.move.normalize().multiplyScalar(C.speed * dt);
+      this.move.normalize().multiplyScalar(C.speed * pace * dt);
       // One axis at a time, so the character slides along walls instead of sticking.
       this.stepTo(this.position.x + this.move.x, this.position.z);
       this.stepTo(this.position.x, this.position.z + this.move.z);

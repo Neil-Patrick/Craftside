@@ -177,10 +177,9 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     maxPolarAngle: C.maxPolar,
   });
 
-  // The composer's buffers keep their depth as a texture: the outline reads it to find what blocks hide.
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
   composer.addPass(new RenderPass(scene, camera));
-  // The character's outline where blocks hide it: its mask right after the scene, drawn after the composer.
+  // The character's outline where blocks hide it (src/world3d/outline.ts): its mask after the scene, drawn after the composer.
   const outline = new CharacterOutline(scene, camera, character.root, C.outline);
   composer.addPass(outline);
   // Bloom: only the brightest parts glow (emissive glyphs, flames, portal, lanterns).
@@ -280,7 +279,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       onPortal?.();
     }
   };
-  const cues = { feet: character.position, stepping: false, landing: 0, bookNear: false };
+  const cues = { feet: character.position, stepping: false, sprinting: false, landing: 0, bookNear: false };
   renderer.setAnimationLoop((time) => {
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1); // a hidden tab must not make particles jump
@@ -300,6 +299,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     controls.update(dt);
     effects.update(dt, camera, (bookMotion?.openness ?? 0) > 0.5);
     cues.stepping = character.stepping;
+    cues.sprinting = character.sprinting;
     cues.landing = character.landing;
     cues.bookNear = bookMotion?.near ?? false;
     sounds.update(dt, cues);
@@ -363,6 +363,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         cameraAzimuth: current().theta,
         cameraDistance: current().radius,
         blocks: grid.size,
+        sprinting: character.sprinting,
         character: {
           x: character.position.x,
           y: character.position.y,

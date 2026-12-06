@@ -43,6 +43,8 @@
 
   /* World / page */
   --color-world-bg: #14111c;        /* behind the canvas */
+  --color-scrim: rgb(10 8 16 / 0.55);       /* title screen and character select over the live world */
+  --color-scrim-edge: rgb(10 8 16 / 0.85);
   --color-on-world: #f2eee6;        /* text on world bg, 16.1:1 */
   --color-on-world-muted: #b9b2c7;  /* 9.1:1 on world bg */
 
@@ -116,6 +118,7 @@
   --z-prompt: 20;
   --z-panel: 30;
   --z-screen: 40;                   /* full-screen overlays such as character select */
+  --z-overlay: 50;                  /* shared panels (How to Play, Settings, About), above every screen */
 
   /* Motion */
   --duration-fast: 120ms;

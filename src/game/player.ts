@@ -2,13 +2,15 @@ import type Phaser from 'phaser';
 import { SPRITE, type CharacterDef } from '../data/characters';
 import { prefersReducedMotion } from '../motion';
 
-const SPEED = 64; // world px per second (4 tiles/s)
+import { WORLD } from '../data/world';
 
 export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly idleKey: string;
   private readonly walkKey: string;
   private moved = false;
+  /** Sprinting and moving (the last update). */
+  sprinting = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -41,19 +43,24 @@ export class Player {
   }
 
   /** dir: -1 left, 0 stop, 1 right */
-  update(dir: number, deltaMs: number): void {
+  update(dir: number, deltaMs: number, sprint = false): void {
     if (dir === 0) {
       this.moved = false;
+      this.sprinting = false;
+      this.sprite.anims.timeScale = 1;
       this.idle();
       return;
     }
-    const x = Math.min(this.maxX, Math.max(this.minX, this.sprite.x + dir * SPEED * (deltaMs / 1000)));
+    this.sprinting = sprint;
+    const factor = sprint ? WORLD.player.sprintFactor : 1;
+    const x = Math.min(this.maxX, Math.max(this.minX, this.sprite.x + dir * WORLD.player.speed * factor * (deltaMs / 1000)));
     this.moved = x !== this.sprite.x;
     this.sprite.x = x;
     this.sprite.setFlipX(dir < 0);
     if (this.sprite.anims.currentAnim?.key !== this.walkKey || !this.sprite.anims.isPlaying) {
       this.sprite.play(this.walkKey);
     }
+    this.sprite.anims.timeScale = factor;
   }
 
   /** True if the last update moved the player (false when stopped or pushing against a wall). */

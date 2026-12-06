@@ -37,8 +37,27 @@ export function mountTouchControls(root: HTMLElement): void {
     button.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  // Sprint toggles ([data-sprint]): a click switches sprinting on or off.
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sprint]')) {
+    button.addEventListener('click', () => {
+      virtualInput.sprint = !virtualInput.sprint;
+      syncSprintButtons();
+    });
+  }
+}
+
+/** Makes every [data-sprint] button show the current sprint state (call after virtualInput.reset()). */
+export function syncSprintButtons(): void {
+  for (const button of document.querySelectorAll<HTMLElement>('[data-sprint]')) {
+    button.setAttribute('aria-pressed', String(virtualInput.sprint));
+    button.classList.toggle('is-pressed', virtualInput.sprint);
+  }
 }
 
 // Never keep walking after the page loses focus mid-press.
-window.addEventListener('blur', () => virtualInput.reset());
-document.addEventListener('visibilitychange', () => virtualInput.reset());
+const releaseAll = () => {
+  virtualInput.reset();
+  syncSprintButtons();
+};
+window.addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', releaseAll);

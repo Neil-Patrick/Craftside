@@ -91,8 +91,11 @@ test.describe('island', () => {
 
     // A second visit loads it again.
     await openIsland(page);
-    await page.getByRole('button', { name: 'Main Menu' }).click();
-    await expect(page.locator('#hud')).toBeVisible();
+    await page.getByRole('button', { name: 'Main Menu' }).click(); // to the title screen, not the 2D world
+    await expect(page.locator('#title-screen')).toBeVisible();
+    await expect(page.locator('#portal-screen')).toBeHidden();
+    await expect(page.locator('#hud')).toBeHidden();
+    expect(await islandState(page)).toBeNull();
     expect(problems).toEqual([]);
   });
 
@@ -222,7 +225,7 @@ test.describe('island', () => {
       }).observe(title, { attributes: true, attributeFilter: ['class'] });
     });
     await page.getByRole('button', { name: 'Lapis and Lore' }).click();
-    const guide = page.locator('#island-guide');
+    const guide = page.locator('#guide');
     await expect(page.locator('#island-intro')).toBeVisible({ timeout: 15_000 });
     await expect(guide).toBeVisible();
     await expect(guide.getByRole('heading', { name: 'How to Play' })).toBeVisible();
@@ -242,7 +245,7 @@ test.describe('island', () => {
     await help.click();
     await expect(help).toHaveAttribute('aria-expanded', 'true');
     await expect(guide).toBeVisible();
-    await expect(page.locator('#island-guide-title')).toBeFocused();
+    await expect(page.locator('#guide-title')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(guide).toBeHidden();
     await expect(help).toBeFocused();
@@ -251,14 +254,14 @@ test.describe('island', () => {
     await expect(page.locator('#portal-screen')).toBeHidden();
   });
 
-  test('settings: sound (shared with the 2D button), volume (remembered), reduce motion, shadows', async ({ page }, testInfo) => {
+  test('settings: sound (the same setting shows in the 2D Settings panel), volume (remembered), reduce motion, shadows', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
     test.setTimeout(240_000);
     await enterWorld(page);
     await openIsland(page);
     const open = async () => {
       await page.getByRole('button', { name: 'Settings' }).click();
-      await expect(page.locator('#island-settings')).toBeVisible();
+      await expect(page.locator('#settings')).toBeVisible();
     };
     await open();
     // On/off settings are switches (real checkboxes with role="switch"), grouped as Audio and Display.
@@ -288,10 +291,14 @@ test.describe('island', () => {
     await motion.uncheck();
     await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'reduce');
 
-    // Back in the 2D world: the Sound button shows the same setting.
+    // Back in the 2D world: its Settings panel shows the same setting.
     await page.keyboard.press('Escape'); // closes the panel
     await page.keyboard.press('Escape'); // goes back
-    await expect(page.getByRole('button', { name: 'Sound', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#hud')).toBeVisible();
+    await open();
+    await expect(sound).not.toBeChecked();
+    await expect(volume).toHaveValue('40');
+    await page.keyboard.press('Escape');
 
     // A fresh visit remembers the choices.
     await enterWorld(page);
@@ -322,13 +329,16 @@ test.describe('island', () => {
     await page.getByRole('button', { name: 'Main Menu' }).focus();
     await page.keyboard.press(' ');
     await expect(page.locator('#portal-screen')).toBeHidden();
+    await expect(page.locator('#title-screen')).toBeVisible(); // Main Menu: the title screen
   });
 
   test('going back before it finished loading leaves nothing behind', async ({ page }) => {
     await enterWorld(page);
     await page.getByRole('button', { name: 'Lapis and Lore' }).click();
+    // The 2D HUD has a Main Menu button too, until the portal screen takes over.
+    await expect(page.locator('#portal-screen')).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Main Menu' }).click();
-    await expect(page.locator('#hud')).toBeVisible();
+    await expect(page.locator('#title-screen')).toBeVisible();
     await page.waitForTimeout(8_000); // let a late load finish
     expect(await islandState(page)).toBeNull();
     await expect(page.locator('#island-view canvas')).toHaveCount(0);
@@ -356,11 +366,14 @@ test.describe('island', () => {
     expect((await island(page)).shadows).toBe(false); // phones skip the shadows by default
     // Help shows the touch instructions (not the keys), inside the screen.
     await page.getByRole('button', { name: 'How to Play' }).tap();
-    await expect(page.locator('#island-guide .guide-touch')).toBeVisible();
-    await expect(page.locator('#island-guide .guide-keys')).toBeHidden();
+    const section = page.locator('#guide .guide-section[data-for="island"]');
+    await expect(section).toBeVisible();
+    await expect(page.locator('#guide .guide-section[data-for="world"]')).toBeHidden();
+    await expect(section.locator('.guide-touch')).toBeVisible();
+    await expect(section.locator('.guide-keys')).toBeHidden();
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await page.getByRole('button', { name: 'How to Play' }).tap();
-    await expect(page.locator('#island-guide')).toBeHidden();
+    await expect(page.locator('#guide')).toBeHidden();
 
     const forward = page.getByRole('button', { name: 'Walk Forward' });
     await expect(forward).toBeVisible();

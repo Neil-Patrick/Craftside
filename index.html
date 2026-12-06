@@ -10,27 +10,47 @@
   </head>
   <body>
     <div id="app">
-      <!-- Phaser canvas: the world (sky, layers, player, portal, particles) -->
+      <!-- Phaser canvas: the world (sky, layers, player, portal, particles); also the title screen's backdrop -->
       <div id="game" aria-hidden="true"></div>
 
-      <!-- HTML overlay: character select, prompts, controls, the screen behind the portal -->
-      <div id="ui">
-        <main id="select-screen" class="screen" aria-labelledby="select-title">
-          <div class="mc-panel select-panel">
-            <h1 id="select-title" class="select-title" translate="no" tabindex="-1">Craftside</h1>
-            <p class="select-intro">Walk outside, find the Nether portal, and step through to the enchanting world.</p>
+      <!-- HTML overlay: title screen, character select, HUD, the screen behind the portal, shared panels.
+           data-place (title, select, world, island) is set by src/main.ts; panels and the guide follow it. -->
+      <div id="ui" data-place="title">
+        <main id="title-screen" class="screen title-screen" aria-labelledby="title-logo">
+          <div class="title-menu">
+            <h1 id="title-logo" class="title-logo is-shown" translate="no" tabindex="-1" aria-label="Craftside">
+              <span class="title-word" aria-hidden="true">Craftside</span>
+              <span class="title-sparkles" aria-hidden="true"></span>
+            </h1>
+            <p class="title-intro">Walk outside, find the Nether portal, and step through to Lapis and Lore.</p>
+            <nav class="title-actions" aria-label="Main Menu">
+              <button id="title-play" type="button" class="mc-button title-button title-primary">Play</button>
+              <button id="title-lore" type="button" class="mc-button title-button">Lapis and Lore</button>
+              <div class="title-row">
+                <button type="button" class="mc-button title-button" data-panel="guide" aria-controls="guide" aria-expanded="false">How to Play</button>
+                <button type="button" class="mc-button title-button" data-panel="settings" aria-controls="settings" aria-expanded="false">Settings</button>
+                <button type="button" class="mc-button title-button" data-panel="about" aria-controls="about" aria-expanded="false">About</button>
+              </div>
+            </nav>
+            <p class="title-note">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+          </div>
+        </main>
 
+        <main id="select-screen" class="screen select-screen" aria-labelledby="select-title" hidden>
+          <div class="mc-panel select-panel">
+            <h1 id="select-title" class="select-title" tabindex="-1">Choose Your Character</h1>
             <form id="select-form" class="select-form" novalidate>
               <fieldset class="select-fieldset">
-                <legend class="select-legend">Choose Your Character</legend>
+                <legend class="sr-only">Characters</legend>
                 <!-- Options are generated from src/data/characters.ts -->
                 <ul class="char-options" role="list"></ul>
                 <p id="char-error" class="form-error" role="alert"></p>
               </fieldset>
-              <button type="submit" class="mc-button select-submit">Enter the World</button>
+              <div class="select-buttons">
+                <button id="select-back" type="button" class="mc-button">Back</button>
+                <button type="submit" class="mc-button select-submit">Enter the World</button>
+              </div>
             </form>
-
-            <p class="select-note">Unofficial fan project. Not affiliated with Mojang or Microsoft.</p>
           </div>
         </main>
 
@@ -42,19 +62,12 @@
           <!-- h1 of the world view: the select screen (and its h1) is hidden by now -->
           <h1 id="hud-title" class="sr-only" tabindex="-1">Craftside World</h1>
           <div class="hud-top">
-            <p class="hud-hint">
-              <span class="hint-keys">Walk with <kbd>A</kbd> <kbd>D</kbd> or <kbd aria-label="Left Arrow">←</kbd> <kbd aria-label="Right Arrow">→</kbd>, use with <kbd>E</kbd></span>
-              <span class="hint-touch">Hold the arrow buttons to walk</span>
-            </p>
-            <div class="hud-actions">
-              <!-- Keyboard and screen-reader route to the portal, from anywhere in the world -->
-              <button id="enter-portal" type="button" class="mc-button hud-button">Lapis and Lore</button>
-              <!-- Toggle: pressed = sound on. The label stays "Sound"; the icon shows the state. -->
-              <button id="sound-toggle" type="button" class="mc-button hud-button sound-toggle" aria-pressed="true">
-                <svg class="icon-sound-on" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5.5 2.5q1 1.5 0 3M6.5 1.5q2 2.5 0 5" stroke="currentColor" stroke-width="0.8" fill="none" /></svg>
-                <svg class="icon-sound-off" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5 2.5l2.5 3M7.5 2.5L5 5.5" stroke="currentColor" stroke-width="0.9" fill="none" /></svg>
-                Sound
-              </button>
+            <!-- Keyboard and screen-reader route to the portal, from anywhere in the world -->
+            <button id="enter-portal" type="button" class="mc-button hud-button">Lapis and Lore</button>
+            <div class="icon-bar">
+              <button id="world-menu" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H7v4H5V5H3v3H1V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg></button>
+              <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>
+              <button type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" data-panel="settings" aria-controls="settings" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg></button>
             </div>
           </div>
 
@@ -69,9 +82,12 @@
             <button type="button" class="mc-button touch-button" data-move="left" aria-label="Walk Left">
               <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 0v8L1 4z" fill="currentColor" /></svg>
             </button>
-            <button type="button" class="mc-button touch-button" data-move="right" aria-label="Walk Right">
-              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0v8l5-4z" fill="currentColor" /></svg>
-            </button>
+            <div class="touch-right">
+              <button type="button" class="mc-button touch-button sprint-toggle" data-sprint aria-pressed="false">Sprint</button>
+              <button type="button" class="mc-button touch-button" data-move="right" aria-label="Walk Right">
+                <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0v8l5-4z" fill="currentColor" /></svg>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -92,86 +108,15 @@
           </h1>
           <!-- The island's clock (Philippine time), set in main.ts; its light follows it. Not a live region: no announcement every minute. -->
           <p class="island-clock"><time id="island-time"></time> <abbr title="Philippine Time">PHT</abbr></p>
-          <div class="island-actions">
-            <button id="portal-back" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu">
-              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>
-            </button>
-            <button id="island-help-button" type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" aria-expanded="false" aria-controls="island-guide">
-              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg>
-            </button>
-            <button id="island-settings-button" type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" aria-expanded="false" aria-controls="island-settings">
-              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg>
-            </button>
+          <div class="island-actions icon-bar">
+            <button id="portal-back" type="button" class="mc-button icon-button" aria-label="Main Menu" data-tip="Main Menu"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H7v4H5V5H3v3H1V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg></button>
+            <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>
+            <button type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" data-panel="settings" aria-controls="settings" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg></button>
           </div>
-          <!-- Black screen while the island loads (the guide shows on top of it); errors stay here. -->
+          <!-- Black screen while the island loads (the shared guide shows on top of it); errors stay here. -->
           <div id="island-intro" class="island-intro" hidden>
             <p id="island-status" class="island-status" role="status"></p>
           </div>
-          <!-- How to Play: shown during the intro, then it flies into the help button, which shows it again. -->
-          <section id="island-guide" class="mc-panel island-panel island-guide" aria-labelledby="island-guide-title" hidden>
-            <h2 id="island-guide-title" class="island-panel-title" tabindex="-1">How to Play</h2>
-            <dl class="guide-grid guide-keys">
-              <div class="guide-card" style="--i: 0">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 0h3v5h2v1h1v2H2z" fill="currentColor" /></svg>Walk</dt>
-                <dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd><span aria-hidden="true">← ↑ ↓ →</span><span class="sr-only">Arrow Keys</span></kbd></dd>
-              </div>
-              <div class="guide-card" style="--i: 1">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H5v4H3V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg>Jump</dt>
-                <dd><kbd class="kbd-wide">Space</kbd></dd>
-              </div>
-              <div class="guide-card" style="--i: 2">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 2h4v1h2v2H6v1H2V5H0V3h2zM3 3v2h2V3z" fill="currentColor" fill-rule="evenodd" /></svg>Look Around</dt>
-                <dd>Drag with the mouse</dd>
-              </div>
-              <div class="guide-card" style="--i: 3">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h4v1h1v4H5v1H1V5H0V1h1zM1 1v4h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M5 5h1v1h1v1h1v1H7V7H6V6H5z" fill="currentColor" /></svg>Zoom</dt>
-                <dd>Scroll, or <kbd>+</kbd><kbd>−</kbd></dd>
-              </div>
-              <div class="guide-card" style="--i: 4">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
-                <dd><kbd>Esc</kbd>, or walk into the portal</dd>
-              </div>
-            </dl>
-            <dl class="guide-grid guide-touch">
-              <div class="guide-card" style="--i: 0">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 0h3v5h2v1h1v2H2z" fill="currentColor" /></svg>Walk</dt>
-                <dd>The arrow pad</dd>
-              </div>
-              <div class="guide-card" style="--i: 1">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H5v4H3V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg>Jump</dt>
-                <dd>The Jump button</dd>
-              </div>
-              <div class="guide-card" style="--i: 2">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 2h4v1h2v2H6v1H2V5H0V3h2zM3 3v2h2V3z" fill="currentColor" fill-rule="evenodd" /></svg>Look Around</dt>
-                <dd>Drag with a finger</dd>
-              </div>
-              <div class="guide-card" style="--i: 3">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h4v1h1v4H5v1H1V5H0V1h1zM1 1v4h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M5 5h1v1h1v1h1v1H7V7H6V6H5z" fill="currentColor" /></svg>Zoom</dt>
-                <dd>Pinch</dd>
-              </div>
-              <div class="guide-card" style="--i: 4">
-                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
-                <dd>The Main Menu button, or walk into the portal</dd>
-              </div>
-            </dl>
-          </section>
-          <section id="island-settings" class="mc-panel island-panel island-settings" aria-labelledby="island-settings-title" hidden>
-            <h2 id="island-settings-title" class="island-panel-title" tabindex="-1">Settings</h2>
-            <fieldset class="setting-group" style="--i: 0">
-              <legend>Audio</legend>
-              <label class="setting"><svg class="setting-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5.5 2.5q1 1.5 0 3M6.5 1.5q2 2.5 0 5" stroke="currentColor" stroke-width="0.8" fill="none" /></svg><span class="setting-name">Sound</span><input id="setting-sound" class="switch" type="checkbox" role="switch" /></label>
-              <div class="setting setting-range"><svg class="setting-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 6h1v2H0zM2 4h1v4H2zM4 2h1v6H4zM6 0h1v8H6z" fill="currentColor" /></svg><label for="setting-volume" class="setting-name">Volume</label>
-                <input id="setting-volume" class="xp-slider" type="range" min="0" max="100" step="5" />
-                <output id="setting-volume-value" for="setting-volume"></output>
-              </div>
-            </fieldset>
-            <fieldset class="setting-group" style="--i: 1">
-              <legend>Display</legend>
-              <label class="setting"><svg class="setting-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h5v1H0zM2 3h6v1H2zM0 5h5v1H0z" fill="currentColor" /></svg><span class="setting-name">Reduce Motion</span><input id="setting-motion" class="switch" type="checkbox" role="switch" aria-describedby="setting-motion-note" /></label>
-              <p id="setting-motion-note" class="setting-note" hidden>On in your system settings</p>
-              <label class="setting"><svg class="setting-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 1h4v4H1z" fill="currentColor" /><path d="M5 3h2v4H3V5h2z" fill="currentColor" opacity="0.45" /></svg><span class="setting-name">Shadows</span><input id="setting-shadows" class="switch" type="checkbox" role="switch" /></label>
-            </fieldset>
-          </section>
           <div class="island-dpad" role="group" aria-label="Walk">
             <button type="button" class="mc-button touch-button dpad-forward" data-move="forward" aria-label="Walk Forward">
               <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 6h8L4 1z" fill="currentColor" /></svg>
@@ -186,7 +131,143 @@
               <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 2h8L4 7z" fill="currentColor" /></svg>
             </button>
           </div>
+          <button type="button" class="mc-button touch-button sprint-toggle island-sprint" data-sprint aria-pressed="false">Sprint</button>
           <button type="button" class="mc-button touch-button island-jump" data-move="jump">Jump</button>
+        </section>
+
+        <!-- Shared panels: opened by any [data-panel] button (title screen, 2D world, island); one at a time (src/ui/panels.ts). -->
+        <!-- How to Play: rows for the current place (data-place); on the island it also shows during loading, then flies into the help button. -->
+        <section id="guide" class="mc-panel hud-panel guide" aria-labelledby="guide-title" hidden>
+          <div class="panel-head">
+            <h2 id="guide-title" class="panel-title" tabindex="-1">How to Play</h2>
+            <button type="button" class="mc-button icon-button panel-close" aria-label="Close" data-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          </div>
+          <section class="guide-section" data-for="world" aria-labelledby="guide-world">
+            <h3 id="guide-world" class="guide-section-title">Outside</h3>
+            <dl class="guide-grid guide-keys">
+              <div class="guide-card" style="--i: 0">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 0h3v5h2v1h1v2H2z" fill="currentColor" /></svg>Walk</dt>
+                <dd><kbd>A</kbd><kbd>D</kbd> or <kbd><span aria-hidden="true">← →</span><span class="sr-only">Left and Right Arrows</span></kbd></dd>
+              </div>
+              <div class="guide-card" style="--i: 1">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 0h3L5 3h2L2 8l1-4H1z" fill="currentColor" /></svg>Sprint</dt>
+                <dd>Hold <kbd class="kbd-wide">Shift</kbd></dd>
+              </div>
+              <div class="guide-card" style="--i: 2">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Portal</dt>
+                <dd><kbd>E</kbd> at the portal, or the Lapis and Lore button</dd>
+              </div>
+            </dl>
+            <dl class="guide-grid guide-touch">
+              <div class="guide-card" style="--i: 0">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 0h3v5h2v1h1v2H2z" fill="currentColor" /></svg>Walk</dt>
+                <dd>Hold the arrow buttons</dd>
+              </div>
+              <div class="guide-card" style="--i: 1">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 0h3L5 3h2L2 8l1-4H1z" fill="currentColor" /></svg>Sprint</dt>
+                <dd>The Sprint button</dd>
+              </div>
+              <div class="guide-card" style="--i: 2">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Portal</dt>
+                <dd>Tap the prompt, or the Lapis and Lore button</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="guide-section" data-for="island" aria-labelledby="guide-island">
+            <h3 id="guide-island" class="guide-section-title">Lapis and Lore</h3>
+            <dl class="guide-grid guide-keys">
+              <div class="guide-card" style="--i: 0">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 0h3v5h2v1h1v2H2z" fill="currentColor" /></svg>Walk</dt>
+                <dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd><span aria-hidden="true">← ↑ ↓ →</span><span class="sr-only">Arrow Keys</span></kbd></dd>
+              </div>
+              <div class="guide-card" style="--i: 1">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 0h3L5 3h2L2 8l1-4H1z" fill="currentColor" /></svg>Sprint</dt>
+                <dd>Hold <kbd class="kbd-wide">Shift</kbd></dd>
+              </div>
+              <div class="guide-card" style="--i: 2">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H5v4H3V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg>Jump</dt>
+                <dd><kbd class="kbd-wide">Space</kbd></dd>
+              </div>
+              <div class="guide-card" style="--i: 3">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 2h4v1h2v2H6v1H2V5H0V3h2zM3 3v2h2V3z" fill="currentColor" fill-rule="evenodd" /></svg>Look Around</dt>
+                <dd>Drag with the mouse</dd>
+              </div>
+              <div class="guide-card" style="--i: 4">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h4v1h1v4H5v1H1V5H0V1h1zM1 1v4h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M5 5h1v1h1v1h1v1H7V7H6V6H5z" fill="currentColor" /></svg>Zoom</dt>
+                <dd>Scroll, or <kbd>+</kbd><kbd>−</kbd></dd>
+              </div>
+              <div class="guide-card" style="--i: 5">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
+                <dd><kbd>Esc</kbd>, or walk into the portal</dd>
+              </div>
+            </dl>
+            <dl class="guide-grid guide-touch">
+              <div class="guide-card" style="--i: 0">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 0h3v5h2v1h1v2H2z" fill="currentColor" /></svg>Walk</dt>
+                <dd>The arrow pad</dd>
+              </div>
+              <div class="guide-card" style="--i: 1">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 0h3L5 3h2L2 8l1-4H1z" fill="currentColor" /></svg>Sprint</dt>
+                <dd>The Sprint button</dd>
+              </div>
+              <div class="guide-card" style="--i: 2">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M3 0h2v1h1v1h1v1h1v1H5v4H3V4H0V3h1V2h1V1h1z" fill="currentColor" /></svg>Jump</dt>
+                <dd>The Jump button</dd>
+              </div>
+              <div class="guide-card" style="--i: 3">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M2 2h4v1h2v2H6v1H2V5H0V3h2zM3 3v2h2V3z" fill="currentColor" fill-rule="evenodd" /></svg>Look Around</dt>
+                <dd>Drag with a finger</dd>
+              </div>
+              <div class="guide-card" style="--i: 4">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h4v1h1v4H5v1H1V5H0V1h1zM1 1v4h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M5 5h1v1h1v1h1v1H7V7H6V6H5z" fill="currentColor" /></svg>Zoom</dt>
+                <dd>Pinch</dd>
+              </div>
+              <div class="guide-card" style="--i: 5">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
+                <dd>Walk into the portal</dd>
+              </div>
+            </dl>
+          </section>
+        </section>
+
+        <section id="settings" class="mc-panel hud-panel settings" aria-labelledby="settings-title" hidden>
+          <div class="panel-head">
+            <h2 id="settings-title" class="panel-title" tabindex="-1">Settings</h2>
+            <button type="button" class="mc-button icon-button panel-close" aria-label="Close" data-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          </div>
+          <fieldset class="setting-group" style="--i: 0">
+            <legend>Audio</legend>
+            <label class="setting"><svg class="setting-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5.5 2.5q1 1.5 0 3M6.5 1.5q2 2.5 0 5" stroke="currentColor" stroke-width="0.8" fill="none" /></svg><span class="setting-name">Sound</span><input id="setting-sound" class="switch" type="checkbox" role="switch" /></label>
+            <div class="setting setting-range"><svg class="setting-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 6h1v2H0zM2 4h1v4H2zM4 2h1v6H4zM6 0h1v8H6z" fill="currentColor" /></svg><label for="setting-volume" class="setting-name">Volume</label>
+              <input id="setting-volume" class="xp-slider" type="range" min="0" max="100" step="5" />
+              <output id="setting-volume-value" for="setting-volume"></output>
+            </div>
+          </fieldset>
+          <fieldset class="setting-group" style="--i: 1">
+            <legend>Display</legend>
+            <label class="setting"><svg class="setting-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 1h5v1H0zM2 3h6v1H2zM0 5h5v1H0z" fill="currentColor" /></svg><span class="setting-name">Reduce Motion</span><input id="setting-motion" class="switch" type="checkbox" role="switch" aria-describedby="setting-motion-note" /></label>
+            <p id="setting-motion-note" class="setting-note" hidden>On in your system settings</p>
+            <label class="setting"><svg class="setting-icon" viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h4v4H1z" fill="currentColor" /><path d="M5 3h2v4H3V5h2z" fill="currentColor" opacity="0.45" /></svg><span class="setting-name">Island Shadows</span><input id="setting-shadows" class="switch" type="checkbox" role="switch" /></label>
+          </fieldset>
+        </section>
+
+        <section id="about" class="mc-panel hud-panel about" aria-labelledby="about-title" hidden>
+          <div class="panel-head">
+            <h2 id="about-title" class="panel-title" tabindex="-1">About</h2>
+            <button type="button" class="mc-button icon-button panel-close" aria-label="Close" data-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          </div>
+          <div class="about-body">
+            <p><strong>Not an official Minecraft product.</strong> Not approved by or associated with Mojang or Microsoft. Craftside is an unofficial fan project.</p>
+            <h3>Credits</h3>
+            <ul>
+              <li>Built with <a href="https://phaser.io/" target="_blank" rel="noopener noreferrer">Phaser</a> and <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">three.js</a>.</li>
+              <li>Headings in <a href="https://github.com/IdreesInc/Monocraft" target="_blank" rel="noopener noreferrer">Monocraft</a> by Idrees Hassan (SIL Open Font License 1.1).</li>
+              <li>The characters, backgrounds, portal art and the island model are original art made for this project.</li>
+              <li>Minecraft textures and sounds are not included: they are loaded from your own copy of the game.</li>
+            </ul>
+            <h3>Made By</h3>
+            <p class="placeholder">[Placeholder: a few words about the creator, to be written by the site owner.]</p>
+          </div>
         </section>
 
         <!-- Screen-reader announcements from the game (e.g. "Nether portal nearby") -->

@@ -61,58 +61,6 @@
   display: none;
 }
 
-/* Back, help, settings: square icon buttons, top right, above the intro so Back works while loading. */
-.island-actions {
-  position: absolute;
-  top: max(var(--space-3), env(safe-area-inset-top));
-  right: max(var(--space-3), env(safe-area-inset-right));
-  z-index: 2;
-  display: flex;
-  gap: var(--space-2);
-}
-
-.icon-button {
-  position: relative;
-  width: var(--touch-target);
-  height: var(--touch-target);
-  padding: 0;
-}
-
-/* Name on hover and keyboard focus (the accessible name is aria-label; this is a visual hint). */
-.icon-button[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-prompt-bg);
-  color: var(--color-prompt-text);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.icon-button:is(:hover, :focus-visible)[aria-expanded='false']::after,
-.icon-button:not([aria-expanded]):is(:hover, :focus-visible)::after {
-  opacity: 1;
-}
-
-/* Where the instructions went: one soft glow after they fly in. */
-.icon-button.is-glowing {
-  animation: help-glow 0.8s var(--ease-out) 2;
-}
-
-@keyframes help-glow {
-  50% {
-    box-shadow:
-      inset 2px 2px 0 var(--color-button-bevel-light),
-      inset -2px -2px 0 var(--color-button-bevel-dark),
-      0 0 0.75rem 0.25rem var(--color-enchant-glow);
-  }
-}
-
 /* Title: a screen-reader heading, shown for a moment as the "Lapis and Lore" title card after the island loads.
    The letters (split in src/ui/island-hud.ts) rise in one by one, a glint sweeps across them, sparkles drift up. */
 .island-title:not(.is-title) {
@@ -151,126 +99,12 @@
   box-shadow: none; /* focused by script when the island opens; nothing to press */
 }
 
-.title-word {
-  font-size: var(--text-title);
-  line-height: 1.1;
-  white-space: nowrap;
-  /* A crisp dark edge, then a soft lapis glow (drop-shadow: text-shadow would cover the clipped gradient). */
-  filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.85)) drop-shadow(0 0 0.35em var(--color-lapis));
-}
-
-/* Each letter carries its own copy of the glint gradient; staggered delays make the bright band travel across the word. */
-.title-letter {
-  display: inline-block;
-  color: transparent;
-  background: linear-gradient(105deg, var(--color-lapis-light) 0 38%, #ffffff 46%, var(--color-lore-gold) 52%, var(--color-lapis-light) 62% 100%);
-  background-size: 400% 100%;
-  background-position: 100% 0;
-  background-clip: text;
-  opacity: 0;
-}
-
-.title-space {
-  display: inline-block;
-  width: 0.6em;
-}
-
-.is-shown .title-letter {
-  animation:
-    title-rise 520ms var(--ease-out) calc(var(--i) * var(--duration-title-letter)) both,
-    title-glint 1400ms ease-in-out calc(var(--n) * var(--duration-title-letter) + var(--i) * 45ms + 300ms) both;
-}
-
-@keyframes title-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.5em) scale(0.6) rotate(-8deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes title-glint {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
-.title-sub {
-  font-size: var(--text-lg);
-  letter-spacing: 0.3em;
-  color: var(--color-prompt-text);
-  text-shadow: var(--text-outline);
-  opacity: 0;
-}
-
-.is-shown .title-sub {
-  animation: title-sub-in 600ms var(--ease-out) calc(var(--n) * var(--duration-title-letter) + 200ms) both;
-}
-
-@keyframes title-sub-in {
-  from {
-    opacity: 0;
-    letter-spacing: 0.8em;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Pixel sparkles (generated in src/ui/island-hud.ts), drifting up and twinkling. */
-.title-sparkles {
+/* Main Menu, help, settings: top right (icon bar styles: panels.css), above the intro so Main Menu works while loading. */
+.island-actions {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-.title-sparkle {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: 14px;
-  height: 14px;
-  background: var(--color-lore-gold);
-  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
-  opacity: 0;
-}
-
-.title-sparkle:nth-child(3n) {
-  background: var(--color-lapis-light);
-}
-
-.is-shown .title-sparkle {
-  animation: sparkle 1800ms ease-out calc(var(--n) * var(--duration-title-letter) + var(--d)) both;
-}
-
-@keyframes sparkle {
-  0% {
-    opacity: 0;
-    transform: translateY(0) scale(0.4);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-0.75rem) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-3rem) scale(0.6);
-  }
-}
-
-:root[data-motion='reduce'] :is(.title-letter, .title-sub) {
-  animation: none;
-  opacity: 1;
-}
-
-:root[data-motion='reduce'] .title-sparkles {
-  display: none;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  z-index: 2;
 }
 
 /* Black screen while loading; the instructions sit on top of it. */
@@ -297,309 +131,6 @@
 
 .island-status:empty {
   display: none;
-}
-
-/* Help and settings panels: under the buttons, top right. */
-.island-panel {
-  position: absolute;
-  top: calc(max(var(--space-3), env(safe-area-inset-top)) + var(--touch-target) + var(--space-2));
-  right: max(var(--space-3), env(safe-area-inset-right));
-  z-index: 3;
-  width: min(22rem, calc(100% - 2 * var(--space-3)));
-  max-height: calc(100% - var(--touch-target) - 2 * var(--space-6));
-  overflow-y: auto;
-  padding: var(--space-4);
-}
-
-.island-panel .island-panel-title {
-  margin: 0 0 var(--space-3);
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-}
-
-/* The guide during the intro: centered on the black screen. Leaving: it flies into the help button. */
-.island-guide.is-intro {
-  inset: 0;
-  margin: auto;
-  width: min(26rem, calc(100% - 2 * var(--space-4)));
-  height: fit-content;
-  transform-origin: center;
-}
-
-.island-guide.is-leaving {
-  opacity: 0;
-  transition:
-    transform var(--duration-intro) var(--ease-out),
-    opacity var(--duration-intro) ease-in;
-}
-
-/* How to Play: one card per action, an icon, the action, and the keys as keycaps. */
-.guide-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.guide-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-slot-bg);
-  border: 2px solid var(--color-slot-border);
-  box-shadow: inset 2px 2px 0 var(--color-panel-bevel-light);
-}
-
-.guide-card dt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-display);
-  color: var(--color-panel-heading);
-}
-
-.guide-card dd {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.9;
-}
-
-.card-icon,
-.setting-icon {
-  flex: none;
-  color: var(--color-lapis);
-  shape-rendering: crispEdges;
-}
-
-.island-panel kbd {
-  display: inline-block;
-  min-width: 1.8em;
-  margin-right: 2px;
-  padding: 0 0.35em;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  text-align: center;
-  color: var(--color-panel-text);
-  background: var(--color-key-bg);
-  border: 2px solid var(--color-key-edge);
-  border-bottom-width: 4px;
-}
-
-.guide-touch {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .guide-keys {
-    display: none;
-  }
-
-  .guide-touch {
-    display: grid;
-  }
-}
-
-/* Opening a panel: its cards and groups pop in one after another. */
-.island-panel:not([hidden]) :is(.guide-card, .setting-group) {
-  animation: card-pop var(--duration-panel) var(--ease-out) calc(var(--i) * 60ms) both;
-}
-
-@keyframes card-pop {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem) scale(0.96);
-  }
-}
-
-/* A slow enchanted sheen runs along the panel's black border (an animated border-image, so scrolling can't clip it). */
-@property --sheen {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: -30%;
-}
-
-.island-panel {
-  border-image: linear-gradient(105deg, var(--color-panel-outline) calc(var(--sheen) - 12%), var(--color-lapis-light) var(--sheen), var(--color-panel-outline) calc(var(--sheen) + 12%)) 1;
-  animation: shimmer var(--duration-shimmer) linear infinite;
-}
-
-@keyframes shimmer {
-  to {
-    --sheen: 130%;
-  }
-}
-
-:root[data-motion='reduce'] :is(.guide-card, .setting-group, .island-panel) {
-  animation: none;
-}
-
-/* Settings: groups of rows; each row is a full touch target with an icon, a name and its control. */
-.setting-group {
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  border: 0;
-}
-
-.setting-group:last-child {
-  margin-bottom: 0;
-}
-
-.setting-group legend {
-  margin-bottom: var(--space-1);
-  padding: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  letter-spacing: 0.1em;
-  color: var(--color-panel-heading);
-}
-
-.setting {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--touch-target);
-  margin-bottom: var(--space-2);
-  padding: 0 var(--space-3);
-  background: var(--color-slot-bg);
-  border: 2px solid var(--color-slot-border);
-  box-shadow: inset 2px 2px 0 var(--color-panel-bevel-light);
-  cursor: pointer;
-}
-
-.setting:hover {
-  background: var(--color-slot-bg-hover);
-}
-
-.setting-name {
-  flex: 1;
-}
-
-.setting:has(input:disabled) {
-  cursor: not-allowed;
-}
-
-/* On/off: a pixel switch (still a real checkbox, role="switch"). */
-.switch {
-  position: relative;
-  flex: none;
-  width: 2.75rem;
-  height: 1.5rem;
-  margin: 0;
-  appearance: none;
-  background: var(--color-button-bg);
-  border: 2px solid var(--color-panel-outline);
-  box-shadow: inset 2px 2px 0 var(--color-button-bevel-dark);
-  cursor: inherit;
-  transition: background var(--duration-fast) var(--ease-out);
-}
-
-.switch::before {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: calc(1.5rem - 6px);
-  height: calc(1.5rem - 6px);
-  background: var(--color-panel-bg);
-  box-shadow:
-    inset 2px 2px 0 var(--color-panel-bevel-light),
-    inset -2px -2px 0 var(--color-panel-bevel-dark);
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.switch:checked {
-  background: var(--color-badge-bg);
-}
-
-.switch:checked::before {
-  transform: translateX(1.25rem);
-}
-
-.switch:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.switch:disabled {
-  opacity: 0.6;
-}
-
-/* Volume: a real range input drawn like the XP bar (green fill up to the value, segments, a pixel thumb). */
-.setting-range {
-  cursor: default;
-}
-
-.xp-slider {
-  flex: 2;
-  min-width: 0;
-  height: var(--touch-target);
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-  --fill: 100%;
-}
-
-.xp-slider::-webkit-slider-runnable-track {
-  height: 10px;
-  border: 2px solid var(--color-panel-outline);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgb(0 0 0 / 0.4) calc(10% - 2px) 10%),
-    linear-gradient(90deg, var(--color-xp) var(--fill), var(--color-xp-dark) var(--fill));
-}
-
-.xp-slider::-moz-range-track {
-  height: 10px;
-  border: 2px solid var(--color-panel-outline);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgb(0 0 0 / 0.4) calc(10% - 2px) 10%),
-    linear-gradient(90deg, var(--color-xp) var(--fill), var(--color-xp-dark) var(--fill));
-}
-
-.xp-slider::-webkit-slider-thumb {
-  width: 14px;
-  height: 22px;
-  margin-top: -8px;
-  appearance: none;
-  background: var(--color-panel-bg);
-  border: 2px solid var(--color-panel-outline);
-  border-radius: 0;
-  box-shadow:
-    inset 2px 2px 0 var(--color-panel-bevel-light),
-    inset -2px -2px 0 var(--color-panel-bevel-dark);
-}
-
-.xp-slider::-moz-range-thumb {
-  width: 10px;
-  height: 18px;
-  background: var(--color-panel-bg);
-  border: 2px solid var(--color-panel-outline);
-  border-radius: 0;
-}
-
-.xp-slider:focus-visible {
-  outline: none;
-}
-
-.xp-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: var(--focus-ring);
-}
-
-.xp-slider:focus-visible::-moz-range-thumb {
-  box-shadow: var(--focus-ring);
-}
-
-.setting-range output {
-  min-width: 4ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.setting-note {
-  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
-  font-size: var(--text-sm);
 }
 
 /* Touch d-pad: forward on top, left and right, back below. Only on touch screens (key/touch hints: hud.css). */
@@ -631,6 +162,16 @@
   grid-area: 3 / 2;
 }
 
+/* Sprint: a toggle above Jump. */
+.island-sprint {
+  position: absolute;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--touch-control-size) * 1.5 + var(--space-2));
+  display: none;
+  width: calc(var(--touch-control-size) * 1.5);
+  font-size: var(--text-sm);
+}
+
 /* Jump: bottom right, under the other thumb. */
 .island-jump {
   position: absolute;
@@ -646,7 +187,8 @@
     display: grid;
   }
 
-  .island-jump {
+  .island-jump,
+  .island-sprint {
     display: inline-flex;
     align-items: center;
     justify-content: center;

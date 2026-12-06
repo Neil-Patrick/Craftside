@@ -3,6 +3,7 @@
   "tileSize": 16,
   "floorRow": 7,
   "spawnCol": 3,
+  "player": { "speed": 64, "sprintFactor": 1.4 },
   "sheets": {
     "ground": "assets/world/ground.png"
   },

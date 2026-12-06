@@ -114,6 +114,7 @@ export const ISLAND = {
     /** Arrives this many blocks in front of the portal (on the island side), facing the table. */
     spawnFromPortal: 4,
     speed: 4.3, // blocks per second (about Minecraft's walking speed)
+    sprintFactor: 1.4, // speed (and walk animation, footstep) multiplier while sprinting
     turnRate: 12, // how fast the model turns toward where it walks (per second)
     stepEase: 14, // how fast the model follows a step up stairs (per second)
     gravity: 32, // blocks per second², about Minecraft's
@@ -142,7 +143,7 @@ export const ISLAND = {
      * as an outline only (like Minecraft's Glowing effect): around the hidden parts, nothing when it is in
      * full view. `width` in CSS pixels (crisp at any pixel ratio).
      */
-    outline: { color: '#e8eeff', width: 2, opacity: 0.9 },
+    outline: { color: '#e8eeff', width: 2, opacity: 0.9, ignore: /grass(?!_block)|petals|flame|glyph|fx_/ },
     /** + / -: zoom factor per press. (Turning is by dragging only.) */
     zoomStep: 1.2,
   },

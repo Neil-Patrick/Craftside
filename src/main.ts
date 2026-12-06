@@ -4,20 +4,28 @@ import './styles/panel.css';
 import './styles/select.css';
 import './styles/hud.css';
 import './styles/island.css';
+import './styles/panels.css';
+import './styles/title.css';
 
 import { emit, on } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
-import type { CharacterDef } from './data/characters';
+import { CHARACTERS, type CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
 import './motion'; // marks <html data-motion> for the CSS before anything is shown
 import { ISLAND_DESCRIPTION } from './content/island';
 import type { DayPhase } from './data/island';
-import { getSetting, onSettingChange, setSetting } from './settings';
-import { mountTouchControls } from './ui/controls';
+import { getSetting, setSetting } from './settings';
+import { mountTouchControls, syncSprintButtons } from './ui/controls';
 import { mountIslandHud } from './ui/island-hud';
 import { cssDuration, must } from './ui/dom';
+import { mountPanels } from './ui/panels';
+import { splitTitle } from './ui/title-effects';
+import type { GameHandle } from './game/start';
 import type { IslandView } from './world3d/start';
 import { mountCharacterSelect } from './ui/select';
+
+/** Where the player is; the overlay (#ui[data-place]) shows the matching panels and guide rows. */
+type Place = 'title' | 'select' | 'world' | 'island';
 
 const status = must('#game-status');
 const hud = must('#hud');
@@ -32,15 +40,20 @@ const portalTitle = must('#portal-title');
 const islandView = must('#island-view');
 const islandStatus = must('#island-status');
 const islandTime = must<HTMLTimeElement>('#island-time');
-const islandHud = mountIslandHud(portalScreen);
-const soundToggle = must<HTMLButtonElement>('#sound-toggle');
+const ui = must('#ui');
+const titleScreen = must('#title-screen');
+const titleLogo = must('#title-logo');
+const selectScreen = must('#select-screen');
+const selectTitle = must('#select-title');
+const panels = mountPanels(ui);
+const islandHud = mountIslandHud(portalScreen, panels, must('#guide'));
+splitTitle(titleLogo, 14);
 
-// Sound on/off in the 2D HUD (the island has it in its settings panel); remembered on this device, and the
-// 2D game and the island listen to the setting.
-const showSound = () => soundToggle.setAttribute('aria-pressed', String(!getSetting('muted')));
-showSound();
-onSettingChange('muted', showSound);
-soundToggle.addEventListener('click', () => setSetting('muted', !getSetting('muted')));
+const place = () => ui.dataset.place as Place;
+function setPlace(next: Place): void {
+  panels.close(false);
+  ui.dataset.place = next;
+}
 
 // Ways to use the portal: E and clicking it (handled by the game), the prompt, and the HUD button.
 const use = (id: InteractableId) => emit('interact', { id });
@@ -109,39 +122,51 @@ async function openIsland(): Promise<void> {
   }
 }
 
+function resetInput(): void {
+  virtualInput.reset();
+  syncSprintButtons();
+}
+
 on('portal:enter', () => {
   hud.hidden = true;
   prompt.hidden = true;
   promptFor = null;
   announcer.textContent = '';
-  virtualInput.reset();
+  resetInput();
+  setPlace('island');
   portalScreen.hidden = false;
   islandHud.begin();
   portalTitle.focus();
   void openIsland();
 });
 
-function returnThroughPortal(): void {
+/** Leaves the island: back into the 2D world (standing in the portal), or on to the title screen. */
+function returnThroughPortal(toMenu = false): void {
   portalScreen.classList.remove('is-traveling');
   if (portalScreen.hidden) return;
   visit++;
   island?.dispose();
   island = null;
-  virtualInput.reset();
+  resetInput();
   islandStatus.textContent = '';
   islandTime.textContent = '';
   islandHud.reset();
   portalScreen.hidden = true;
+  emit('portal:return');
+  if (toMenu) {
+    goToMenu();
+    return;
+  }
+  setPlace('world');
   hud.hidden = false;
   hudTitle.focus();
-  emit('portal:return');
 }
-must('#portal-back').addEventListener('click', returnThroughPortal);
+must('#portal-back').addEventListener('click', () => returnThroughPortal(true));
 
 /** Walked into the island's portal: fade to portal purple (none under reduced motion), then back to the 2D world. */
 function travelBack(): void {
   if (portalScreen.hidden || portalScreen.classList.contains('is-traveling')) return;
-  virtualInput.reset();
+  resetInput();
   portalScreen.classList.add('is-traveling');
   window.setTimeout(returnThroughPortal, cssDuration('--duration-travel'));
 }
@@ -161,14 +186,22 @@ const isControl = (target: EventTarget | null) => target instanceof HTMLElement 
 /** Form fields (the settings panel) keep their own keys: arrows move a slider, not the character. */
 const isField = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, select, textarea');
 
+// Esc anywhere: closes an open panel first; then, on the island, goes back; on character select, to the title.
 document.addEventListener('keydown', (e) => {
-  if (portalScreen.hidden) return;
-  if (e.key === 'Escape') {
-    // Esc closes an open panel first, then goes back.
-    if (!islandHud.closePanel()) returnThroughPortal();
+  if (e.key !== 'Escape') return;
+  if (panels.close()) return;
+  if (place() === 'island') returnThroughPortal();
+  else if (place() === 'select') goToMenu();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (portalScreen.hidden || e.key === 'Escape') return;
+  if (!island || e.altKey || e.ctrlKey || e.metaKey || isField(e.target)) return;
+  if (e.key === 'Shift') {
+    virtualInput.sprint = true; // a modifier: the browser keeps its own use of it
+    syncSprintButtons();
     return;
   }
-  if (!island || e.altKey || e.ctrlKey || e.metaKey || isField(e.target)) return;
   const key = e.key.toLowerCase();
   const held = HELD[key];
   if (held === 'jump' && isControl(e.target)) return;
@@ -178,27 +211,108 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 document.addEventListener('keyup', (e) => {
+  if (e.key === 'Shift' && !portalScreen.hidden) {
+    virtualInput.sprint = false;
+    syncSprintButtons();
+    return;
+  }
   const held = HELD[e.key.toLowerCase()];
   if (held) virtualInput[held] = false;
 });
 
-async function enterWorld(character: CharacterDef): Promise<void> {
+// The 2D world: Phaser starts behind the title screen (its backdrop, no player) and gets a character later.
+let game: Promise<GameHandle> | null = null;
+/** What to do once the world has the chosen character: show it, or walk straight into the portal. */
+let next: 'world' | 'island' | null = null;
+
+function onWorldReady(): void {
+  status.textContent = '';
+  const go = next;
+  next = null;
+  if (go === 'world') {
+    setPlace('world');
+    hud.hidden = false;
+    hudTitle.focus();
+  } else if (go === 'island') {
+    use('portal'); // the same way in as the player's: the portal's fade, then the island
+  }
+}
+
+function loadGame(): Promise<GameHandle> {
+  game ??= new Promise<GameHandle>((resolve, reject) => {
+    import('./game/start')
+      .then(({ startGame }) => {
+        let first = true;
+        const handle = startGame(must('#game'), () => {
+          if (first) {
+            first = false;
+            resolve(handle);
+          } else {
+            onWorldReady();
+          }
+        });
+      })
+      .catch(reject);
+  });
+  return game;
+}
+
+/** Into the world with this character (remembered for the title screen's Lapis and Lore button). */
+async function play(character: CharacterDef, then: 'world' | 'island'): Promise<void> {
   chosen = character;
+  setSetting('character', character.id);
+  titleScreen.hidden = true;
+  selectScreen.hidden = true;
   status.textContent = 'Loading the world…';
   try {
-    // Phaser is loaded only once a character is chosen, so the select screen stays light.
-    const { startGame } = await import('./game/start');
-    startGame(must('#game'), character, () => {
-      status.textContent = '';
-      hud.hidden = false;
-      hudTitle.focus();
-    });
+    next = then;
+    (await loadGame()).setCharacter(character);
   } catch (err) {
     status.textContent = 'The world could not be loaded. Reload the page to try again.';
     console.error(err);
   }
 }
 
+/** Character select; after choosing, into the world or straight to Lapis and Lore. */
+let afterSelect: 'world' | 'island' = 'world';
+function showSelect(then: 'world' | 'island'): void {
+  afterSelect = then;
+  const remembered = getSetting('character');
+  const input = remembered ? document.getElementById(`char-${remembered}`) : null;
+  if (input instanceof HTMLInputElement) input.checked = true;
+  titleScreen.hidden = true;
+  selectScreen.hidden = false;
+  setPlace('select');
+  selectTitle.focus();
+}
+
+/** The title screen, over the world without a player. */
+function goToMenu(): void {
+  setPlace('title');
+  hud.hidden = true;
+  prompt.hidden = true;
+  promptFor = null;
+  announcer.textContent = '';
+  resetInput();
+  selectScreen.hidden = true;
+  titleScreen.hidden = false;
+  next = null;
+  if (chosen) void loadGame().then((g) => g.setCharacter(null));
+  titleLogo.focus();
+}
+
+must('#title-play').addEventListener('click', () => showSelect('world'));
+must('#title-lore').addEventListener('click', () => {
+  const remembered = CHARACTERS.find((c) => c.id === getSetting('character'));
+  if (remembered) void play(remembered, 'island');
+  else showSelect('island');
+});
+must('#select-back').addEventListener('click', goToMenu);
+must('#world-menu').addEventListener('click', goToMenu);
+
 mountTouchControls(hud);
 mountTouchControls(portalScreen);
-mountCharacterSelect(must('#select-screen'), (character) => void enterWorld(character));
+mountCharacterSelect(selectScreen, (character) => void play(character, afterSelect));
+
+// The title screen's backdrop: the world, loading right away behind it.
+loadGame().catch((err) => console.error(err));

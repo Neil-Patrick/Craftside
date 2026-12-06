@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { keysBelongToUi, on } from '../bridge';
 import type { CharacterDef } from '../data/characters';
-import { SPRITE } from '../data/characters';
+import { CHARACTERS, SPRITE } from '../data/characters';
 import { WORLD, worldSize, type BackdropDef } from '../data/world';
 import { virtualInput } from '../input-state';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
@@ -23,13 +23,16 @@ import {
 } from './textures';
 
 export interface WorldSceneData {
-  character: CharacterDef;
+  /** null: the title screen's backdrop (no player; the camera pans slowly). */
+  character: CharacterDef | null;
   onReady: () => void;
 }
 
-type MoveKeys = Record<'left' | 'right' | 'a' | 'd', Phaser.Input.Keyboard.Key>;
+type MoveKeys = Record<'left' | 'right' | 'a' | 'd' | 'shift', Phaser.Input.Keyboard.Key>;
 
 const CAMERA_LERP = 0.15;
+/** Behind the title screen: the camera pans this fast (px/s), back and forth across the world. */
+const MENU_PAN_SPEED = 6;
 const STEP_INTERVAL_MS = 320; // one footstep sound per this much walking
 /** Backdrop images far behind (in their listed order), the main layer behind the player (depth 10), front in front. */
 const BACKDROP_DEPTH = -100;
@@ -41,12 +44,13 @@ interface Backdrop {
 }
 
 export class WorldScene extends Phaser.Scene {
-  private character!: CharacterDef;
+  private character: CharacterDef | null = null;
   private onReady!: () => void;
   private readonly textureState: TextureLoadState = { missing: new Set() };
   private readonly sounds = new Sounds(this);
   private readonly parallax = new Parallax();
-  private player!: Player;
+  private player: Player | null = null;
+  private panDir = 1;
   private portal?: Portal;
   private readonly backdrop: Backdrop[] = [];
   /** Above the world on tall screens: the sky image's top color, so the sky has no edge. */
@@ -67,16 +71,14 @@ export class WorldScene extends Phaser.Scene {
     trackLoadErrors(this, this.textureState);
     preloadWorldArt(this, WORLD);
     this.sounds.preload();
-    this.load.spritesheet(this.character.id, asset(this.character.sheet), {
-      frameWidth: SPRITE.frameWidth,
-      frameHeight: SPRITE.frameHeight,
-    });
+    // Every character (two small sheets), so the title screen can switch to any of them without loading.
+    for (const c of CHARACTERS) {
+      this.load.spritesheet(c.id, asset(c.sheet), { frameWidth: SPRITE.frameWidth, frameHeight: SPRITE.frameHeight });
+    }
   }
 
   create(): void {
     this.sounds.reportMissing();
-    const ts = WORLD.tileSize;
-    const { width } = worldSize(WORLD);
     bakeLayers(this, WORLD);
     composeGlow(this, cssVar('--color-portal-glow'));
     composeSpark(this);
@@ -88,19 +90,15 @@ export class WorldScene extends Phaser.Scene {
       this.parallax.add(img, layer);
     }
 
-    const floorY = WORLD.floorRow * ts;
-    // Keep the player's 16px-wide sprite inside the world's edges.
-    this.player = new Player(this, this.character, WORLD.spawnCol * ts + ts / 2, floorY, 8, width - 8);
-
     const play = (name: Parameters<Sounds['play']>[0]) => this.sounds.play(name);
     const portalDef = WORLD.props.find((p) => p.type === 'portal');
     if (portalDef) this.portal = new Portal(this, WORLD, portalDef, cssVar('--color-portal'), play);
 
     const offInteract = on('interact', ({ id }) => {
-      if (id === 'portal') this.portal?.enter();
+      if (id === 'portal' && this.player) this.portal?.enter();
     });
     const offReturn = on('portal:return', () => {
-      if (!this.portal) return;
+      if (!this.portal || !this.player) return;
       // Back out of the portal: standing in it, camera on the player.
       this.player.sprite.x = this.portal.centerX;
       this.cameras.main.centerOn(this.player.sprite.x, this.cameras.main.midPoint.y);
@@ -110,9 +108,9 @@ export class WorldScene extends Phaser.Scene {
     if (this.input.keyboard) {
       const K = Phaser.Input.Keyboard.KeyCodes;
       // No key capture: the page keeps arrow keys and E for overlays and form controls.
-      this.keys = this.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D }, false) as MoveKeys;
+      this.keys = this.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, shift: K.SHIFT }, false) as MoveKeys;
       this.input.keyboard.on('keydown-E', (e: KeyboardEvent) => {
-        if (!e.repeat && !keysBelongToUi(e.target) && this.portal?.proximity.isNear) this.portal.enter();
+        if (!e.repeat && this.player && !keysBelongToUi(e.target) && this.portal?.proximity.isNear) this.portal.enter();
       });
     }
 
@@ -123,10 +121,10 @@ export class WorldScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     this.fitCamera();
-    this.followPlayer();
+    this.setCharacter(this.character, false);
     this.portal?.setMotion(prefersReducedMotion());
     const offMotion = onReducedMotionChange((reduced) => {
-      cam.setLerp(this.cameraLerp(), this.cameraLerp());
+      if (this.player) cam.setLerp(this.cameraLerp(), this.cameraLerp());
       this.portal?.setMotion(reduced);
       this.fitCamera();
     });
@@ -150,6 +148,41 @@ export class WorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
 
     this.onReady();
+  }
+
+  /**
+   * The player for this character, standing at the spawn point with the camera on them; or none (null): the
+   * title screen's backdrop, the camera panning slowly. Calls onReady when done (and `ready` is true).
+   */
+  setCharacter(character: CharacterDef | null, ready = true): void {
+    this.portal?.cancelEnter(); // Main Menu during the portal's fade: the way in is called off
+    this.player?.sprite.destroy();
+    this.player = null;
+    this.character = character;
+    const cam = this.cameras.main;
+    if (character) {
+      const ts = WORLD.tileSize;
+      // Keep the player's 16px-wide sprite inside the world's edges.
+      this.player = new Player(this, character, WORLD.spawnCol * ts + ts / 2, WORLD.floorRow * ts, 8, worldSize(WORLD).width - 8);
+      this.followPlayer();
+      cam.centerOn(this.player.sprite.x, cam.midPoint.y);
+    } else {
+      cam.stopFollow();
+      this.portal?.update(Number.NEGATIVE_INFINITY); // no prompt without a player
+    }
+    if (ready) this.onReady();
+  }
+
+  /** Title screen: the camera drifts across the world and back (still under reduced motion). */
+  private pan(delta: number): void {
+    if (prefersReducedMotion()) return;
+    const cam = this.cameras.main;
+    const bounds = cam.getBounds();
+    const max = bounds.x + bounds.width - cam.width;
+    if (max <= bounds.x) return;
+    const x = cam.scrollX + (this.panDir * MENU_PAN_SPEED * delta) / 1000;
+    if (x >= max || x <= bounds.x) this.panDir = -this.panDir;
+    cam.setScroll(Math.min(max, Math.max(bounds.x, x)), cam.scrollY);
   }
 
   /**
@@ -210,12 +243,17 @@ export class WorldScene extends Phaser.Scene {
         if (!def.fixed && def.drift && obj instanceof Phaser.GameObjects.TileSprite) obj.tilePositionX += (def.drift * delta) / 1000;
       }
     }
+    if (!this.player) {
+      this.pan(delta);
+      return;
+    }
     // Walking keys are ignored while focus is in an overlay or a form control.
     const k = keysBelongToUi() ? undefined : this.keys;
     const left = virtualInput.left || !!(k && (k.left.isDown || k.a.isDown));
     const right = virtualInput.right || !!(k && (k.right.isDown || k.d.isDown));
     const dir = this.portal?.locksMovement ? 0 : Number(right) - Number(left);
-    this.player.update(dir, delta);
+    const sprint = virtualInput.sprint || !!(k && k.shift.isDown);
+    this.player.update(dir, delta, sprint);
     this.footsteps(this.player.isWalking, delta);
     this.portal?.update(this.player.sprite.x);
   }
@@ -228,13 +266,13 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.stepTimer <= 0) {
       this.sounds.play('step');
-      this.stepTimer = STEP_INTERVAL_MS;
+      this.stepTimer = STEP_INTERVAL_MS / (this.player?.sprinting ? WORLD.player.sprintFactor : 1);
     }
     this.stepTimer -= delta;
   }
 
   private followPlayer(): void {
-    this.cameras.main.startFollow(this.player.sprite, true, this.cameraLerp(), this.cameraLerp());
+    if (this.player) this.cameras.main.startFollow(this.player.sprite, true, this.cameraLerp(), this.cameraLerp());
   }
 
   /**
@@ -260,11 +298,13 @@ export class WorldScene extends Phaser.Scene {
 
   /** Read-only snapshot for automated UI checks. */
   debugState() {
-    const s = this.player.sprite;
+    const s = this.player?.sprite;
     return {
-      playerX: s.x,
-      facingLeft: s.flipX,
-      anim: s.anims.isPlaying ? (s.anims.currentAnim?.key ?? null) : null,
+      character: this.character?.id ?? null,
+      playerX: s?.x ?? null,
+      facingLeft: s?.flipX ?? false,
+      sprinting: this.player?.sprinting ?? false,
+      anim: s?.anims.isPlaying ? (s.anims.currentAnim?.key ?? null) : null,
       missingTextures: [...this.textureState.missing],
       backdrop: this.backdrop.map(({ def, obj }) => ({
         id: def.id,

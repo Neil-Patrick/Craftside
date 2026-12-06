@@ -6,6 +6,8 @@ export interface OutlineSettings {
   /** In CSS pixels (scaled by the device pixel ratio, so it stays crisp). */
   width: number;
   opacity: number;
+  /** Materials (by name) that do not hide the character: plants and effects you see through. */
+  ignore: RegExp;
 }
 
 /** The character's meshes are on this camera layer too; the mask is drawn from it alone. */
@@ -60,8 +62,9 @@ interface Swap {
 /**
  * An outline around the parts of the character that blocks hide (like Minecraft's Glowing effect); nothing
  * when it is in full view. Two steps:
- * 1. As a composer pass right after the scene: the character alone is drawn into a mask (nearest surface
- *    wins), R = hidden (behind the scene's depth, read from the composer's depth texture), G = covered.
+ * 1. As a composer pass right after the scene: the scene's depth without the character and without what
+ *    `ignore` names (grass, petals, flames: you see through them) goes into its own depth texture; then
+ *    the character alone is drawn into a mask (nearest surface wins), R = hidden (behind that depth), G = covered.
  * 2. `draw()` after the composer: on the screen, pixels outside the character (G = 0) within `width` of a
  *    hidden one (R = 1) get the outline color, limited to the character's screen area. Drawn after tone
  *    mapping and bloom, so the color is exactly the setting's.
@@ -73,6 +76,11 @@ export class CharacterOutline extends Pass {
     cameraNear: { value: 0.1 },
     cameraFar: { value: 1 },
   };
+  /** Depth of what can hide the character (no plants or effects). */
+  private readonly occluders = new THREE.WebGLRenderTarget(1, 1, { generateMipmaps: false, depthTexture: new THREE.DepthTexture(1, 1) });
+  private readonly depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
+  /** Meshes left out of the occluders' depth: the character and the ignored materials. */
+  private readonly skip: THREE.Object3D[] = [];
   private readonly swaps: Swap[] = [];
   private readonly masks: THREE.Material[] = [];
   private readonly edge: THREE.ShaderMaterial;
@@ -105,6 +113,12 @@ export class CharacterOutline extends Pass {
       this.swaps.push({ mesh: obj, own, mask: Array.isArray(own) ? own.map(maskOf) : maskOf(own) });
     });
     this.masks.push(...byMaterial.values());
+    this.skip.push(...this.swaps.map((s) => s.mesh));
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = [obj.material].flat() as THREE.Material[];
+      if (mats.length && mats.every((m) => settings.ignore.test(m.name))) this.skip.push(obj);
+    });
     this.edge = new THREE.ShaderMaterial({
       defines: { RADIUS: 1 },
       uniforms: {
@@ -135,26 +149,35 @@ export class CharacterOutline extends Pass {
   setSize(width: number, height: number): void {
     // The composer's targets and the canvas truncate fractional sizes too: one mask pixel per screen pixel.
     this.target.setSize(Math.floor(width), Math.floor(height));
+    this.occluders.setSize(Math.floor(width), Math.floor(height));
   }
 
-  render(renderer: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
-    const depth = readBuffer.depthTexture;
-    if (!depth) return;
+  render(renderer: THREE.WebGLRenderer): void {
     const { scene, camera, uniforms } = this;
-    uniforms.sceneDepth.value = depth;
+    uniforms.sceneDepth.value = this.occluders.depthTexture;
     if (camera instanceof THREE.PerspectiveCamera) {
       uniforms.cameraNear.value = camera.near;
       uniforms.cameraFar.value = camera.far;
     }
-    for (const s of this.swaps) s.mesh.material = s.mask;
     // Without the sky: a colored background would fill the mask.
     const sky = scene.background;
     scene.background = null;
-    const layers = camera.layers.mask;
-    camera.layers.set(LAYER);
     renderer.getClearColor(this.clearColor);
     const clearAlpha = renderer.getClearAlpha();
     const autoClear = renderer.autoClear;
+
+    // What can hide the character: depth only, without it and without plants and effects.
+    for (const o of this.skip) o.visible = false;
+    scene.overrideMaterial = this.depthOnly;
+    renderer.setRenderTarget(this.occluders);
+    renderer.clear();
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    for (const o of this.skip) o.visible = true;
+
+    for (const s of this.swaps) s.mesh.material = s.mask;
+    const layers = camera.layers.mask;
+    camera.layers.set(LAYER);
     renderer.setRenderTarget(this.target);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
@@ -216,6 +239,9 @@ export class CharacterOutline extends Pass {
 
   dispose(): void {
     this.target.dispose();
+    this.occluders.depthTexture?.dispose();
+    this.occluders.dispose();
+    this.depthOnly.dispose();
     for (const m of this.masks) m.dispose();
     this.edge.dispose();
     this.quad.dispose();

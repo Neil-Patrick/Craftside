@@ -6,7 +6,9 @@ export const virtualInput = {
   forward: false,
   back: false,
   jump: false,
+  sprint: false,
   reset() {
+    this.sprint = false;
     this.left = false;
     this.right = false;
     this.forward = false;

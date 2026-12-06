@@ -26,6 +26,8 @@ export class Portal {
   private readonly topY: number;
   private readonly fade: { r: number; g: number; b: number };
   private glowTween?: Phaser.Tweens.Tween;
+  /** The way in that is under way (fade or pause), so it can be called off. */
+  private entering?: { done: () => void; timer?: Phaser.Time.TimerEvent };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -118,16 +120,29 @@ export class Portal {
     this.proximity.prompt(false, this.topY);
     this.playSound('portal-trigger');
     const done = () => {
+      this.entering = undefined;
       this.state = 'away';
       emit('portal:enter');
     };
+    this.entering = { done };
     if (prefersReducedMotion()) {
-      this.scene.time.delayedCall(REDUCED_ENTER_MS, done);
+      this.entering.timer = this.scene.time.delayedCall(REDUCED_ENTER_MS, done);
       return;
     }
     const cam = this.scene.cameras.main;
     cam.fadeOut(ENTER_FADE_MS, this.fade.r, this.fade.g, this.fade.b);
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, done);
+  }
+
+  /** Calls off a way in that is under way (the player left for the title screen): no island, no fade. */
+  cancelEnter(): void {
+    if (this.state !== 'entering' || !this.entering) return;
+    this.entering.timer?.remove();
+    const cam = this.scene.cameras.main;
+    cam.off(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, this.entering.done);
+    cam.resetFX();
+    this.entering = undefined;
+    this.state = 'idle';
   }
 
   /** Back from the other side: the player stands in the portal; it waits until they step out. */

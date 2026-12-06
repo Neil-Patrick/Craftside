@@ -1,0 +1,442 @@
+/* Shared HUD pieces: icon buttons, and the panels opened from them (How to Play, Settings, About),
+   used on the title screen, in the 2D world and on the island (src/ui/panels.ts). */
+
+/* Icon bars (2D world, island): Main Menu, How to Play, Settings as square icon buttons. */
+.icon-bar {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.icon-button {
+  position: relative;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+}
+
+/* Name on hover and keyboard focus (the accessible name is aria-label; this is a visual hint). */
+.icon-button[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-prompt-bg);
+  color: var(--color-prompt-text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.icon-button:is(:hover, :focus-visible)[aria-expanded='false']::after,
+.icon-button:not([aria-expanded]):is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+
+/* Where the instructions went: one soft glow after they fly in. */
+.icon-button.is-glowing {
+  animation: help-glow 0.8s var(--ease-out) 2;
+}
+
+@keyframes help-glow {
+  50% {
+    box-shadow:
+      inset 2px 2px 0 var(--color-button-bevel-light),
+      inset -2px -2px 0 var(--color-button-bevel-dark),
+      0 0 0.75rem 0.25rem var(--color-enchant-glow);
+  }
+}
+
+/* Shared panels: under the icon buttons, top right (in the 2D world and on the island); centered on the
+   title screen. Above every screen. */
+.hud-panel {
+  position: fixed;
+  z-index: var(--z-overlay);
+  pointer-events: auto; /* #ui lets clicks through to the game; panels take them */
+  overflow-x: hidden;
+  top: calc(max(var(--space-3), env(safe-area-inset-top)) + var(--touch-target) + var(--space-2));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  width: min(22rem, calc(100% - 2 * var(--space-3)));
+  max-height: calc(100% - var(--touch-target) - 2 * var(--space-6));
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.panel-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+/* The guide during the intro: centered on the black screen. Leaving: it flies into the help button. */
+.guide.is-intro {
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100% - 2 * var(--space-4)));
+  height: fit-content;
+  transform-origin: center;
+}
+
+.guide.is-leaving {
+  opacity: 0;
+  transition:
+    transform var(--duration-intro) var(--ease-out),
+    opacity var(--duration-intro) ease-in;
+}
+
+/* How to Play: one card per action, an icon, the action, and the keys as keycaps. */
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-slot-bg);
+  border: 2px solid var(--color-slot-border);
+  box-shadow: inset 2px 2px 0 var(--color-panel-bevel-light);
+}
+
+.guide-card dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  color: var(--color-panel-heading);
+}
+
+.guide-card dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.9;
+}
+
+.card-icon,
+.setting-icon {
+  flex: none;
+  color: var(--color-lapis);
+  shape-rendering: crispEdges;
+}
+
+.hud-panel kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  margin-right: 2px;
+  padding: 0 0.35em;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--color-panel-text);
+  background: var(--color-key-bg);
+  border: 2px solid var(--color-key-edge);
+  border-bottom-width: 4px;
+}
+
+.guide-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .guide-keys {
+    display: none;
+  }
+
+  .guide-touch {
+    display: grid;
+  }
+}
+
+/* Opening a panel: its cards and groups pop in one after another. */
+.hud-panel:not([hidden]) :is(.guide-card, .setting-group) {
+  animation: card-pop var(--duration-panel) var(--ease-out) calc(var(--i) * 60ms) backwards;
+}
+
+@keyframes card-pop {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.96);
+  }
+}
+
+/* A slow enchanted sheen runs along the panel's black border (an animated border-image, so scrolling can't clip it). */
+@property --sheen {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -30%;
+}
+
+.hud-panel {
+  border-image: linear-gradient(105deg, var(--color-panel-outline) calc(var(--sheen) - 12%), var(--color-lapis-light) var(--sheen), var(--color-panel-outline) calc(var(--sheen) + 12%)) 1;
+  animation: shimmer var(--duration-shimmer) linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    --sheen: 130%;
+  }
+}
+
+:root[data-motion='reduce'] :is(.guide-card, .setting-group, .hud-panel) {
+  animation: none;
+}
+
+/* Settings: groups of rows; each row is a full touch target with an icon, a name and its control. */
+.setting-group {
+  min-width: 0; /* a fieldset is at least as wide as its content by default: the slider row would overflow narrow panels */
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.setting-group:last-child {
+  margin-bottom: 0;
+}
+
+.setting-group legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.1em;
+  color: var(--color-panel-heading);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--color-slot-bg);
+  border: 2px solid var(--color-slot-border);
+  box-shadow: inset 2px 2px 0 var(--color-panel-bevel-light);
+  cursor: pointer;
+}
+
+.setting:hover {
+  background: var(--color-slot-bg-hover);
+}
+
+.setting-name {
+  flex: 1;
+}
+
+/* The slider's label is a full-height target too (clicking it focuses the slider). */
+.setting-range label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+.setting:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+/* On/off: a pixel switch (still a real checkbox, role="switch"). */
+.switch {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.5rem;
+  margin: 0;
+  appearance: none;
+  background: var(--color-button-bg);
+  border: 2px solid var(--color-panel-outline);
+  box-shadow: inset 2px 2px 0 var(--color-button-bevel-dark);
+  cursor: inherit;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: calc(1.5rem - 6px);
+  height: calc(1.5rem - 6px);
+  background: var(--color-panel-bg);
+  box-shadow:
+    inset 2px 2px 0 var(--color-panel-bevel-light),
+    inset -2px -2px 0 var(--color-panel-bevel-dark);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.switch:checked {
+  background: var(--color-badge-bg);
+}
+
+.switch:checked::before {
+  transform: translateX(1.25rem);
+}
+
+.switch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.switch:disabled {
+  opacity: 0.6;
+}
+
+/* Volume: a real range input drawn like the XP bar (green fill up to the value, segments, a pixel thumb). */
+.setting-range {
+  cursor: default;
+}
+
+.xp-slider {
+  flex: 2;
+  min-width: 0;
+  height: var(--touch-target);
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  --fill: 100%;
+}
+
+.xp-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border: 2px solid var(--color-panel-outline);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgb(0 0 0 / 0.4) calc(10% - 2px) 10%),
+    linear-gradient(90deg, var(--color-xp) var(--fill), var(--color-xp-dark) var(--fill));
+}
+
+.xp-slider::-moz-range-track {
+  height: 10px;
+  border: 2px solid var(--color-panel-outline);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgb(0 0 0 / 0.4) calc(10% - 2px) 10%),
+    linear-gradient(90deg, var(--color-xp) var(--fill), var(--color-xp-dark) var(--fill));
+}
+
+.xp-slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 22px;
+  margin-top: -8px;
+  appearance: none;
+  background: var(--color-panel-bg);
+  border: 2px solid var(--color-panel-outline);
+  border-radius: 0;
+  box-shadow:
+    inset 2px 2px 0 var(--color-panel-bevel-light),
+    inset -2px -2px 0 var(--color-panel-bevel-dark);
+}
+
+.xp-slider::-moz-range-thumb {
+  width: 10px;
+  height: 18px;
+  background: var(--color-panel-bg);
+  border: 2px solid var(--color-panel-outline);
+  border-radius: 0;
+}
+
+.xp-slider:focus-visible {
+  outline: none;
+}
+
+.xp-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--focus-ring);
+}
+
+.xp-slider:focus-visible::-moz-range-thumb {
+  box-shadow: var(--focus-ring);
+}
+
+.setting-range output {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-note {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+
+/* Panel header: the title and a close button. */
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.panel-head .panel-title {
+  margin: 0;
+}
+
+.panel-close {
+  flex: none;
+}
+
+/* The guide shows the rows for where the player is; on the title screen both, each with its heading. */
+.guide-section + .guide-section {
+  margin-top: var(--space-4);
+}
+
+.guide-section-title {
+  display: none;
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+#ui[data-place='title'] .guide-section-title,
+#ui[data-place='select'] .guide-section-title {
+  display: block;
+}
+
+#ui[data-place='world'] .guide-section[data-for='island'],
+#ui[data-place='island'] .guide-section[data-for='world'] {
+  display: none;
+}
+
+/* Title screen and character select: the panel sits in the middle. */
+#ui:is([data-place='title'], [data-place='select']) .hud-panel {
+  inset: 0;
+  margin: auto;
+  width: min(32rem, calc(100% - 2 * var(--space-4)));
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--space-4));
+}
+
+/* About: the disclaimer, credits and a placeholder about the creator. */
+.about-body {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.about-body :is(p, ul) {
+  margin: 0;
+}
+
+.about-body ul {
+  padding-left: var(--space-5);
+}
+
+.about-body h3 {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+.about-body a {
+  color: var(--color-panel-heading);
+}
+
+.placeholder {
+  font-style: italic;
+}

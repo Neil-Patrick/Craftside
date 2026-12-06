@@ -40,6 +40,8 @@ export interface SoundCues {
   feet: THREE.Vector3;
   /** Walking on the ground this frame. */
   stepping: boolean;
+  /** Sprinting: footsteps come quicker. */
+  sprinting: boolean;
   /** Blocks dropped in a landing this frame (0 when none). */
   landing: number;
   /** The character is near the book (it opens). */
@@ -163,7 +165,7 @@ export class IslandSounds {
       this.stepTimer -= dt;
       if (this.stepTimer <= 0) {
         this.step(cues.feet, S.step.volume);
-        this.stepTimer = S.step.interval;
+        this.stepTimer = S.step.interval / (cues.sprinting ? ISLAND.character.sprintFactor : 1);
       }
     } else {
       this.stepTimer = 0;

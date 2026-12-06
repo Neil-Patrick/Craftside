@@ -28,8 +28,15 @@ export function fitZoom(viewW: number, viewH: number) {
 
 const fit = (parent: HTMLElement) => fitZoom(parent.clientWidth, parent.clientHeight);
 
-/** Starts the world. Returns a function that stops it and removes the canvas. */
-export function startGame(parent: HTMLElement, character: CharacterDef, onReady: () => void): () => void {
+export interface GameHandle {
+  /** The player for this character, or none (the title screen's backdrop). onReady runs again when done. */
+  setCharacter(character: CharacterDef | null): void;
+  /** Stops the game and removes the canvas. */
+  destroy(): void;
+}
+
+/** Starts the world without a player (the title screen's backdrop); onReady runs once it is shown. */
+export function startGame(parent: HTMLElement, onReady: () => void): GameHandle {
   const size = fit(parent);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -39,7 +46,8 @@ export function startGame(parent: HTMLElement, character: CharacterDef, onReady:
     pixelArt: true,
     scale: { mode: Phaser.Scale.NONE, width: size.width, height: size.height, zoom: size.zoom },
   });
-  game.scene.add('world', WorldScene, true, { character, onReady });
+  game.scene.add('world', WorldScene, true, { character: null, onReady });
+  const scene = () => game.scene.getScene('world') as WorldScene | null;
 
   const observer = new ResizeObserver(() => {
     const next = fit(parent);
@@ -59,13 +67,18 @@ export function startGame(parent: HTMLElement, character: CharacterDef, onReady:
   // Automated UI checks open the page with ?e2e to read game state.
   const e2e = new URLSearchParams(window.location.search).has('e2e');
   const hook = window as unknown as { __craftside?: { state: () => unknown } };
-  if (e2e) hook.__craftside = { state: () => (game.scene.getScene('world') as WorldScene | null)?.debugState?.() ?? null };
+  if (e2e) hook.__craftside = { state: () => scene()?.debugState?.() ?? null };
 
-  return () => {
-    observer.disconnect();
-    offEnter();
-    offReturn();
-    game.destroy(true);
-    if (e2e) hook.__craftside = { state: () => null };
+  return {
+    setCharacter(character) {
+      scene()?.setCharacter(character);
+    },
+    destroy() {
+      observer.disconnect();
+      offEnter();
+      offReturn();
+      game.destroy(true);
+      if (e2e) hook.__craftside = { state: () => null };
+    },
   };
 }

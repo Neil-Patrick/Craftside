@@ -74,21 +74,23 @@ test.describe('portal', () => {
     const box = (await page.locator('#interact-prompt').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height + 80);
     await expectBehindPortal(page);
-    await page.getByRole('button', { name: 'Main Menu' }).click();
+    await page.keyboard.press('Escape'); // Esc goes back to the 2D world
     await expectBackOutside(page);
   });
 
-  test('keyboard only: the Lapis and Lore button works from the start, Back returns', async ({ page }, testInfo) => {
+  test('keyboard only: the Lapis and Lore button works from the start, Main Menu goes to the title screen', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Lapis and Lore' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expectBehindPortal(page);
+    // The portal title has focus; the icon bar follows: Main Menu (to the title screen) comes first.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Main Menu' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expectBackOutside(page);
+    await expect(page.locator('#title-screen')).toBeVisible();
+    await expect(page.locator('#portal-screen')).toBeHidden();
   });
 
   test('reduced motion: still portal, no particles, no fade', async ({ page }) => {

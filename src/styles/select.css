@@ -30,14 +30,15 @@
   text-align: center;
 }
 
-.select-intro,
-.select-note {
-  margin: 0;
-  text-align: center;
+/* Over the live world (the title screen's backdrop), dimmed. */
+.select-screen {
+  background: var(--color-scrim);
 }
 
-.select-note {
-  font-size: var(--text-sm);
+.select-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 .select-form {
@@ -182,7 +183,7 @@
 }
 
 .select-submit {
-  width: 100%;
+  flex: 1;
 }
 
 
@@ -191,9 +192,12 @@
     --s: 4;
   }
 
+  .select-buttons {
+    justify-content: center;
+  }
+
   .select-submit {
-    width: auto;
-    justify-self: center;
+    flex: none;
   }
 }
 

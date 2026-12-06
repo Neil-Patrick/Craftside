@@ -1,0 +1,214 @@
+/* Animated titles: the title screen's logo and the island's "Lapis and Lore" card (src/ui/title-effects.ts),
+   and the title screen itself. */
+
+.title-word {
+  font-size: var(--text-title);
+  line-height: 1.1;
+  white-space: nowrap;
+  /* A crisp dark edge, then a soft lapis glow (drop-shadow: text-shadow would cover the clipped gradient). */
+  filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.85)) drop-shadow(0 0 0.35em var(--color-lapis));
+}
+
+/* Each letter carries its own copy of the glint gradient; staggered delays make the bright band travel across the word. */
+.title-letter {
+  display: inline-block;
+  color: transparent;
+  background: linear-gradient(105deg, var(--color-lapis-light) 0 38%, #ffffff 46%, var(--color-lore-gold) 52%, var(--color-lapis-light) 62% 100%);
+  background-size: 400% 100%;
+  background-position: 100% 0;
+  background-clip: text;
+  opacity: 0;
+}
+
+.title-space {
+  display: inline-block;
+  width: 0.6em;
+}
+
+.is-shown .title-letter {
+  animation:
+    title-rise 520ms var(--ease-out) calc(var(--i) * var(--duration-title-letter)) both,
+    title-glint 1400ms ease-in-out calc(var(--n) * var(--duration-title-letter) + var(--i) * 45ms + 300ms) both;
+}
+
+@keyframes title-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em) scale(0.6) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes title-glint {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.title-sub {
+  font-size: var(--text-lg);
+  letter-spacing: 0.3em;
+  color: var(--color-prompt-text);
+  text-shadow: var(--text-outline);
+  opacity: 0;
+}
+
+.is-shown .title-sub {
+  animation: title-sub-in 600ms var(--ease-out) calc(var(--n) * var(--duration-title-letter) + 200ms) both;
+}
+
+@keyframes title-sub-in {
+  from {
+    opacity: 0;
+    letter-spacing: 0.8em;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Pixel sparkles (generated in src/ui/title-effects.ts), drifting up and twinkling. */
+.title-sparkles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.title-sparkle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 14px;
+  height: 14px;
+  background: var(--color-lore-gold);
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+  opacity: 0;
+}
+
+.title-sparkle:nth-child(3n) {
+  background: var(--color-lapis-light);
+}
+
+.is-shown .title-sparkle {
+  animation: sparkle 1800ms ease-out calc(var(--n) * var(--duration-title-letter) + var(--d)) both;
+}
+
+@keyframes sparkle {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-0.75rem) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3rem) scale(0.6);
+  }
+}
+
+:root[data-motion='reduce'] :is(.title-letter, .title-sub) {
+  animation: none;
+  opacity: 1;
+}
+
+:root[data-motion='reduce'] .title-sparkles {
+  display: none;
+}
+
+/* The title screen: over the live world (no player, the camera drifting), dimmed toward the edges. */
+.title-screen {
+  background: radial-gradient(ellipse at center, var(--color-scrim) 30%, var(--color-scrim-edge));
+}
+
+.title-menu {
+  margin: auto;
+  width: 100%;
+  max-width: 32rem;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.title-logo {
+  position: relative;
+  margin: 0;
+  padding: var(--space-4) var(--space-2) 0;
+  font-family: var(--font-display);
+}
+
+.title-logo .title-word {
+  font-size: clamp(2.5rem, 1rem + 8vw, 5rem);
+}
+
+/* The logo's glint comes back every few seconds; its sparkles keep drifting. */
+.title-logo.is-shown .title-letter {
+  animation:
+    title-rise 520ms var(--ease-out) calc(var(--i) * var(--duration-title-letter)) both,
+    title-glint-loop 6s ease-in-out calc(var(--n) * var(--duration-title-letter) + var(--i) * 45ms + 300ms) infinite both;
+}
+
+@keyframes title-glint-loop {
+  0% {
+    background-position: 100% 0;
+  }
+  25%,
+  100% {
+    background-position: 0 0;
+  }
+}
+
+.title-logo .title-sparkle {
+  animation-iteration-count: infinite;
+  animation-duration: 3200ms;
+}
+
+.title-logo:focus-visible {
+  box-shadow: none; /* focused by script when the title screen shows; nothing to press */
+}
+
+.title-intro,
+.title-note {
+  margin: 0;
+  color: var(--color-on-world);
+  text-shadow: var(--text-outline);
+}
+
+.title-note {
+  font-size: var(--text-sm);
+  color: var(--color-on-world-muted);
+}
+
+.title-actions {
+  display: grid;
+  gap: var(--space-3);
+  width: min(22rem, 100%);
+}
+
+.title-button {
+  width: 100%;
+}
+
+.title-primary {
+  min-height: calc(var(--touch-target) * 1.3);
+  font-size: var(--text-lg);
+}
+
+.title-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+.title-row .title-button {
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+}
