@@ -93,13 +93,13 @@ test.describe('world', () => {
     test.skip(testInfo.project.name === 'mobile', 'desktop only');
     await enterWorld(page);
     await expect(page.locator('#hud .hint-keys')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Walk left' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Walk Left' })).toBeHidden();
   });
 
   test('touch: hold the arrow buttons to walk', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'touch device only');
-    await enterWorld(page, 'Male builder');
-    const right = page.getByRole('button', { name: 'Walk right' });
+    await enterWorld(page, 'Male Builder');
+    const right = page.getByRole('button', { name: 'Walk Right' });
     await expect(right).toBeVisible();
     await expect(page.locator('#hud .hint-touch')).toBeVisible();
     for (const b of await page.locator('#hud .touch-button').all()) {
@@ -124,7 +124,7 @@ test.describe('world', () => {
     await enterWorld(page);
     const start = (await state(page)).playerX;
     // A click with detail 0 is what keyboard / assistive-tech activation produces.
-    await page.getByRole('button', { name: 'Walk right' }).dispatchEvent('click', { detail: 0 });
+    await page.getByRole('button', { name: 'Walk Right' }).dispatchEvent('click', { detail: 0 });
     await page.waitForTimeout(400);
     const moved = (await state(page)).playerX - start;
     expect(moved).toBeGreaterThan(5);

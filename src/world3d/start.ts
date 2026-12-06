@@ -16,6 +16,7 @@ import { Effects } from './effects';
 import { Floaters } from './float';
 import { addLights } from './lights';
 import { fixMaterials } from './materials';
+import { CharacterOutline } from './outline';
 import { IslandSounds } from './sounds';
 import { islandMinutes, lightingAt } from './time-of-day';
 
@@ -64,61 +65,6 @@ function spawnPoint(portal: THREE.Object3D | undefined, book: THREE.Vector3): { 
   const at = center.addScaledVector(normal, ISLAND.character.spawnFromPortal).setY(box.min.y);
   return { at, facing: Math.atan2(book.x - at.x, book.z - at.z) };
 }
-
-/**
- * The character's silhouette where blocks hide it: after the scene is drawn, (1) the character's visible
- * pixels are marked in the stencil (its depth equals the final depth there), then (2) the character is drawn
- * flat where something is in front of it (depth greater) and not marked; it marks as it goes, so
- * overlapping limbs are drawn once.
- */
-class SilhouettePass extends RenderPass {
-  private readonly mark = new THREE.MeshBasicMaterial({
-    colorWrite: false,
-    depthWrite: false,
-    depthFunc: THREE.EqualDepth,
-    stencilWrite: true,
-    stencilRef: 1,
-    stencilZPass: THREE.ReplaceStencilOp,
-  });
-  private readonly flat: THREE.MeshBasicMaterial;
-
-  constructor(scene: THREE.Scene, camera: THREE.Camera) {
-    super(scene, camera);
-    const S = ISLAND.camera.silhouette;
-    this.flat = new THREE.MeshBasicMaterial({
-      color: S.color,
-      transparent: true,
-      opacity: S.opacity,
-      depthWrite: false,
-      depthFunc: THREE.GreaterDepth,
-      stencilWrite: true,
-      stencilRef: 1,
-      stencilFunc: THREE.NotEqualStencilFunc,
-      stencilZPass: THREE.ReplaceStencilOp,
-    });
-    this.clear = false;
-  }
-
-  render(...args: Parameters<RenderPass['render']>): void {
-    // Without the sky: a colored background makes three.js clear the frame first.
-    const sky = this.scene.background;
-    this.scene.background = null;
-    this.overrideMaterial = this.mark;
-    super.render(...args);
-    this.overrideMaterial = this.flat;
-    super.render(...args);
-    this.scene.background = sky;
-  }
-
-  dispose(): void {
-    this.mark.dispose();
-    this.flat.dispose();
-    super.dispose();
-  }
-}
-
-/** The character's silhouette is drawn from this camera layer (the character's meshes are on it too). */
-const SILHOUETTE_LAYER = 1;
 
 /** Meshes the character can stand on (for the footstep sound's surface). */
 function groundMeshes(root: THREE.Object3D): THREE.Object3D[] {
@@ -198,9 +144,6 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const spawn = spawnPoint(portal, target);
   const character = new Character(characterGltf, grid, spawn.at, spawn.facing);
   scene.add(character.root);
-  character.root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) obj.layers.enable(SILHOUETTE_LAYER);
-  });
   if (character.missingAnimations.length) console.warn(`Craftside: ${characterModel} has no ${character.missingAnimations.join(' / ')} animation.`);
 
   // Renderer and camera
@@ -209,7 +152,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  // Shadows are drawn once per frame (by the main pass), not again by the silhouette pass.
+  // Shadows are drawn once per frame (by the main pass), not again by the outline's mask.
   renderer.shadowMap.autoUpdate = false;
   const canvas = renderer.domElement;
   canvas.classList.add('island-canvas');
@@ -234,12 +177,12 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     maxPolarAngle: C.maxPolar,
   });
 
-  // The composer's buffers keep a stencil, for the silhouette.
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
+  // The composer's buffers keep their depth as a texture: the outline reads it to find what blocks hide.
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) }));
   composer.addPass(new RenderPass(scene, camera));
-  const silhouetteCamera = new THREE.PerspectiveCamera();
-  const silhouette = new SilhouettePass(scene, silhouetteCamera);
-  composer.addPass(silhouette);
+  // The character's outline where blocks hide it: its mask right after the scene, drawn after the composer.
+  const outline = new CharacterOutline(scene, camera, character.root, C.outline);
+  composer.addPass(outline);
   // Bloom: only the brightest parts glow (emissive glyphs, flames, portal, lanterns).
   const B = ISLAND.bloom;
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0, B.radius, B.threshold);
@@ -360,11 +303,9 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     cues.landing = character.landing;
     cues.bookNear = bookMotion?.near ?? false;
     sounds.update(dt, cues);
-    // The silhouette pass sees only the character's layer, through the same lens.
-    silhouetteCamera.copy(camera, false);
-    silhouetteCamera.layers.set(SILHOUETTE_LAYER);
     renderer.shadowMap.needsUpdate = shadows;
     composer.render(dt);
+    outline.draw(renderer);
     frames++;
   });
 
@@ -432,7 +373,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         bookAt: { x: target.x, y: target.y, z: target.z },
         portalAt: portalCenter ? { x: portalCenter.x, y: portalCenter.y, z: portalCenter.z } : null,
         timeOfDay: { minutes, phase },
-        silhouette: silhouette.enabled,
+        silhouette: outline.enabled,
         sounds: sounds.debugState(),
       }),
       teleport: (x, y, z) => character.place(x, y, z),
@@ -454,6 +395,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       stopShadows();
       controls.dispose();
       effects.dispose();
+      outline.dispose();
       composer.dispose();
       const textures = new Set<THREE.Texture>();
       scene.traverse((obj) => {

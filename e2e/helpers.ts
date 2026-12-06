@@ -71,10 +71,10 @@ export const state = (page: Page): Promise<GameState> =>
   page.evaluate(() => (window as unknown as { __craftside: { state: () => GameState } }).__craftside.state());
 
 /** `query`: more URL parameters, e.g. 'time=12:00' (the island's clock). */
-export async function enterWorld(page: Page, name = 'Female builder', query = ''): Promise<void> {
+export async function enterWorld(page: Page, name = 'Female Builder', query = ''): Promise<void> {
   await page.goto(`/?e2e${query ? `&${query}` : ''}`);
   await page.getByText(name, { exact: true }).click();
-  await page.getByRole('button', { name: 'Enter the world' }).click();
+  await page.getByRole('button', { name: 'Enter the World' }).click();
   // Phaser loads after the choice and WebGL runs in software in headless Chromium: allow time.
   await expect(page.locator('#hud')).toBeVisible({ timeout: 20_000 });
   await page.waitForFunction(() => (window as unknown as { __craftside?: { state: () => unknown } }).__craftside?.state());
@@ -123,7 +123,7 @@ export const teleport = (page: Page, x: number, y: number, z: number): Promise<v
 
 /** Opens the portal with the HUD button and waits until the island renders (software WebGL: slow). */
 export async function openIsland(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Enter portal' }).click();
+  await page.getByRole('button', { name: 'Lapis and Lore' }).click();
   // The 2D portal plays its entry first, at the game's frame rate (slow under parallel software WebGL).
   await expect(page.locator('#portal-screen')).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await islandState(page))?.frames ?? 0, { timeout: 60_000 }).toBeGreaterThan(2);

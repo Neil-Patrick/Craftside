@@ -25,14 +25,14 @@ export interface CharacterDef {
 export const CHARACTERS: readonly CharacterDef[] = [
   {
     id: 'builder-m',
-    label: 'Male builder',
+    label: 'Male Builder',
     description: 'Short brown hair, navy and cream varsity jacket, blue jeans.',
     sheet: 'assets/characters/craftside-m.png',
     model: 'models/character-m.glb',
   },
   {
     id: 'builder-f',
-    label: 'Female builder',
+    label: 'Female Builder',
     description: 'Long blonde hair, pink top, light blue denim shorts.',
     sheet: 'assets/characters/craftside-f.png',
     model: 'models/character-f.glb',

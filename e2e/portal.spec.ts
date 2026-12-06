@@ -22,7 +22,7 @@ async function expectBackOutside(page: Page) {
   const s = await state(page);
   expect(s.portalState).toBe('idle');
   expect(s.playerX).toBe(s.portalX); // standing in the portal
-  // "Press E to enter" waits until the player has stepped out of the portal.
+  // "Press E to Enter" waits until the player has stepped out of the portal.
   expect(s.portalNear).toBe(false);
   await expect(page.locator('#interact-prompt')).toBeHidden();
 }
@@ -40,8 +40,8 @@ test.describe('portal', () => {
 
     await walkToPortal(page);
     const prompt = page.locator('#interact-prompt');
-    await expect(prompt.locator('.prompt-keys')).toHaveText('Press E to enter');
-    await expect(page.getByRole('button', { name: 'Press E to enter' })).toBeVisible(); // visible text = name
+    await expect(prompt.locator('.prompt-keys')).toHaveText('Press E to Enter');
+    await expect(page.getByRole('button', { name: 'Press E to Enter' })).toBeVisible(); // visible text = name
     await expect(page.locator('#announcer')).toContainText('Nether portal nearby');
     expect((await state(page)).soundsPlayed).toContain('portal-ambient');
     await page.screenshot({ path: 'test-results/screenshots/portal-near.png' });
@@ -74,19 +74,19 @@ test.describe('portal', () => {
     const box = (await page.locator('#interact-prompt').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height + 80);
     await expectBehindPortal(page);
-    await page.getByRole('button', { name: 'Back through the portal' }).click();
+    await page.getByRole('button', { name: 'Main Menu' }).click();
     await expectBackOutside(page);
   });
 
-  test('keyboard only: the Enter portal button works from the start, Back returns', async ({ page }, testInfo) => {
+  test('keyboard only: the Lapis and Lore button works from the start, Back returns', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Enter portal' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Lapis and Lore' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expectBehindPortal(page);
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Back through the portal' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Main Menu' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expectBackOutside(page);
   });
@@ -99,19 +99,19 @@ test.describe('portal', () => {
     expect(s.portalFrame).toBe(0);
     expect(s.portalSparks).toBe(false);
     expect(s.layers.every((l) => l.scroll === 1 && l.offset === 0)).toBe(true);
-    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await page.getByRole('button', { name: 'Lapis and Lore' }).click();
     await expectBehindPortal(page);
   });
 
   test('touch: walk to the portal and tap the prompt', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'touch device only');
     await enterWorld(page);
-    const right = page.getByRole('button', { name: 'Walk right' });
+    const right = page.getByRole('button', { name: 'Walk Right' });
     await right.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     await expect.poll(async () => (await state(page)).portalNear, { timeout: 15_000, intervals: [100] }).toBe(true);
     await right.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     const prompt = page.locator('#interact-prompt');
-    await expect(prompt.locator('.prompt-touch')).toHaveText('Tap to enter');
+    await expect(prompt.locator('.prompt-touch')).toHaveText('Tap to Enter');
     const box = (await prompt.boundingBox())!;
     expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);

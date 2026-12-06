@@ -76,6 +76,13 @@
 
   /* Accent and state */
   --color-enchant-glow: #b77cff;    /* decorative glow, not text (prompt border) */
+  --color-lapis: #2f5fd0;           /* Lapis and Lore: title sheen, panel shimmer (decorative) */
+  --color-lapis-light: #8fb2ff;
+  --color-lore-gold: #ffd76a;       /* the title's glint, sparkles (decorative) */
+  --color-xp: #7ed320;              /* volume slider fill, like the XP bar */
+  --color-xp-dark: #2f5a0c;
+  --color-key-bg: #f4f4f4;          /* keycaps in the guide; panel text 12.9:1 */
+  --color-key-edge: #8b8b8b;
 
   /* Outdoor world (game) */
   --color-underground: #2a1e17;     /* below the world on tall screens */
@@ -117,7 +124,9 @@
   --duration-travel: 600ms;          /* fade to purple when walking into the island's portal */
   --duration-intro: 700ms;           /* the island's instructions fly into the help button, the black screen fades */
   --duration-title-fade: 600ms;      /* the island's title card fades in and out */
-  --duration-title-hold: 2000ms;     /* and stays this long (also under reduced motion) */
+  --duration-title-hold: 2600ms;     /* and stays this long (also under reduced motion) */
+  --duration-title-letter: 60ms;     /* delay between the title's letters rising in */
+  --duration-shimmer: 4s;            /* the enchanted sheen across panels and the title */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -129,4 +138,5 @@
   --duration-travel: 0ms;
   --duration-intro: 0ms;
   --duration-title-fade: 0ms;
+  --duration-title-letter: 0ms;
 }

@@ -8,6 +8,7 @@ import { cssDuration, must } from './dom';
 const INTRO_MIN_MS = 4000;
 
 const ms = cssDuration;
+const SPARKLES = 18;
 
 export interface IslandHud {
   /** The portal was entered: black screen and instructions; loading starts. */
@@ -30,6 +31,7 @@ export function mountIslandHud(screen: HTMLElement): IslandHud {
   const helpButton = must<HTMLButtonElement>('#island-help-button', screen);
   const settingsButton = must<HTMLButtonElement>('#island-settings-button', screen);
   mountSettings(settings);
+  mountTitle(title);
 
   const panels = new Map<HTMLElement, HTMLButtonElement>([
     [guide, helpButton],
@@ -172,6 +174,32 @@ export function mountIslandHud(screen: HTMLElement): IslandHud {
   };
 }
 
+/** Splits the title card's word into letters (for the staggered rise and glint) and scatters the sparkles. */
+function mountTitle(title: HTMLElement): void {
+  const word = must('.title-word', title);
+  const letters = [...(word.textContent ?? '')];
+  title.style.setProperty('--n', String(letters.length)); // on the h1: the subtitle and sparkles time themselves after the letters
+  word.replaceChildren(
+    ...letters.map((ch, i) => {
+      const span = document.createElement('span');
+      span.className = ch === ' ' ? 'title-space' : 'title-letter';
+      span.textContent = ch === ' ' ? '' : ch;
+      span.style.setProperty('--i', String(i));
+      return span;
+    }),
+  );
+  const sparkles = must('.title-sparkles', title);
+  for (let i = 0; i < SPARKLES; i++) {
+    const s = document.createElement('span');
+    s.className = 'title-sparkle';
+    // Spread around the middle band, where the title sits; staggered starts.
+    s.style.setProperty('--x', `${10 + Math.random() * 80}%`);
+    s.style.setProperty('--y', `${38 + Math.random() * 30}%`);
+    s.style.setProperty('--d', `${Math.round(300 + Math.random() * 1800)}ms`);
+    sparkles.append(s);
+  }
+}
+
 /** The settings panel's controls, kept in step with the settings (also when changed elsewhere). */
 function mountSettings(panel: HTMLElement): void {
   const sound = must<HTMLInputElement>('#setting-sound', panel);
@@ -185,6 +213,7 @@ function mountSettings(panel: HTMLElement): void {
     sound.checked = !getSetting('muted');
     const percent = Math.round(getSetting('volume') * 100);
     volume.value = String(percent);
+    volume.style.setProperty('--fill', `${percent}%`);
     volumeValue.textContent = `${percent}%`;
     // The system's reduced-motion choice cannot be turned off here: shown on and locked.
     const system = systemReducesMotion();

@@ -102,7 +102,7 @@ No secrets in frontend code or in git; use environment variables. No unsafe HTML
 
 ## Content
 
-Never invent personal information. Use clearly marked placeholders until real content exists. Guide facts about Minecraft mechanics must be accurate for the target version (1.21.9); mark anything unverified.
+Never invent personal information. Use clearly marked placeholders until real content exists. Labels use Title Case (headings, buttons, form labels, tooltips, aria-labels that name a control; "a, an, and, the, of, to, in, on, or, through, with" stay lowercase unless first); full sentences stay sentence case. Guide facts about Minecraft mechanics must be accurate for the target version (1.21.9); mark anything unverified.
 
 ## Testing
 

@@ -139,9 +139,10 @@ export const ISLAND = {
     follow: 10,
     /**
      * The camera keeps its distance even when blocks are in the way; the character then shows through them
-     * as a flat silhouette (drawn only where something is in front of it).
+     * as an outline only (like Minecraft's Glowing effect): around the hidden parts, nothing when it is in
+     * full view. `width` in CSS pixels (crisp at any pixel ratio).
      */
-    silhouette: { color: '#d9c4ff', opacity: 0.45 },
+    outline: { color: '#e8eeff', width: 2, opacity: 0.9 },
     /** + / -: zoom factor per press. (Turning is by dragging only.) */
     zoomStep: 1.2,
   },

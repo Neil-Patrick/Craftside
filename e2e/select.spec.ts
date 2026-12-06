@@ -16,10 +16,10 @@ test.describe('character select', () => {
     const problems = trackProblems(page);
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Craftside' })).toBeVisible();
-    const group = page.getByRole('group', { name: 'Choose your character' });
+    const group = page.getByRole('group', { name: 'Choose Your Character' });
     await expect(group.getByRole('radio')).toHaveCount(2);
-    await expect(group.getByRole('radio', { name: 'Male builder', exact: true })).toBeAttached();
-    await expect(group.getByRole('radio', { name: 'Female builder', exact: true })).toBeAttached();
+    await expect(group.getByRole('radio', { name: 'Male Builder', exact: true })).toBeAttached();
+    await expect(group.getByRole('radio', { name: 'Female Builder', exact: true })).toBeAttached();
 
     const loaded = await page.$$eval('.char-sprite img', (imgs) =>
       Promise.all(
@@ -53,7 +53,7 @@ test.describe('character select', () => {
     await page.setViewportSize({ width: 740, height: 360 });
     await page.goto('/');
     expect(await hasHorizontalOverflow(page)).toBe(false);
-    const button = page.getByRole('button', { name: 'Enter the world' });
+    const button = page.getByRole('button', { name: 'Enter the World' });
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport();
     await page.screenshot({ path: 'test-results/screenshots/select-740x360.png' });
@@ -64,16 +64,16 @@ test.describe('character select', () => {
     await page.goto('/');
 
     await page.keyboard.press('Tab');
-    const male = page.getByRole('radio', { name: 'Male builder', exact: true });
+    const male = page.getByRole('radio', { name: 'Male Builder', exact: true });
     await expect(male).toBeFocused();
     const ring = await page.locator('label[for="char-builder-m"]').evaluate((el) => getComputedStyle(el).boxShadow);
     expect(ring).toContain(FOCUS_RING_COLOR);
 
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('radio', { name: 'Female builder', exact: true })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Female Builder', exact: true })).toBeChecked();
 
     await page.keyboard.press('Tab');
-    const button = page.getByRole('button', { name: 'Enter the world' });
+    const button = page.getByRole('button', { name: 'Enter the World' });
     await expect(button).toBeFocused();
     expect(await button.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(FOCUS_RING_COLOR);
 
@@ -84,12 +84,12 @@ test.describe('character select', () => {
 
   test('submitting without a choice shows an error and focuses the options', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Enter the world' }).click();
+    await page.getByRole('button', { name: 'Enter the World' }).click();
     await expect(page.getByRole('alert')).toHaveText('Choose a character to continue.');
-    await expect(page.getByRole('radio', { name: 'Male builder', exact: true })).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Male Builder', exact: true })).toBeFocused();
     await expect(page.locator('#select-screen')).toBeVisible();
 
-    await page.getByText('Male builder', { exact: true }).click();
+    await page.getByText('Male Builder', { exact: true }).click();
     await expect(page.getByRole('alert')).toHaveText('');
   });
 
@@ -98,11 +98,11 @@ test.describe('character select', () => {
     const card = page.locator('label[for="char-builder-m"]');
     if (testInfo.project.name === 'mobile') await card.tap();
     else await card.click();
-    await expect(page.getByRole('radio', { name: 'Male builder', exact: true })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Male Builder', exact: true })).toBeChecked();
     await expect(card.locator('.char-badge')).toBeVisible();
     await page.screenshot({ path: `test-results/screenshots/select-chosen-${testInfo.project.name}.png`, fullPage: true });
 
-    const button = page.getByRole('button', { name: 'Enter the world' });
+    const button = page.getByRole('button', { name: 'Enter the World' });
     if (testInfo.project.name === 'mobile') await button.tap();
     else await button.click();
     await expect(page.locator('#select-screen')).toBeHidden();
@@ -110,7 +110,7 @@ test.describe('character select', () => {
 
   test('no endless motion: chosen sprite walks briefly, others are still', async ({ page }) => {
     await page.goto('/');
-    await page.getByText('Female builder', { exact: true }).click();
+    await page.getByText('Female Builder', { exact: true }).click();
     const anims = await page.$$eval('.char-sprite img', (imgs) =>
       imgs.map((i) => `${getComputedStyle(i).animationName}/${getComputedStyle(i).animationIterationCount}`),
     );
@@ -120,7 +120,7 @@ test.describe('character select', () => {
   test('reduced motion: sprite previews do not animate', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await page.getByText('Female builder', { exact: true }).click();
+    await page.getByText('Female Builder', { exact: true }).click();
     const names = await page.$$eval('.char-sprite img', (imgs) => imgs.map((i) => getComputedStyle(i).animationName));
     expect(names).toEqual(['none', 'none']);
     const transition = await page
