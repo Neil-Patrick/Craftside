@@ -64,7 +64,6 @@ function castShadows(root: THREE.Object3D, light: THREE.DirectionalLight): void 
     obj.castShadow = on;
     obj.receiveShadow = on;
   });
-  light.castShadow = true;
   light.shadow.mapSize.set(S.mapSize, S.mapSize);
   light.shadow.bias = S.bias;
   light.shadow.normalBias = S.normalBias;
@@ -75,10 +74,12 @@ export interface IslandLights {
   count: number;
   /** Sets the sky, the sun or moon, the sky fill, the lamps' strength and bloom for a time of day. */
   apply(lighting: Lighting, bloom: { strength: number }): void;
+  /** Sun or moon shadows on or off (the renderer's shadow map must follow; see start.ts). */
+  setShadows(on: boolean): void;
 }
 
 /**
- * The sun or moon (one directional light; casts shadows when `shadows`), a sky fill, the table and portal
+ * The sun or moon (one directional light; casts shadows when `shadows`, switchable later), a sky fill, the table and portal
  * lights, and a capped number of point lights at light blocks. Their colors and strengths come from the
  * time of day (apply).
  */
@@ -96,12 +97,12 @@ export function addLights(
   // The shadow camera covers the island's bounds from any direction (a sphere looks the same from all sides).
   const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere());
   main.target.position.copy(sphere.center);
-  if (shadows) {
-    castShadows(root, main);
-    const cam = main.shadow.camera;
-    Object.assign(cam, { left: -sphere.radius, right: sphere.radius, top: sphere.radius, bottom: -sphere.radius, near: 0.5, far: sphere.radius * 4 });
-    cam.updateProjectionMatrix();
-  }
+  // Shadows are prepared either way, so the setting can switch them on and off while the island is open.
+  castShadows(root, main);
+  const cam = main.shadow.camera;
+  Object.assign(cam, { left: -sphere.radius, right: sphere.radius, top: sphere.radius, bottom: -sphere.radius, near: 0.5, far: sphere.radius * 4 });
+  cam.updateProjectionMatrix();
+  main.castShadow = shadows;
 
   const lamps: { light: THREE.PointLight; intensity: number }[] = [];
   const point = (color: string, intensity: number, distance: number, p: THREE.Vector3) => {
@@ -129,6 +130,9 @@ export function addLights(
       fill.intensity = lighting.ambient.intensity;
       for (const l of lamps) l.light.intensity = l.intensity * lighting.lamps;
       bloom.strength = lighting.bloom;
+    },
+    setShadows(on) {
+      main.castShadow = on;
     },
   };
 }

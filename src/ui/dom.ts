@@ -14,3 +14,10 @@ export function asset(path: string): string {
 export function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
+
+/** A CSS duration token in milliseconds ("600ms" or "0.6s"; the production CSS minifier writes ".6s"). */
+export function cssDuration(name: string): number {
+  const value = cssVar(name);
+  const n = parseFloat(value) || 0;
+  return value.endsWith('ms') ? n : value.endsWith('s') ? n * 1000 : n;
+}

@@ -84,25 +84,55 @@
             role="img"
             aria-label="Your character on a floating island at night under the moon: an enchanting table with a floating book, surrounded by bookshelves, cherry trees, candles, amethyst and a Nether portal."
           ></div>
-          <div class="island-top">
-            <div class="island-info">
-              <h1 id="portal-title" class="island-title" tabindex="-1">The enchanting world</h1>
-              <!-- The island's clock (Philippine time), set in main.ts; its light follows it. Not a live region: no announcement every minute. -->
-              <p class="island-clock"><time id="island-time"></time></p>
-              <p class="island-help">
-                <span class="hint-keys">Walk with W A S D or arrows, jump with Space. Drag to turn the camera, scroll or + / − to zoom.</span>
-                <span class="hint-touch">Walk with the arrow pad, jump with Jump. Drag to look around, pinch to zoom.</span>
-              </p>
-            </div>
-            <div class="island-actions">
-              <button id="portal-back" type="button" class="mc-button">Back through the portal</button>
-              <button id="island-sound" type="button" class="mc-button sound-toggle" aria-pressed="true">
-                <svg class="icon-sound-on" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5.5 2.5q1 1.5 0 3M6.5 1.5q2 2.5 0 5" stroke="currentColor" stroke-width="0.8" fill="none" /></svg>
-                <svg class="icon-sound-off" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" focusable="false"><path d="M0 3h2l2-2v6L2 5H0z" fill="currentColor" /><path d="M5 2.5l2.5 3M7.5 2.5L5 5.5" stroke="currentColor" stroke-width="0.9" fill="none" /></svg>
-                Sound
-              </button>
-            </div>
+          <!-- Focused when the island opens. Hidden while it loads, then shown as a title card that fades away (src/ui/island-hud.ts). -->
+          <h1 id="portal-title" class="island-title" tabindex="-1">The enchanting world</h1>
+          <!-- The island's clock (Philippine time), set in main.ts; its light follows it. Not a live region: no announcement every minute. -->
+          <p class="island-clock"><time id="island-time"></time> <abbr title="Philippine time">PHT</abbr></p>
+          <div class="island-actions">
+            <button id="portal-back" type="button" class="mc-button icon-button" aria-label="Back through the portal" data-tip="Back through the portal">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>
+            </button>
+            <button id="island-help-button" type="button" class="mc-button icon-button" aria-label="How to play" data-tip="How to play" aria-expanded="false" aria-controls="island-guide">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg>
+            </button>
+            <button id="island-settings-button" type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" aria-expanded="false" aria-controls="island-settings">
+              <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg>
+            </button>
           </div>
+          <!-- Black screen while the island loads (the guide shows on top of it); errors stay here. -->
+          <div id="island-intro" class="island-intro" hidden>
+            <p id="island-status" class="island-status" role="status"></p>
+          </div>
+          <!-- How to play: shown during the intro, then it flies into the help button, which shows it again. -->
+          <section id="island-guide" class="mc-panel island-panel island-guide" aria-labelledby="island-guide-title" hidden>
+            <h2 id="island-guide-title" class="island-panel-title" tabindex="-1">How to play</h2>
+            <dl class="guide-list guide-keys">
+              <dt>Walk</dt><dd>W A S D or the arrow keys</dd>
+              <dt>Jump</dt><dd>Space</dd>
+              <dt>Look around</dt><dd>Drag with the mouse</dd>
+              <dt>Zoom</dt><dd>Scroll, or + and −</dd>
+              <dt>Go back</dt><dd>Esc, or walk into the portal</dd>
+            </dl>
+            <dl class="guide-list guide-touch">
+              <dt>Walk</dt><dd>The arrow pad</dd>
+              <dt>Jump</dt><dd>The Jump button</dd>
+              <dt>Look around</dt><dd>Drag with a finger</dd>
+              <dt>Zoom</dt><dd>Pinch</dd>
+              <dt>Go back</dt><dd>The portal button, or walk into the portal</dd>
+            </dl>
+          </section>
+          <section id="island-settings" class="mc-panel island-panel island-settings" aria-labelledby="island-settings-title" hidden>
+            <h2 id="island-settings-title" class="island-panel-title" tabindex="-1">Settings</h2>
+            <label class="setting"><input id="setting-sound" type="checkbox" /> Sound</label>
+            <div class="setting setting-range">
+              <label for="setting-volume">Volume</label>
+              <input id="setting-volume" type="range" min="0" max="100" step="5" />
+              <output id="setting-volume-value" for="setting-volume"></output>
+            </div>
+            <label class="setting"><input id="setting-motion" type="checkbox" aria-describedby="setting-motion-note" /> Reduce motion</label>
+            <p id="setting-motion-note" class="setting-note" hidden>On in your system settings</p>
+            <label class="setting"><input id="setting-shadows" type="checkbox" /> Shadows</label>
+          </section>
           <div class="island-dpad" role="group" aria-label="Walk">
             <button type="button" class="mc-button touch-button dpad-forward" data-move="forward" aria-label="Walk forward">
               <svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M0 6h8L4 1z" fill="currentColor" /></svg>
@@ -118,7 +148,6 @@
             </button>
           </div>
           <button type="button" class="mc-button touch-button island-jump" data-move="jump">Jump</button>
-          <p id="island-status" class="island-status" role="status"></p>
         </section>
 
         <!-- Screen-reader announcements from the game (e.g. "Nether portal nearby") -->

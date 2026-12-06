@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ISLAND, type DayPhase } from '../data/island';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
+import { getSetting, onSettingChange } from '../settings';
 import { asset } from '../ui/dom';
 import { BlockGrid } from './blocks';
 import { Book } from './book';
@@ -41,8 +42,6 @@ interface Options {
 const SMALL_SCREEN_PX = 900;
 /** How often the island's clock is read (the light and the shown time change by the minute). */
 const CLOCK_CHECK_MS = 5_000;
-/** Sun and moon shadows on desktop only: touch devices (phones, tablets) skip them to stay smooth. */
-const wantShadows = () => !window.matchMedia('(pointer: coarse)').matches;
 
 function findAll(root: THREE.Object3D, name: string): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
@@ -178,7 +177,8 @@ export async function openIsland(container: HTMLElement, { characterModel, input
 
   const target = book ? book.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
   const portalCenter = portal ? new THREE.Box3().setFromObject(portal).getCenter(new THREE.Vector3()) : undefined;
-  const shadows = wantShadows();
+  // Sun and moon shadows: a setting (off by default on touch devices, to stay smooth), switchable live.
+  let shadows = getSetting('shadows');
   const lights = addLights(scene, island, { book: target, portal: portalCenter }, flames, shadows);
   // Sparkles rise from the amethyst; runes fly from the bookshelves into the book.
   const amethyst = pointsOf(island, 'amethyst', 8);
@@ -298,6 +298,16 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   });
   sounds.resume();
   void sounds.load();
+
+  // Switching shadows recompiles the materials that receive them (a short pause, once).
+  const stopShadows = onSettingChange('shadows', (on) => {
+    shadows = on;
+    renderer.shadowMap.enabled = on;
+    lights.setShadows(on);
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) for (const m of [obj.material].flat() as THREE.Material[]) m.needsUpdate = true;
+    });
+  });
 
   const timer = new THREE.Timer();
   let frames = 0;
@@ -441,6 +451,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       sounds.dispose();
       observer.disconnect();
       stopMotion();
+      stopShadows();
       controls.dispose();
       effects.dispose();
       composer.dispose();

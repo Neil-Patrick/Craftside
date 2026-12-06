@@ -35,56 +35,25 @@
   touch-action: none;
 }
 
-.island-top {
+/* Clock, top left: straight on the view (outlined text, no panel). */
+.island-clock {
   position: absolute;
   top: max(var(--space-3), env(safe-area-inset-top));
-  left: max(var(--space-3), env(safe-area-inset-left));
-  right: max(var(--space-3), env(safe-area-inset-right));
+  left: max(var(--space-4), env(safe-area-inset-left));
+  margin: 0;
+  min-height: var(--touch-target);
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 0.5ch;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-prompt-text);
+  text-shadow: var(--text-outline);
   pointer-events: none;
 }
 
-.island-top > * {
-  pointer-events: auto;
-}
-
-.island-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-
-.island-actions .sound-toggle {
-  gap: var(--space-2);
-  padding-inline: var(--space-4);
-}
-
-.island-info {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-prompt-bg);
-  color: var(--color-prompt-text);
-}
-
-.island-title {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.island-help {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.island-clock {
-  margin: 0 0 var(--space-1);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
+.island-clock abbr {
+  text-decoration: none;
 }
 
 /* Empty until the island's clock is read (while loading). */
@@ -92,18 +61,224 @@
   display: none;
 }
 
-.island-status {
+/* Back, help, settings: square icon buttons, top right, above the intro so Back works while loading. */
+.island-actions {
   position: absolute;
-  inset: auto var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
-  margin: 0;
-  padding: var(--space-3);
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.icon-button {
+  position: relative;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+}
+
+/* Name on hover and keyboard focus (the accessible name is aria-label; this is a visual hint). */
+.icon-button[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  padding: var(--space-1) var(--space-2);
   background: var(--color-prompt-bg);
   color: var(--color-prompt-text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.icon-button:is(:hover, :focus-visible)[aria-expanded='false']::after,
+.icon-button:not([aria-expanded]):is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+
+/* Where the instructions went: one soft glow after they fly in. */
+.icon-button.is-glowing {
+  animation: help-glow 0.8s var(--ease-out) 2;
+}
+
+@keyframes help-glow {
+  50% {
+    box-shadow:
+      inset 2px 2px 0 var(--color-button-bevel-light),
+      inset -2px -2px 0 var(--color-button-bevel-dark),
+      0 0 0.75rem 0.25rem var(--color-enchant-glow);
+  }
+}
+
+/* Title: a screen-reader heading, shown for a moment as a title card after the island loads. */
+.island-title:not(.is-title) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.island-title.is-title {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  color: var(--color-prompt-text);
+  text-align: center;
+  text-shadow: var(--text-outline);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-title-fade) ease-in-out;
+}
+
+.island-title.is-title.is-shown {
+  opacity: 1;
+}
+
+.island-title:focus-visible {
+  box-shadow: none; /* focused by script when the island opens; nothing to press */
+}
+
+/* Black screen while loading; the instructions sit on top of it. */
+.island-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--color-intro-bg);
+  transition: opacity var(--duration-intro) ease-in;
+}
+
+.island-intro.is-leaving {
+  opacity: 0;
+}
+
+.island-status {
+  position: absolute;
+  inset: auto var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  margin: 0;
+  color: var(--color-on-world-muted);
+  font-size: var(--text-sm);
   text-align: center;
 }
 
 .island-status:empty {
   display: none;
+}
+
+/* Help and settings panels: under the buttons, top right. */
+.island-panel {
+  position: absolute;
+  top: calc(max(var(--space-3), env(safe-area-inset-top)) + var(--touch-target) + var(--space-2));
+  right: max(var(--space-3), env(safe-area-inset-right));
+  z-index: 3;
+  width: min(22rem, calc(100% - 2 * var(--space-3)));
+  max-height: calc(100% - var(--touch-target) - 2 * var(--space-6));
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.island-panel-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+/* The guide during the intro: centered on the black screen. Leaving: it flies into the help button. */
+.island-guide.is-intro {
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100% - 2 * var(--space-4)));
+  height: fit-content;
+  transform-origin: center;
+}
+
+.island-guide.is-leaving {
+  opacity: 0;
+  transition:
+    transform var(--duration-intro) var(--ease-out),
+    opacity var(--duration-intro) ease-in;
+}
+
+.guide-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.guide-list dt {
+  font-family: var(--font-display);
+  color: var(--color-panel-heading);
+}
+
+.guide-list dd {
+  margin: 0;
+}
+
+.guide-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .guide-keys {
+    display: none;
+  }
+
+  .guide-touch {
+    display: grid;
+  }
+}
+
+/* Settings: one row per control, each row a full touch target. */
+.setting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.setting input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-badge-bg);
+}
+
+.setting input:disabled,
+.setting:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.setting-range input {
+  flex: 1;
+  min-width: 0;
+  height: var(--touch-target);
+  margin: 0;
+  accent-color: var(--color-badge-bg);
+}
+
+.setting-range output {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-note {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-2) calc(1.25rem + var(--space-3));
+  font-size: var(--text-sm);
 }
 
 /* Touch d-pad: forward on top, left and right, back below. Only on touch screens (key/touch hints: hud.css). */

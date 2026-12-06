@@ -1,0 +1,83 @@
+// Player settings, remembered on this device (localStorage) and shared by the 2D world and the island.
+// The 2D HUD's Sound button and the island's settings panel change them; the game and the island listen.
+
+export interface Settings {
+  /** Sound effects off. */
+  muted: boolean;
+  /** Master volume, 0..1. */
+  volume: number;
+  /** Less motion on this site, even when the system does not ask for it (see src/motion.ts). */
+  reduceMotion: boolean;
+  /** Sun and moon shadows on the island (off by default on touch devices, to stay smooth). */
+  shadows: boolean;
+}
+
+type Key = keyof Settings;
+
+const STORAGE: Record<Key, string> = {
+  muted: 'craftside:muted',
+  volume: 'craftside:volume',
+  reduceMotion: 'craftside:reduce-motion',
+  shadows: 'craftside:shadows',
+};
+
+const defaults = (): Settings => ({
+  muted: false,
+  volume: 1,
+  reduceMotion: false,
+  shadows: !window.matchMedia('(pointer: coarse)').matches,
+});
+
+function read<K extends Key>(key: K, fallback: Settings[K]): Settings[K] {
+  try {
+    const raw = localStorage.getItem(STORAGE[key]);
+    if (raw === null) return fallback;
+    if (typeof fallback === 'boolean') return (raw === 'true') as Settings[K];
+    const n = Number(raw);
+    return (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback) as Settings[K];
+  } catch {
+    return fallback; // storage blocked: defaults for this visit
+  }
+}
+
+const current: Settings = (() => {
+  const d = defaults();
+  return { muted: read('muted', d.muted), volume: read('volume', d.volume), reduceMotion: read('reduceMotion', d.reduceMotion), shadows: read('shadows', d.shadows) };
+})();
+const listeners: { [K in Key]: ((value: Settings[K]) => void)[] } = { muted: [], volume: [], reduceMotion: [], shadows: [] };
+
+export const getSetting = <K extends Key>(key: K): Settings[K] => current[key];
+
+export function setSetting<K extends Key>(key: K, value: Settings[K]): void {
+  if (current[key] === value) return;
+  current[key] = value;
+  try {
+    localStorage.setItem(STORAGE[key], String(value));
+  } catch {
+    // not remembered, but still applied
+  }
+  for (const fn of listeners[key]) fn(value);
+}
+
+/** Calls fn whenever the setting changes. Returns a function that stops listening. */
+export function onSettingChange<K extends Key>(key: K, fn: (value: Settings[K]) => void): () => void {
+  const list = listeners[key];
+  list.push(fn);
+  return () => {
+    const i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
+  };
+}
+
+/** Volume to play at: 0 when muted. */
+export const effectiveVolume = (): number => (current.muted ? 0 : current.volume);
+
+/** Calls fn when muting or the volume changes (with the volume to play at). */
+export function onVolumeChange(fn: (volume: number) => void): () => void {
+  const a = onSettingChange('muted', () => fn(effectiveVolume()));
+  const b = onSettingChange('volume', () => fn(effectiveVolume()));
+  return () => {
+    a();
+    b();
+  };
+}

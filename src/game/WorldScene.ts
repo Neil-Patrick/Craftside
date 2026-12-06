@@ -5,7 +5,7 @@ import { SPRITE } from '../data/characters';
 import { WORLD, worldSize, type BackdropDef } from '../data/world';
 import { virtualInput } from '../input-state';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
-import { isMuted, onMutedChange } from '../sound-setting';
+import { getSetting, onSettingChange } from '../settings';
 import { asset, cssVar } from '../ui/dom';
 import { Parallax } from './parallax';
 import { Player } from './player';
@@ -116,8 +116,10 @@ export class WorldScene extends Phaser.Scene {
       });
     }
 
-    this.sound.mute = isMuted();
-    const offMuted = onMutedChange((muted) => (this.sound.mute = muted));
+    this.sound.mute = getSetting('muted');
+    this.sound.volume = getSetting('volume');
+    const offMuted = onSettingChange('muted', (muted) => (this.sound.mute = muted));
+    const offVolume = onSettingChange('volume', (volume) => (this.sound.volume = volume));
 
     const cam = this.cameras.main;
     this.fitCamera();
@@ -141,6 +143,7 @@ export class WorldScene extends Phaser.Scene {
       offInteract();
       offReturn();
       offMuted();
+      offVolume();
       offMotion();
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
@@ -273,6 +276,7 @@ export class WorldScene extends Phaser.Scene {
       scrollX: this.cameras.main.scrollX,
       gameSize: { width: this.scale.width, height: this.scale.height },
       muted: this.sound.mute,
+      volume: this.sound.volume,
       layers: this.parallax.debugState(),
       portalX: this.portal?.centerX ?? null,
       ...this.sounds.debugState(),

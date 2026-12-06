@@ -182,14 +182,15 @@ test.describe('island', () => {
     await page.screenshot({ path: 'test-results/screenshots/island-far.png' });
   });
 
-  test('lighting follows the island clock, which is shown (?time overrides it)', async ({ page }, testInfo) => {
+  test('lighting follows the island clock, shown top left in PHT (?time overrides it)', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
     await enterWorld(page, 'Female builder', 'time=12:00');
     await openIsland(page);
     expect((await island(page)).timeOfDay).toEqual({ minutes: 720, phase: 'day' });
     await expect(page.locator('#island-view')).toHaveAttribute('aria-label', /in daylight/);
     const clock = page.locator('#island-time');
-    await expect(clock).toHaveText('Day · 12:00 PM, Philippine time');
+    await expect(clock).toHaveText('12:00 PM');
+    await expect(page.locator('.island-clock')).toContainText('PHT');
     await expect(clock).toHaveAttribute('datetime', '12:00');
     await page.screenshot({ path: 'test-results/screenshots/island-day.png' });
 
@@ -197,25 +198,102 @@ test.describe('island', () => {
     await openIsland(page);
     expect((await island(page)).timeOfDay).toEqual({ minutes: 1380, phase: 'night' });
     await expect(page.locator('#island-view')).toHaveAttribute('aria-label', /at night/);
-    await expect(clock).toHaveText('Night · 11:00 PM, Philippine time');
+    await expect(clock).toHaveText('11:00 PM');
     await expect(clock).toHaveAttribute('datetime', '23:00');
   });
 
-  test('sounds: footsteps by surface, and the island sound toggle mutes the whole site', async ({ page }, testInfo) => {
+  test('sounds: footsteps by surface', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await openIsland(page);
     await page.keyboard.down('w');
     await expect.poll(async () => (await island(page)).sounds.played, GAME_TIME).toContain('grass'); // arrives on grass
     await page.keyboard.up('w');
+  });
 
-    const toggle = page.locator('#island-sound');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  test('intro: the instructions show while loading, then go into the help button; the title card comes and goes', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    await enterWorld(page);
+    // The title card is short: note when it shows (polling could miss it on a slow machine).
+    await page.evaluate(() => {
+      const title = document.getElementById('portal-title')!;
+      new MutationObserver(() => {
+        if (title.classList.contains('is-title')) title.dataset.wasShown = 'true';
+      }).observe(title, { attributes: true, attributeFilter: ['class'] });
+    });
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    const guide = page.locator('#island-guide');
+    await expect(page.locator('#island-intro')).toBeVisible({ timeout: 15_000 });
+    await expect(guide).toBeVisible();
+    await expect(guide.getByRole('heading', { name: 'How to play' })).toBeVisible();
+    await expect(page.locator('#portal-title')).toBeFocused();
+    // It leaves by itself once loaded (at least 4 s after entering).
+    await expect(page.locator('#island-intro')).toBeHidden({ timeout: 60_000 });
+    await expect(guide).toBeHidden({ timeout: 5_000 });
+    const title = page.locator('#portal-title');
+    await expect(title).toHaveAttribute('data-was-shown', 'true', { timeout: 10_000 });
+    await expect(title).not.toHaveClass(/is-title/, { timeout: 15_000 }); // gone again: a heading for screen readers only
+
+    // The help button shows the instructions again; Esc closes them first, then goes back.
+    const help = page.getByRole('button', { name: 'How to play' });
+    await help.click();
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+    await expect(guide).toBeVisible();
+    await expect(page.locator('#island-guide-title')).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#sound-toggle')).toHaveAttribute('aria-pressed', 'false'); // one setting for both
-    await page.locator('#sound-toggle').click(); // leave sound on for other checks
+    await expect(guide).toBeHidden();
+    await expect(help).toBeFocused();
+    await expect(page.locator('#portal-screen')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#portal-screen')).toBeHidden();
+  });
+
+  test('settings: sound (shared with the 2D button), volume (remembered), reduce motion, shadows', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
+    test.setTimeout(240_000);
+    await enterWorld(page);
+    await openIsland(page);
+    const open = async () => {
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await expect(page.locator('#island-settings')).toBeVisible();
+    };
+    await open();
+    const sound = page.getByLabel('Sound');
+    const volume = page.getByLabel('Volume');
+    const motion = page.getByLabel('Reduce motion');
+    const shadows = page.getByLabel('Shadows');
+    await expect(sound).toBeChecked();
+    await expect(motion).not.toBeChecked();
+    await expect(shadows).toBeChecked(); // desktop default
+
+    await volume.fill('40');
+    await expect(page.locator('#setting-volume-value')).toHaveText('40%');
+    await expect.poll(async () => (await island(page)).sounds.volume).toBeCloseTo(0.4);
+    await sound.uncheck();
+    await expect.poll(async () => (await island(page)).sounds.volume).toBe(0);
+
+    await shadows.uncheck();
+    await expect.poll(async () => (await island(page)).shadows).toBe(false);
+
+    expect((await island(page)).particles).toBeGreaterThan(0);
+    await motion.check();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
+    await expect.poll(async () => (await island(page)).particles).toBe(0);
+    await motion.uncheck();
+    await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'reduce');
+
+    // Back in the 2D world: the Sound button shows the same setting.
+    await page.keyboard.press('Escape'); // closes the panel
+    await page.keyboard.press('Escape'); // goes back
+    await expect(page.getByRole('button', { name: 'Sound', exact: true })).toHaveAttribute('aria-pressed', 'false');
+
+    // A fresh visit remembers the choices.
+    await enterWorld(page);
+    await openIsland(page);
+    await open();
+    await expect(volume).toHaveValue('40');
+    await expect(sound).not.toBeChecked();
+    await expect(shadows).not.toBeChecked();
   });
 
   test('Space jumps and lands; Space on a focused button presses the button instead', async ({ page }, testInfo) => {
@@ -269,8 +347,14 @@ test.describe('island', () => {
     await openIsland(page);
     expect(await hasHorizontalOverflow(page)).toBe(false);
     expect(await smallTouchTargets(page, '#portal-screen')).toEqual([]);
-    await expect(page.locator('.island-help .hint-touch')).toBeVisible();
-    expect((await island(page)).shadows).toBe(false); // phones skip the moon shadows
+    expect((await island(page)).shadows).toBe(false); // phones skip the shadows by default
+    // Help shows the touch instructions (not the keys), inside the screen.
+    await page.getByRole('button', { name: 'How to play' }).tap();
+    await expect(page.locator('#island-guide .guide-touch')).toBeVisible();
+    await expect(page.locator('#island-guide .guide-keys')).toBeHidden();
+    expect(await hasHorizontalOverflow(page)).toBe(false);
+    await page.getByRole('button', { name: 'How to play' }).tap();
+    await expect(page.locator('#island-guide')).toBeHidden();
 
     const forward = page.getByRole('button', { name: 'Walk forward' });
     await expect(forward).toBeVisible();

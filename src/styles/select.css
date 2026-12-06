@@ -197,9 +197,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .char-sprite img,
-  .char-input:checked + .char-card .char-sprite img {
-    animation: none;
-  }
+:root[data-motion='reduce'] :is(.char-sprite img, .char-input:checked + .char-card .char-sprite img) {
+  animation: none;
 }

@@ -9,11 +9,13 @@ import { emit, on } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
 import type { CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
-import { ISLAND_CLOCK, ISLAND_DESCRIPTION } from './content/island';
+import './motion'; // marks <html data-motion> for the CSS before anything is shown
+import { ISLAND_DESCRIPTION } from './content/island';
 import type { DayPhase } from './data/island';
-import { isMuted, setMuted } from './sound-setting';
+import { getSetting, onSettingChange, setSetting } from './settings';
 import { mountTouchControls } from './ui/controls';
-import { cssVar, must } from './ui/dom';
+import { mountIslandHud } from './ui/island-hud';
+import { cssDuration, must } from './ui/dom';
 import type { IslandView } from './world3d/start';
 import { mountCharacterSelect } from './ui/select';
 
@@ -30,19 +32,15 @@ const portalTitle = must('#portal-title');
 const islandView = must('#island-view');
 const islandStatus = must('#island-status');
 const islandTime = must<HTMLTimeElement>('#island-time');
-// Sound on/off: one toggle in the 2D HUD, one on the island; remembered on this device (the 2D game and
-// the island listen to the setting).
-const soundToggles = [...document.querySelectorAll<HTMLButtonElement>('.sound-toggle')];
-const showSound = () => {
-  for (const b of soundToggles) b.setAttribute('aria-pressed', String(!isMuted()));
-};
+const islandHud = mountIslandHud(portalScreen);
+const soundToggle = must<HTMLButtonElement>('#sound-toggle');
+
+// Sound on/off in the 2D HUD (the island has it in its settings panel); remembered on this device, and the
+// 2D game and the island listen to the setting.
+const showSound = () => soundToggle.setAttribute('aria-pressed', String(!getSetting('muted')));
 showSound();
-for (const b of soundToggles) {
-  b.addEventListener('click', () => {
-    setMuted(!isMuted());
-    showSound();
-  });
-}
+onSettingChange('muted', showSound);
+soundToggle.addEventListener('click', () => setSetting('muted', !getSetting('muted')));
 
 // Ways to use the portal: E and clicking it (handled by the game), the prompt, and the HUD button.
 const use = (id: InteractableId) => emit('interact', { id });
@@ -82,7 +80,7 @@ async function showIslandTime({ minutes, phase }: { minutes: number; phase: DayP
   const { formatIslandTime } = await import('./world3d/time-of-day');
   const time = formatIslandTime(minutes);
   islandTime.dateTime = time.datetime;
-  islandTime.textContent = `${ISLAND_CLOCK.phase[phase]} · ${time.text}, ${ISLAND_CLOCK.zone}`;
+  islandTime.textContent = time.text;
   islandView.setAttribute('aria-label', ISLAND_DESCRIPTION[phase]);
 }
 
@@ -104,6 +102,7 @@ async function openIsland(): Promise<void> {
     if (thisVisit !== visit) return view.dispose();
     island = view;
     islandStatus.textContent = '';
+    islandHud.ready();
   } catch (err) {
     if (thisVisit === visit) islandStatus.textContent = 'The enchanting world could not be loaded. Go back through the portal and try again.';
     console.error(err);
@@ -117,6 +116,7 @@ on('portal:enter', () => {
   announcer.textContent = '';
   virtualInput.reset();
   portalScreen.hidden = false;
+  islandHud.begin();
   portalTitle.focus();
   void openIsland();
 });
@@ -129,6 +129,8 @@ function returnThroughPortal(): void {
   island = null;
   virtualInput.reset();
   islandStatus.textContent = '';
+  islandTime.textContent = '';
+  islandHud.reset();
   portalScreen.hidden = true;
   hud.hidden = false;
   hudTitle.focus();
@@ -141,7 +143,7 @@ function travelBack(): void {
   if (portalScreen.hidden || portalScreen.classList.contains('is-traveling')) return;
   virtualInput.reset();
   portalScreen.classList.add('is-traveling');
-  window.setTimeout(returnThroughPortal, parseFloat(cssVar('--duration-travel')) || 0);
+  window.setTimeout(returnThroughPortal, cssDuration('--duration-travel'));
 }
 
 // Keys behind the portal, listened to on the whole document so they keep working wherever focus is (and a
@@ -156,14 +158,17 @@ const HELD: Record<string, Held> = {
 const ZOOM: Record<string, number> = { '+': 1, '=': 1, '-': -1 };
 /** Space on a focused button presses that button, as everywhere else. */
 const isControl = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('button, a, input, select, textarea');
+/** Form fields (the settings panel) keep their own keys: arrows move a slider, not the character. */
+const isField = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, select, textarea');
 
 document.addEventListener('keydown', (e) => {
   if (portalScreen.hidden) return;
   if (e.key === 'Escape') {
-    returnThroughPortal();
+    // Esc closes an open panel first, then goes back.
+    if (!islandHud.closePanel()) returnThroughPortal();
     return;
   }
-  if (!island || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (!island || e.altKey || e.ctrlKey || e.metaKey || isField(e.target)) return;
   const key = e.key.toLowerCase();
   const held = HELD[key];
   if (held === 'jump' && isControl(e.target)) return;

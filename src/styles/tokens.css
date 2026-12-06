@@ -28,6 +28,7 @@
   --text-lg: clamp(1.125rem, 1rem + 0.5vw, 1.25rem);
   --text-xl: clamp(1.25rem, 1.05rem + 1vw, 1.625rem);
   --text-2xl: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --text-title: clamp(1.75rem, 1rem + 4vw, 3.5rem); /* the island's title card */
   --leading-tight: 1.2;
   --leading-body: 1.55;
 
@@ -81,6 +82,8 @@
   --color-portal: #5a1e9c;          /* fade color when entering the portal */
   --color-portal-glow: #a75cff;     /* soft light around the portal */
   --color-island-bg: #0b0c22;       /* behind the 3D island while it loads (the scene's sky follows the time of day: src/data/island.ts) */
+  --color-intro-bg: #000000;        /* the island's loading screen behind the instructions */
+  --text-outline: 1px 1px 0 #000000, -1px 1px 0 #000000, 1px -1px 0 #000000, -1px -1px 0 #000000, 0 2px 4px rgb(0 0 0 / 0.6); /* light text straight on the 3D view (clock, title card) */
   --color-prompt-bg: rgb(0 0 0 / 0.75);
   --color-prompt-text: #ffffff;
 
@@ -112,14 +115,18 @@
   --duration-base: 220ms;
   --duration-panel: 320ms;
   --duration-travel: 600ms;          /* fade to purple when walking into the island's portal */
+  --duration-intro: 700ms;           /* the island's instructions fly into the help button, the black screen fades */
+  --duration-title-fade: 600ms;      /* the island's title card fades in and out */
+  --duration-title-hold: 2000ms;     /* and stays this long (also under reduced motion) */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --duration-fast: 0ms;
-    --duration-base: 0ms;
-    --duration-panel: 0ms;
-    --duration-travel: 0ms;
-  }
+/* Reduced motion (the system preference or the site setting; set by src/motion.ts). */
+:root[data-motion='reduce'] {
+  --duration-fast: 0ms;
+  --duration-base: 0ms;
+  --duration-panel: 0ms;
+  --duration-travel: 0ms;
+  --duration-intro: 0ms;
+  --duration-title-fade: 0ms;
 }

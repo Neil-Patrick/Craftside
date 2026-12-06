@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ISLAND } from '../data/island';
-import { isMuted, onMutedChange } from '../sound-setting';
+import { effectiveVolume, onVolumeChange } from '../settings';
 import { asset } from '../ui/dom';
 
 /**
@@ -89,8 +89,9 @@ export class IslandSounds {
     this.voices = Array.from({ length: S.ambient.voices }, () => placed(undefined, S.ambient.refDistance, S.ambient.maxDistance));
     this.ray.far = 0.8;
 
-    this.listener.setMasterVolume(isMuted() ? 0 : 1);
-    this.stopMute = onMutedChange((m) => this.listener.setMasterVolume(m ? 0 : 1));
+    // Muting and the volume (settings) set the listener's master volume.
+    this.listener.setMasterVolume(effectiveVolume());
+    this.stopMute = onVolumeChange((v) => this.listener.setMasterVolume(v));
     this.ambientTimer = this.ambientDelay();
   }
 
@@ -196,7 +197,7 @@ export class IslandSounds {
   }
 
   debugState() {
-    return { missing: this.missing.size, played: [...this.recent] };
+    return { missing: this.missing.size, played: [...this.recent], volume: this.listener.getMasterVolume() };
   }
 
   dispose(): void {

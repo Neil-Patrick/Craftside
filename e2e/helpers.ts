@@ -108,7 +108,7 @@ export interface IslandState {
   timeOfDay: { minutes: number; phase: 'night' | 'dawn' | 'day' | 'dusk' };
   silhouette: boolean;
   /** Missing sound files, and the last sounds played (step sounds by surface: grass, wood, stone). */
-  sounds: { missing: number; played: string[] };
+  sounds: { missing: number; played: string[]; volume: number };
 }
 
 type IslandHook = { state: () => IslandState; teleport: (x: number, y: number, z: number) => void };
@@ -128,4 +128,12 @@ export async function openIsland(page: Page): Promise<void> {
   await expect(page.locator('#portal-screen')).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await islandState(page))?.frames ?? 0, { timeout: 60_000 }).toBeGreaterThan(2);
   await expect(page.locator('#island-status')).toBeEmpty();
+  await skipIntro(page);
+}
+
+/** Once loaded, any key skips the rest of the intro (Shift does nothing else); waits until the view is clear. */
+export async function skipIntro(page: Page): Promise<void> {
+  await page.keyboard.press('Shift');
+  await expect(page.locator('#island-intro')).toBeHidden({ timeout: 15_000 });
+  await expect(page.locator('#island-guide')).toBeHidden();
 }
