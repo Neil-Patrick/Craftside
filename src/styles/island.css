@@ -12,6 +12,21 @@
   inset: 0;
 }
 
+/* Walking into the island's portal: the screen fades to portal purple, then the 2D world returns. */
+.island-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-portal);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-travel) ease-in;
+}
+
+.island-screen.is-traveling::after {
+  opacity: 1;
+}
+
 .island-canvas {
   display: block;
   width: 100%;

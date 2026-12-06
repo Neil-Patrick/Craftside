@@ -49,8 +49,10 @@ export function lightGroups(root: THREE.Object3D, flames: THREE.Object3D[]): { s
     .sort((a, b) => b.size - a.size);
 }
 
-/** Things that never cast or receive shadows: see-through materials and the floating effects. */
+/** Things that never cast or receive shadows: see-through materials, the floating effects, and the bobbing
+ * decor (its motion is in the vertex shader, which the shadow pass does not run). */
 const NO_SHADOW = /stained_glass|portal|glyph|flame|fx_book/;
+const noShadow = (name: string) => NO_SHADOW.test(name) || ISLAND.float.materials.test(name);
 
 /**
  * Moon shadows over the whole island: blocks and plants cast and receive (cut-out leaves cast leaf-shaped
@@ -60,7 +62,7 @@ function castMoonShadows(scene: THREE.Scene, root: THREE.Object3D, moon: THREE.D
   const S = ISLAND.shadows;
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    const on = !([obj.material].flat() as THREE.Material[]).some((m) => NO_SHADOW.test(m.name));
+    const on = !([obj.material].flat() as THREE.Material[]).some((m) => noShadow(m.name));
     obj.castShadow = on;
     obj.receiveShadow = on;
   });

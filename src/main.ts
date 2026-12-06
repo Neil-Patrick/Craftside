@@ -11,7 +11,7 @@ import type { CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
 import { isMuted, setMuted } from './sound-setting';
 import { mountTouchControls } from './ui/controls';
-import { must } from './ui/dom';
+import { cssVar, must } from './ui/dom';
 import type { IslandView } from './world3d/start';
 import { mountCharacterSelect } from './ui/select';
 
@@ -79,6 +79,7 @@ async function openIsland(): Promise<void> {
     const view = await openIsland(islandView, {
       characterModel: chosen.model,
       input: virtualInput,
+      onPortal: travelBack,
       onProgress: (share) => {
         if (thisVisit === visit) islandStatus.textContent = `Opening the portal… ${Math.round(share * 100)}%`;
       },
@@ -104,6 +105,7 @@ on('portal:enter', () => {
 });
 
 function returnThroughPortal(): void {
+  portalScreen.classList.remove('is-traveling');
   if (portalScreen.hidden) return;
   visit++;
   island?.dispose();
@@ -116,6 +118,14 @@ function returnThroughPortal(): void {
   emit('portal:return');
 }
 must('#portal-back').addEventListener('click', returnThroughPortal);
+
+/** Walked into the island's portal: fade to portal purple (none under reduced motion), then back to the 2D world. */
+function travelBack(): void {
+  if (portalScreen.hidden || portalScreen.classList.contains('is-traveling')) return;
+  virtualInput.reset();
+  portalScreen.classList.add('is-traveling');
+  window.setTimeout(returnThroughPortal, parseFloat(cssVar('--duration-travel')) || 0);
+}
 
 // Keys behind the portal, listened to on the whole document so they keep working wherever focus is (and a
 // key released after a click on the 3D view is never missed): Esc goes back; W/A/S/D or arrows walk (held);

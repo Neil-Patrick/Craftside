@@ -176,6 +176,14 @@ export class Character {
     }
   }
 
+  /** Puts the character's feet at a place (automated tests only), standing on whatever is below. */
+  place(x: number, y: number, z: number): void {
+    this.position.set(x, y, z);
+    this.root.position.copy(this.position);
+    this.velocityY = 0;
+    this.grounded = false; // lands on the first surface below
+  }
+
   get airborne(): boolean {
     return !this.grounded;
   }

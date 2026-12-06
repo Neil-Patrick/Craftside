@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, hasHorizontalOverflow, islandState, openIsland, smallTouchTargets, state, trackProblems, type IslandState } from './helpers';
+import { enterWorld, hasHorizontalOverflow, islandState, openIsland, smallTouchTargets, state, teleport, trackProblems, type IslandState } from './helpers';
 
 // The 3D enchanting island behind the portal (three.js, its own canvas next to the Phaser one),
 // with the chosen character walking on it.
@@ -8,6 +8,35 @@ const island = async (page: Page): Promise<IslandState> => (await islandState(pa
 const moved = (a: IslandState['character'], b: IslandState['character']) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Standing heights are block tops, stairs and slabs: whole or half blocks. */
 const onSurface = (y: number) => Math.abs(y * 2 - Math.round(y * 2)) < 1e-6;
+/**
+ * Holds the movement keys that walk toward (x, z), relative to the camera, until `done` or the timeout.
+ * Keys are camera-relative: forward is away from the camera (azimuth θ: forward = -(sin θ, cos θ)).
+ */
+async function walkToward(page: Page, x: number, z: number, done: () => Promise<boolean>, timeout = 60_000): Promise<void> {
+  const end = Date.now() + timeout;
+  let held: string[] = [];
+  while (Date.now() < end && !(await done())) {
+    const s = await islandState(page);
+    if (!s) break; // the island closed
+    const th = s.cameraAzimuth;
+    let dx = x - s.character.x;
+    let dz = z - s.character.z;
+    const length = Math.hypot(dx, dz) || 1;
+    dx /= length;
+    dz /= length;
+    const forward = -dx * Math.sin(th) - dz * Math.cos(th);
+    const right = dx * Math.cos(th) - dz * Math.sin(th);
+    const keys = [forward > 0.38 && 'w', forward < -0.38 && 's', right > 0.38 && 'd', right < -0.38 && 'a'].filter((k): k is string => !!k);
+    for (const k of held) if (!keys.includes(k)) await page.keyboard.up(k);
+    for (const k of keys) if (!held.includes(k)) await page.keyboard.down(k);
+    held = keys;
+    await page.waitForTimeout(250);
+  }
+  for (const k of held) await page.keyboard.up(k);
+}
+
+/** A spot by the enchanting table (reached by walking up the stairs and the ring). */
+const BY_THE_TABLE = [0.83, 4, -3.63] as const;
 /** Software WebGL under parallel load can drop to a few frames per second; game time then runs slow. */
 const GAME_TIME = { timeout: 30_000 };
 
@@ -65,7 +94,7 @@ test.describe('island', () => {
     expect(problems).toEqual([]);
   });
 
-  test('walking: W and Space climb toward the table, the portal is a wall, Idle when stopped', async ({ page }, testInfo) => {
+  test('walking: W and Space climb toward the table, Idle when stopped', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
     await enterWorld(page);
     await openIsland(page);
@@ -82,17 +111,44 @@ test.describe('island', () => {
     expect(onSurface((await island(page)).character.y)).toBe(true);
     await expect.poll(async () => (await island(page)).character.animation).toBe('Idle');
     await page.screenshot({ path: 'test-results/screenshots/island-walk.png' });
+  });
 
-    // Back the way it came, for long enough to reach the portal or the island's edge: both stop it.
-    // (The island's blocks reach z = -16.5 on the portal side; the character is 0.3 wide.)
-    const before = (await island(page)).character;
-    await page.keyboard.down('s');
-    await page.waitForTimeout(12_000);
-    await page.keyboard.up('s');
-    const after = (await island(page)).character;
-    expect(moved(before, after)).toBeGreaterThan(1);
-    expect(after.y).toBeGreaterThanOrEqual(start.y); // never dropped off the island (its lowest walkable ring)
-    expect(after.z).toBeGreaterThanOrEqual(-16.5 + 0.3 - 0.01); // still on the island
+  test('walking back into the island portal returns to the 2D world', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'needs a keyboard');
+    const problems = trackProblems(page);
+    await enterWorld(page);
+    await openIsland(page);
+    const s = await island(page);
+    expect(s.portalArmed).toBe(true); // arrived far enough out that it does not fire at once
+    // The character arrives a few blocks in front of the portal: walk back up into its opening.
+    const screen = page.locator('#portal-screen');
+    await walkToward(page, s.portalAt!.x, s.portalAt!.z, () => screen.isHidden());
+    await expect(screen).toBeHidden({ timeout: 10_000 });
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect(page.locator('#hud-title')).toBeFocused();
+    expect(await islandState(page)).toBeNull(); // disposed
+    expect((await state(page)).portalState).toBe('idle');
+    expect(problems).toEqual([]);
+  });
+
+  test('the book opens and faces the character near the table, closes away from it; runes fly, decor floats', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'covered on desktop');
+    await enterWorld(page);
+    await openIsland(page);
+    let s = await island(page);
+    expect(s.book).toEqual({ near: false, open: 0 }); // closed while nobody is near
+    expect(s.glyphsFlying).toBe(true);
+    expect(s.floating).toBeGreaterThan(50); // candles, end rods and glass panes, each its own piece
+
+    await teleport(page, ...BY_THE_TABLE);
+    await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);
+    expect((await island(page)).book?.near).toBe(true);
+    await page.screenshot({ path: 'test-results/screenshots/island-book.png' });
+
+    await teleport(page, s.character.x, s.character.y + 1, s.character.z); // back where it arrived
+    await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(0);
+    s = await island(page);
+    expect(s.book?.near).toBe(false);
   });
 
   test('Space jumps and lands; Space on a focused button presses the button instead', async ({ page }, testInfo) => {
@@ -134,6 +190,10 @@ test.describe('island', () => {
     const s = await island(page);
     expect(s.particles).toBe(0);
     expect(s.damping).toBe(false);
+    expect(s.glyphsFlying).toBe(false); // runes hold still
+    // The book still opens near the table, at once.
+    await teleport(page, ...BY_THE_TABLE);
+    await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);
   });
 
   test('touch: the d-pad walks, the layout fits the phone', async ({ page }, testInfo) => {

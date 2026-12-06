@@ -96,14 +96,71 @@ class Drift {
 interface Billboard {
   obj: THREE.Object3D;
   parentInverse: THREE.Quaternion;
-  baseY: number;
+  /** Exported position (glyphs return here under reduced motion). */
+  base: THREE.Vector3;
   baseScale: number;
   phase: number;
 }
 
-/** Glyphs and flames face the camera; glyphs bob, flames flicker; the portal swirls; particles drift. */
+/**
+ * Rune flight, as at a Minecraft enchanting table: each rune starts at a bookshelf, flies to the book on a
+ * gentle arc (speeding up), shrinks away into it, and starts again from another shelf. Typed arrays, no
+ * allocation per frame.
+ */
+class GlyphFlight {
+  private readonly start: Float32Array;
+  private readonly age: Float32Array;
+  private readonly duration: Float32Array;
+
+  constructor(
+    private readonly glyphs: Billboard[],
+    private readonly shelves: THREE.Vector3[],
+    private readonly book: THREE.Vector3,
+  ) {
+    const n = glyphs.length;
+    this.start = new Float32Array(n * 3);
+    this.age = new Float32Array(n);
+    this.duration = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      this.launch(i);
+      this.age[i] = Math.random() * this.duration[i]; // stagger: a steady stream
+    }
+  }
+
+  private launch(i: number): void {
+    const F = ISLAND.glyphFlight;
+    const shelf = this.shelves[Math.floor(Math.random() * this.shelves.length)];
+    this.start[i * 3] = shelf.x + (Math.random() - 0.5) * 0.6;
+    this.start[i * 3 + 1] = shelf.y + 0.2 + Math.random() * 0.4;
+    this.start[i * 3 + 2] = shelf.z + (Math.random() - 0.5) * 0.6;
+    this.age[i] = 0;
+    this.duration[i] = THREE.MathUtils.lerp(F.minDuration, F.maxDuration, Math.random());
+  }
+
+  update(dt: number): void {
+    const F = ISLAND.glyphFlight;
+    const { book } = this;
+    for (let i = 0; i < this.glyphs.length; i++) {
+      this.age[i] += dt;
+      if (this.age[i] >= this.duration[i]) this.launch(i);
+      const t = this.age[i] / this.duration[i];
+      const e = t * t; // speeds up toward the book
+      const g = this.glyphs[i];
+      const sx = this.start[i * 3];
+      const sy = this.start[i * 3 + 1];
+      const sz = this.start[i * 3 + 2];
+      g.obj.position.set(sx + (book.x - sx) * e, sy + (book.y - sy) * e + Math.sin(Math.PI * t) * F.arc, sz + (book.z - sz) * e);
+      const grow = Math.min(1, t / F.grow);
+      const shrink = 1 - THREE.MathUtils.smoothstep(t, F.shrinkFrom, 1);
+      g.obj.scale.setScalar(Math.max(1e-3, g.baseScale * grow * shrink));
+    }
+  }
+}
+
+/** Glyphs and flames face the camera; glyphs fly from the shelves into the book, flames flicker; the portal swirls; particles drift. */
 export class Effects {
   private readonly glyphs: Billboard[];
+  private readonly flight?: GlyphFlight;
   private readonly flames: Billboard[];
   private readonly portalTextures: THREE.Texture[] = [];
   private readonly drifts: Drift[] = [];
@@ -112,14 +169,22 @@ export class Effects {
   private time = 0;
   private reduced = false;
 
-  constructor(scene: THREE.Scene, glyphs: THREE.Object3D[], flames: THREE.Object3D[], portal: THREE.Mesh | undefined, amethyst: THREE.Vector3[]) {
+  constructor(
+    scene: THREE.Scene,
+    glyphs: THREE.Object3D[],
+    flames: THREE.Object3D[],
+    portal: THREE.Mesh | undefined,
+    amethyst: THREE.Vector3[],
+    flight: { shelves: THREE.Vector3[]; book?: THREE.Vector3 },
+  ) {
     const billboard = (obj: THREE.Object3D, i: number): Billboard => {
       const parentInverse = new THREE.Quaternion();
       obj.parent?.getWorldQuaternion(parentInverse);
-      return { obj, parentInverse: parentInverse.invert(), baseY: obj.position.y, baseScale: obj.scale.x, phase: i * 1.7 };
+      return { obj, parentInverse: parentInverse.invert(), base: obj.position.clone(), baseScale: obj.scale.x, phase: i * 1.7 };
     };
     this.glyphs = glyphs.map(billboard);
     this.flames = flames.map(billboard);
+    if (flight.book && flight.shelves.length) this.flight = new GlyphFlight(this.glyphs, flight.shelves, flight.book);
 
     const P = ISLAND.particles;
     if (portal) {
@@ -147,14 +212,12 @@ export class Effects {
     for (const d of this.drifts) scene.add(d.points);
   }
 
-  /** Reduced motion: no particles, bobbing, flicker or swirl (the portal shows its first frame). */
+  /** Reduced motion: no particles, rune flight, flicker or swirl (runes hold their exported places, the portal its first frame). */
   setReducedMotion(reduced: boolean): void {
     this.reduced = reduced;
     for (const d of this.drifts) d.points.visible = !reduced;
-    for (const b of [...this.glyphs, ...this.flames]) {
-      b.obj.position.y = b.baseY;
-      b.obj.scale.setScalar(b.baseScale);
-    }
+    for (const b of this.glyphs) b.obj.position.copy(b.base);
+    for (const b of [...this.glyphs, ...this.flames]) b.obj.scale.setScalar(b.baseScale);
     if (reduced) for (const t of this.portalTextures) t.offset.y = 0;
   }
 
@@ -166,7 +229,7 @@ export class Effects {
 
     this.time += dt;
     const t = this.time;
-    for (const b of this.glyphs) b.obj.position.y = b.baseY + Math.sin(t * 1.2 + b.phase) * 0.06;
+    this.flight?.update(dt);
     for (const b of this.flames) {
       const flicker = 1 + 0.08 * Math.sin(t * 13 + b.phase) + 0.05 * Math.sin(t * 29 + b.phase * 2);
       b.obj.scale.setScalar(b.baseScale * flicker);
@@ -175,6 +238,10 @@ export class Effects {
     const frame = Math.floor(t * portalFps) % portalFrames;
     for (const tex of this.portalTextures) tex.offset.y = frame / portalFrames;
     for (const d of this.drifts) d.update(dt, this.tmp);
+  }
+
+  get glyphsFlying(): boolean {
+    return !this.reduced && !!this.flight;
   }
 
   get particleCount(): number {

@@ -9,8 +9,10 @@ import { ISLAND } from '../data/island';
 import { onReducedMotionChange, prefersReducedMotion } from '../motion';
 import { asset, cssVar } from '../ui/dom';
 import { BlockGrid } from './blocks';
+import { Book } from './book';
 import { Character, type MoveInput } from './character';
 import { Effects } from './effects';
+import { Floaters } from './float';
 import { addLights } from './lights';
 import { fixMaterials } from './materials';
 
@@ -27,6 +29,8 @@ interface Options {
   input: MoveInput;
   /** 0..1 while the models and textures load. */
   onProgress?: (share: number) => void;
+  /** The character walked into the island's portal (called once). */
+  onPortal?: () => void;
 }
 
 /** Small screens: bloom at half resolution (it is blurred anyway) to spare phone GPUs. */
@@ -56,14 +60,14 @@ function spawnPoint(portal: THREE.Object3D | undefined, book: THREE.Vector3): { 
   return { at, facing: Math.atan2(book.x - at.x, book.z - at.z) };
 }
 
-/** World positions of the amethyst blocks' vertices, thinned out: where sparkles start. */
-function amethystPoints(root: THREE.Object3D): THREE.Vector3[] {
+/** World positions of the vertices of meshes whose material name contains `part`, thinned out (every `step`th). */
+function pointsOf(root: THREE.Object3D, part: string, step: number): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    if (![obj.material].flat().some((m: THREE.Material) => m.name.includes('amethyst'))) return;
+    if (![obj.material].flat().some((m: THREE.Material) => m.name.includes(part))) return;
     const pos = obj.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i += 8) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld));
+    for (let i = 0; i < pos.count; i += step) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld));
   });
   return out;
 }
@@ -72,7 +76,7 @@ function amethystPoints(root: THREE.Object3D): THREE.Vector3[] {
  * Opens the 3D island in `container` (own canvas, separate from the Phaser game).
  * Resolves once the model and its textures are loaded and the render loop runs.
  */
-export async function openIsland(container: HTMLElement, { characterModel, input, onProgress }: Options): Promise<IslandView> {
+export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal }: Options): Promise<IslandView> {
   const missing: string[] = [];
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => onProgress?.(total ? loaded / total : 0);
@@ -107,7 +111,14 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const portalCenter = portal ? new THREE.Box3().setFromObject(portal).getCenter(new THREE.Vector3()) : undefined;
   const shadows = wantShadows();
   const lightCount = addLights(scene, island, { book: target, portal: portalCenter }, flames, shadows);
-  const effects = new Effects(scene, glyphs, flames, portal, amethystPoints(island));
+  // Sparkles rise from the amethyst; runes fly from the bookshelves into the book.
+  const effects = new Effects(scene, glyphs, flames, portal, pointsOf(island, 'amethyst', 8), {
+    shelves: pointsOf(island, 'bookshelf', 1),
+    book: book ? target : undefined,
+  });
+  const floaters = new Floaters(island, flames);
+  const bookMotion = book ? new Book(book) : null;
+  if (bookMotion?.missingHalves) console.warn(`Craftside: ${N.book} has no FX_BookHalf children; it cannot open and close.`);
 
   // Walking stops at every block but small and flat things; the camera also sees through leaves.
   const M = ISLAND.materials;
@@ -175,6 +186,8 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     controls.enableDamping = !r;
     effects.setReducedMotion(r);
     character.setReducedMotion(r);
+    floaters.setReducedMotion(r);
+    bookMotion?.setReducedMotion(r);
   };
   setMotion(prefersReducedMotion());
   const stopMotion = onReducedMotionChange(setMotion);
@@ -185,6 +198,30 @@ export async function openIsland(container: HTMLElement, { characterModel, input
   const wanted = new THREE.Vector3();
   const ray = new THREE.Vector3();
   const probe = new THREE.Vector3();
+  // The island's portal: walking up into its opening (from either side) goes back, once the character has
+  // stepped away from it. The opening starts a block above the grass (the frame's bottom row), so the body
+  // only has to touch the opening's area, not stand inside the surface.
+  const portalBox = portal ? new THREE.Box3().setFromObject(portal) : null;
+  if (portalBox) {
+    const size = portalBox.getSize(new THREE.Vector3());
+    const reach = ISLAND.portalReach; // past the frame's base, on the thin side only
+    portalBox.expandByVector(size.x < size.z ? new THREE.Vector3(reach, 0, 0) : new THREE.Vector3(0, 0, reach));
+  }
+  let portalArmed = false;
+  let portalUsed = false;
+  const bodyBox = new THREE.Box3();
+  const { radius, height } = ISLAND.character.body;
+  const checkPortal = () => {
+    if (!portalBox || portalUsed) return;
+    const p = character.position;
+    bodyBox.min.set(p.x - radius, p.y, p.z - radius);
+    bodyBox.max.set(p.x + radius, p.y + height, p.z + radius);
+    if (!portalArmed) portalArmed = portalBox.distanceToPoint(p) > ISLAND.portalArmDistance;
+    else if (portalBox.intersectsBox(bodyBox)) {
+      portalUsed = true;
+      onPortal?.();
+    }
+  };
   /** Keeps solid blocks out from between the character and the camera: moves the camera in front of them. */
   const avoidBlocks = () => {
     ray.copy(camera.position).sub(controls.target);
@@ -202,6 +239,9 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     timer.update(time);
     const dt = Math.min(timer.getDelta(), 0.1); // a hidden tab must not make particles jump
     character.update(dt, input, camera);
+    checkPortal();
+    bookMotion?.update(dt, character.position);
+    floaters.update(dt);
     // Move target and camera together, so the view keeps its angle while following.
     lookAt(follow).sub(controls.target);
     if (!reduced) follow.multiplyScalar(Math.min(1, C.follow * dt));
@@ -232,7 +272,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
 
   // Automated UI checks (?e2e) read the island's state.
   const e2e = new URLSearchParams(window.location.search).has('e2e');
-  const hook = window as unknown as { __craftsideIsland?: { state: () => unknown } };
+  const hook = window as unknown as { __craftsideIsland?: { state: () => unknown; teleport: (x: number, y: number, z: number) => void } };
   if (e2e) {
     hook.__craftsideIsland = {
       state: () => ({
@@ -243,6 +283,10 @@ export async function openIsland(container: HTMLElement, { characterModel, input
         lights: lightCount,
         shadows,
         particles: effects.particleCount,
+        glyphsFlying: effects.glyphsFlying,
+        floating: floaters.pieces,
+        book: bookMotion ? { near: bookMotion.near, open: bookMotion.openness } : null,
+        portalArmed,
         damping: controls.enableDamping,
         frames,
         cameraAzimuth: current().theta,
@@ -255,7 +299,10 @@ export async function openIsland(container: HTMLElement, { characterModel, input
           animation: character.animation,
           airborne: character.airborne,
         },
+        bookAt: { x: target.x, y: target.y, z: target.z },
+        portalAt: portalCenter ? { x: portalCenter.x, y: portalCenter.y, z: portalCenter.z } : null,
       }),
+      teleport: (x, y, z) => character.place(x, y, z),
     };
   }
 

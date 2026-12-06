@@ -111,6 +111,7 @@
   --duration-fast: 120ms;
   --duration-base: 220ms;
   --duration-panel: 320ms;
+  --duration-travel: 600ms;          /* fade to purple when walking into the island's portal */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -119,5 +120,6 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-panel: 0ms;
+    --duration-travel: 0ms;
   }
 }

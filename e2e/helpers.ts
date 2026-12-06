@@ -94,13 +94,25 @@ export interface IslandState {
   cameraDistance: number;
   blocks: number;
   character: { x: number; y: number; z: number; animation: 'Idle' | 'Walk' | null; airborne: boolean };
+  /** Runes fly from the shelves into the book (false under reduced motion). */
+  glyphsFlying: boolean;
+  /** Floating pieces that bob (candles, end rods, glass panes). */
+  floating: number;
+  book: { near: boolean; open: number } | null;
+  bookAt: { x: number; y: number; z: number };
+  portalAt: { x: number; y: number; z: number } | null;
+  portalArmed: boolean;
 }
+
+type IslandHook = { state: () => IslandState; teleport: (x: number, y: number, z: number) => void };
 
 /** 3D island state on ?e2e pages (see src/world3d/start.ts); null when the island is not open. */
 export const islandState = (page: Page): Promise<IslandState | null> =>
-  page.evaluate(
-    () => (window as unknown as { __craftsideIsland?: { state: () => IslandState } }).__craftsideIsland?.state() ?? null,
-  );
+  page.evaluate(() => (window as unknown as { __craftsideIsland?: IslandHook }).__craftsideIsland?.state() ?? null);
+
+/** Puts the character somewhere on the island (?e2e only); it lands on the first surface below. */
+export const teleport = (page: Page, x: number, y: number, z: number): Promise<void> =>
+  page.evaluate(([x, y, z]) => (window as unknown as { __craftsideIsland: IslandHook }).__craftsideIsland.teleport(x, y, z), [x, y, z]);
 
 /** Opens the portal with the HUD button and waits until the island renders (software WebGL: slow). */
 export async function openIsland(page: Page): Promise<void> {

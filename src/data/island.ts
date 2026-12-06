@@ -22,7 +22,7 @@ export const ISLAND = {
     cutout: /leaves|grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|fx_book/,
     alphaTest: 0.5,
     /** Walking passes through these (small or flat things); everything else blocks, leaves included. */
-    walkThrough: /grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|fx_book/,
+    walkThrough: /grass(?!_block)|petals|candle|amethyst|end_rod|glyph|flame|fx_book|portal/,
     /** Matte like Minecraft blocks: roughness 1, no specular (the export makes stone, obsidian and amethyst glossy). Not glass or the portal. */
     matte: /^(?!.*(stained_glass|portal))/,
     /** Emissive strengths from Blender (flame 12, end rod 6, sea lantern 4) are tuned for Eevee's bloom; capped here. */
@@ -30,6 +30,29 @@ export const ISLAND = {
     /** Grayscale in vanilla, tinted in code. (short_grass and tall_grass_* are already tinted in the export.) */
     tint: { grass_block_top: '#7fb862' }, // a calmer green that reads as grass by moonlight
   },
+
+  /** The enchanting book: closed until the character comes near, then opens and turns to face them. */
+  book: {
+    openDistance: 4, // blocks from the book (Minecraft: about 3)
+    openSpeed: 3, // openness per second (0 closed .. 1 open)
+    turnRate: 5, // how fast it turns toward the character (per second)
+    closedGap: 0.08, // radians between the closed halves, so the covers never overlap
+    bob: { height: 0.06, speed: 1.4 }, // gentle float, as in Minecraft
+  },
+
+  /** Runes fly from the bookshelves into the book, shrink away there, and start again from a shelf. */
+  glyphFlight: { minDuration: 1.6, maxDuration: 2.6, arc: 0.6, grow: 0.15, shrinkFrom: 0.75 },
+
+  /** Floating decor bobs up and down, each piece in its own rhythm (on the GPU; still under reduced motion). */
+  float: { materials: /end_rod|candle|stained_glass/, amplitude: 0.12, period: 3.5 },
+
+  /**
+   * Walking up into the island's portal goes back to the 2D world: the opening's area reaches this far out
+   * on both sides (blocks; the frame's base keeps the character about a block away), and only works once
+   * the character has been portalArmDistance away from it (not right at the arrival).
+   */
+  portalReach: 1.2,
+  portalArmDistance: 2,
 
   /** Nether portal texture: 32 frames stacked vertically, one per game tick. */
   portalFrames: 32,
