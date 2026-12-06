@@ -1,0 +1,387 @@
+/* The enchanting table on the island (src/ui/enchanting.ts): the Enchant button over the table, and its guide,
+   a modal dialog over the blurred island. Mobile first: choices above results; side by side from 64rem. */
+
+/* Enchant: placed over the table by script (translate = the table on the view; this lifts it above the book).
+   When the table is off the view it waits at the bottom center, above the touch controls. */
+.enchant-open {
+  position: absolute;
+  z-index: var(--z-prompt);
+  left: 50%;
+  bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--touch-control-size) * 3 + var(--space-4));
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+  transform: translateX(-50%);
+  box-shadow:
+    inset 2px 2px 0 var(--color-button-bevel-light),
+    inset -2px -2px 0 var(--color-button-bevel-dark),
+    0 0 0.75rem 0.125rem var(--color-enchant-glow);
+  animation: enchant-glow var(--duration-shimmer) ease-in-out infinite;
+}
+
+.enchant-open.is-anchored {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  transform: translate(-50%, calc(-100% - var(--space-6)));
+}
+
+.enchant-open[hidden] {
+  display: none;
+}
+
+.enchant-open kbd {
+  padding: 0 var(--space-1);
+  background: var(--color-key-bg);
+  color: var(--color-panel-text);
+  border: 1px solid var(--color-key-edge);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+@media (pointer: coarse) {
+  .enchant-open kbd {
+    display: none; /* no keyboard: the key hint would only confuse */
+  }
+}
+
+@keyframes enchant-glow {
+  50% {
+    box-shadow:
+      inset 2px 2px 0 var(--color-button-bevel-light),
+      inset -2px -2px 0 var(--color-button-bevel-dark),
+      0 0 1.25rem 0.375rem var(--color-enchant-glow);
+  }
+}
+
+/* The dialog: centered, scrolls inside itself; the island behind it is dimmed and blurred. */
+.enchanting {
+  width: min(var(--dialog-max-width), calc(100vw - 2 * var(--space-3)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-3));
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: var(--font-body);
+  pointer-events: auto; /* #ui lets clicks through to the game; the dialog takes them */
+}
+
+.enchanting::backdrop {
+  background: var(--color-scrim);
+  backdrop-filter: blur(var(--backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+}
+
+.enchanting[open] {
+  animation: enchant-open var(--duration-panel) var(--ease-out);
+}
+
+@keyframes enchant-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.enchanting .panel-head {
+  position: sticky;
+  top: calc(-1 * var(--panel-padding));
+  z-index: 1;
+  margin: calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding)) var(--space-3);
+  padding: var(--panel-padding) var(--panel-padding) var(--space-2);
+  background: var(--color-panel-bg);
+}
+
+.enchanting .panel-title {
+  font-size: var(--text-xl);
+}
+
+.enchanting h3 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+.enchant-form,
+.enchant-results {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.enchant-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.enchant-group[hidden] {
+  display: none;
+}
+
+.enchant-group legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--color-panel-heading);
+}
+
+/* Item and material choices: real radio inputs, shown as item slots. */
+.enchant-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+.enchant-choice {
+  position: relative;
+  display: grid;
+}
+
+.enchant-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.enchant-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-1);
+  background: var(--color-slot-bg);
+  border: 3px solid var(--color-slot-border);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.enchant-card:hover {
+  background: var(--color-slot-bg-hover);
+  border-color: var(--color-slot-border-hover);
+}
+
+.enchant-input:checked + .enchant-card {
+  background: var(--color-slot-bg-selected);
+  border-color: var(--color-slot-border-selected);
+}
+
+.enchant-input:focus-visible + .enchant-card {
+  box-shadow: var(--focus-ring);
+}
+
+/* Item icons: pixel art, doubled. A missing one (textures not extracted) keeps its space. */
+:is(.enchant-icon, .enchant-row-icon, .enchant-cost-icon) {
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.enchant-icon {
+  width: var(--item-icon-size);
+  height: var(--item-icon-size);
+}
+
+:is(.enchant-icon, .enchant-row-icon, .enchant-cost-icon).is-missing {
+  visibility: hidden;
+}
+
+/* Bookshelves and level. */
+.enchant-numbers {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.enchant-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.enchant-field label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  min-height: var(--touch-target);
+  font-family: var(--font-display);
+  color: var(--color-panel-heading);
+}
+
+.enchant-field .xp-slider {
+  width: 100%;
+}
+
+.enchant-field output {
+  min-width: 3ch;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  text-align: right;
+}
+
+.enchant-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.enchant-level {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 10rem;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  background: var(--color-slot-bg);
+  color: var(--color-panel-text);
+  border: 3px solid var(--color-slot-border);
+  border-radius: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.enchant-level:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Results. */
+.enchant-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.enchant-offers,
+.enchant-list,
+.enchant-note-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The three offers, like the table's slots: dashed when out of reach. */
+.enchant-offer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-slot-bg);
+  border: 3px dashed var(--color-slot-border);
+  color: var(--color-panel-text);
+}
+
+.enchant-offer.is-usable {
+  background: var(--color-slot-bg-selected);
+  border-style: solid;
+  border-color: var(--color-slot-border-selected);
+}
+
+.enchant-offer-name {
+  font-family: var(--font-display);
+}
+
+.enchant-offer-shown {
+  font-family: var(--font-display);
+  text-align: right;
+}
+
+.enchant-offer-cost,
+.enchant-offer-status {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+}
+
+.enchant-offer-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.enchant-cost-icon {
+  width: var(--cost-icon-size);
+  height: var(--cost-icon-size);
+}
+
+.enchant-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-slot-bg);
+  border: 3px solid var(--color-slot-border);
+}
+
+.enchant-row.is-ok {
+  border-color: var(--color-slot-border-selected);
+  background: var(--color-slot-bg-selected);
+}
+
+.enchant-row.is-anvil,
+.enchant-row.is-never {
+  border-style: dashed;
+}
+
+.enchant-row-icon {
+  width: var(--item-icon-size);
+  height: var(--item-icon-size);
+}
+
+.enchant-row.is-anvil .enchant-row-icon,
+.enchant-row.is-never .enchant-row-icon {
+  filter: grayscale(1);
+}
+
+.enchant-row-text {
+  display: grid;
+  min-width: 0;
+}
+
+.enchant-row-name {
+  font-family: var(--font-display);
+}
+
+.enchant-row-detail {
+  font-size: var(--text-sm);
+}
+
+.enchant-empty {
+  font-size: var(--text-sm);
+}
+
+.enchant-note-list {
+  padding-left: var(--space-4);
+  list-style: square;
+  font-size: var(--text-sm);
+}
+
+/* Wide screens: choices on the left, results on the right. */
+@media (min-width: 64rem) {
+  .enchanting[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  .enchanting .panel-head {
+    grid-column: 1 / -1;
+  }
+}
+
+:root[data-motion='reduce'] :is(.enchant-open, .enchanting[open]) {
+  animation: none;
+}
+
+:root[data-motion='reduce'] .enchant-card {
+  transition: none;
+}

@@ -6,6 +6,7 @@ import './styles/hud.css';
 import './styles/island.css';
 import './styles/panels.css';
 import './styles/title.css';
+import './styles/enchanting.css';
 
 import { emit, on } from './bridge';
 import { INTERACTABLES, type InteractableId } from './content/interactables';
@@ -17,6 +18,7 @@ import type { DayPhase } from './data/island';
 import { getSetting, setSetting } from './settings';
 import { clockMinutes, formatClock } from './time';
 import { mountTouchControls, syncSprintButtons } from './ui/controls';
+import { mountEnchanting } from './ui/enchanting';
 import { mountIslandHud } from './ui/island-hud';
 import { cssDuration, must } from './ui/dom';
 import { mountPanels } from './ui/panels';
@@ -47,6 +49,14 @@ const titleLogo = must('#title-logo');
 const selectScreen = must('#select-screen');
 const selectTitle = must('#select-title');
 const panels = mountPanels(ui);
+const enchanting = mountEnchanting(must<HTMLDialogElement>('#enchanting'), must<HTMLButtonElement>('#enchant-open'));
+
+/** The enchanting table's guide: stops the character (keys and touch buttons do nothing while it is open). */
+function openEnchanting(by?: HTMLElement | null): void {
+  panels.close(false);
+  resetInput();
+  enchanting.open(by);
+}
 const islandHud = mountIslandHud(portalScreen, panels, must('#guide'));
 splitTitle(titleLogo, 14);
 
@@ -97,6 +107,9 @@ function showIslandTime({ minutes, phase }: { minutes: number; phase: DayPhase }
   islandView.setAttribute('aria-label', ISLAND_DESCRIPTION[phase]);
 }
 
+/** The table on the island's view, for the Enchant button (the island may still be finishing its setup). */
+const tableView = { tableOnView: (out: { x: number; y: number }) => island?.tableOnView(out) ?? false };
+
 async function openIsland(): Promise<void> {
   const thisVisit = ++visit;
   islandStatus.textContent = 'Opening the portal…';
@@ -108,6 +121,8 @@ async function openIsland(): Promise<void> {
       input: virtualInput,
       onPortal: travelBack,
       onTime: showIslandTime,
+      onTableNear: (near) => enchanting.setNear(near, tableView),
+      onTable: () => openEnchanting(),
       onProgress: (share) => {
         if (thisVisit === visit) islandStatus.textContent = `Opening the portal… ${Math.round(share * 100)}%`;
       },
@@ -145,6 +160,8 @@ function returnThroughPortal(toMenu = false): void {
   portalScreen.classList.remove('is-traveling');
   if (portalScreen.hidden) return;
   visit++;
+  enchanting.close();
+  enchanting.setNear(false, null);
   island?.dispose();
   island = null;
   resetInput();
@@ -173,7 +190,7 @@ function travelBack(): void {
 
 // Keys behind the portal, listened to on the whole document so they keep working wherever focus is (and a
 // key released after a click on the 3D view is never missed): Esc goes back; W/A/S/D or arrows walk (held);
-// Space jumps (held: keeps hopping); +/- zoom. Turning the camera is by dragging.
+// Space jumps (held: keeps hopping); +/- zoom; E at the enchanting table opens its guide. Turning the camera is by dragging.
 type Held = 'forward' | 'back' | 'left' | 'right' | 'jump';
 const HELD: Record<string, Held> = {
   w: 'forward', arrowup: 'forward', s: 'back', arrowdown: 'back',
@@ -189,6 +206,7 @@ const isField = (target: EventTarget | null) => target instanceof HTMLElement &&
 // Esc anywhere: closes an open panel first; then, on the island, goes back; on character select, to the title.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (enchanting.close()) return;
   if (panels.close()) return;
   if (place() === 'island') returnThroughPortal();
   else if (place() === 'select') goToMenu();
@@ -196,13 +214,18 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (portalScreen.hidden || e.key === 'Escape') return;
-  if (!island || e.altKey || e.ctrlKey || e.metaKey || isField(e.target)) return;
+  if (!island || enchanting.isOpen || e.altKey || e.ctrlKey || e.metaKey || isField(e.target)) return;
   if (e.key === 'Shift') {
     virtualInput.sprint = true; // a modifier: the browser keeps its own use of it
     syncSprintButtons();
     return;
   }
   const key = e.key.toLowerCase();
+  if (key === 'e' && enchanting.near && !e.repeat) {
+    e.preventDefault();
+    openEnchanting();
+    return;
+  }
   const held = HELD[key];
   if (held === 'jump' && isControl(e.target)) return;
   if (held) virtualInput[held] = true;

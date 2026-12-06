@@ -16,7 +16,7 @@ Act as a senior game/web developer and technical advisor, a partner rather than 
 - Game and UI events: src/bridge.ts. Interactables (the portal) use src/game/interactable.ts; their prompt text is in src/content/interactables.ts
 - 3D island: src/world3d/ (own canvas in #portal-screen, loaded on portal:enter, disposed on return; Phaser sleeps meanwhile). The chosen character walks there (character.ts, block grid in blocks.ts; input via src/input-state.ts). Settings it needs that the glTF cannot carry (material rules, time-of-day lighting keyframes (Philippine time; ?time=HH:MM overrides), lights, bloom, particles, camera, sounds): src/data/island.ts
 - Model: public/models/island.gltf + .bin and public/assets/fx/fx_flame.png are our own and committed; their Minecraft textures resolve to public/assets/mc/block/ (flat; `flatten` in scripts/textures.json)
-- Texture and sound list: scripts/textures.json; extractor: scripts/extract-textures.mjs (jar override: CRAFTSIDE_MC_JAR; assets folder for sounds: CRAFTSIDE_MC_ASSETS). Sounds are named and played via src/game/sounds.ts (2D) and src/world3d/sounds.ts (island); sound on/off, volume, reduce motion and shadows are settings in src/settings.ts (localStorage; src/motion.ts combines reduce motion with the system preference and sets `<html data-motion="reduce">`, which the CSS uses). Title screen and the flow between places (title, select, world, island): src/main.ts (`#ui[data-place]`). Shared panels (How to Play, Settings, About): src/ui/panels.ts + src/styles/panels.css. Island intro and title card: src/ui/island-hud.ts; animated titles: src/ui/title-effects.ts + src/styles/title.css
+- Texture and sound list: scripts/textures.json; extractor: scripts/extract-textures.mjs (jar override: CRAFTSIDE_MC_JAR; assets folder for sounds: CRAFTSIDE_MC_ASSETS). Sounds are named and played via src/game/sounds.ts (2D) and src/world3d/sounds.ts (island); sound on/off, volume, reduce motion and shadows are settings in src/settings.ts (localStorage; src/motion.ts combines reduce motion with the system preference and sets `<html data-motion="reduce">`, which the CSS uses). Title screen and the flow between places (title, select, world, island): src/main.ts (`#ui[data-place]`). Shared panels (How to Play, Settings, About): src/ui/panels.ts + src/styles/panels.css. Island intro and title card: src/ui/island-hud.ts; the enchanting table's guide (a modal dialog on the island): data src/data/enchanting.ts (Java 26.3 game data), rules src/enchanting.ts, UI src/ui/enchanting.ts + src/styles/enchanting.css; animated titles: src/ui/title-effects.ts + src/styles/title.css
 - Extracted Minecraft textures and sounds: public/assets/mc/ (gitignored, never committed)
 - Our own character art (committed): public/assets/characters/ (skin-*.png source skins, craftside-*.png 2D sheets in use; builder-*.png from scripts/make-characters.mjs) and public/models/character-*.glb (3D, "Idle"/"Walk")
 - Pixel scaling: Phaser renders at native resolution (pixelArt: true, Scale.NONE) and the canvas is enlarged by a whole-number CSS zoom (src/game/start.ts)
@@ -59,7 +59,7 @@ Approval for one task never covers another. When asking, state: what you will ch
 
 - The repo must never contain Minecraft assets. public/assets/mc/ stays in .gitignore. Check `git status` before any commit to confirm.
 - Textures (from the user's local jar) and sounds (from the launcher's assets folder) are copied by `npm run textures`, which reads only the files listed in scripts/textures.json.
-- Default jar: %APPDATA%\.minecraft\versions\1.21.9\1.21.9.jar. The path can be overridden with an environment variable. The script must fail with a clear message if the jar is not found.
+- Default jar: %APPDATA%\.minecraft\versions\26.3\26.3.jar. The path can be overridden with an environment variable. The script must fail with a clear message if the jar is not found.
 - To add a texture or sound, add it to textures.json; do not copy files by hand.
 - Characters are ORIGINAL pixel art in a blocky Minecraft-like style. Never recreate Steve, Alex, or any Mojang character, name, logo, or UI asset.
 
@@ -102,7 +102,7 @@ No secrets in frontend code or in git; use environment variables. No unsafe HTML
 
 ## Content
 
-Never invent personal information. Use clearly marked placeholders until real content exists. Labels use Title Case (headings, buttons, form labels, tooltips, aria-labels that name a control; "a, an, and, the, of, to, in, on, or, through, with" stay lowercase unless first); full sentences stay sentence case. Guide facts about Minecraft mechanics must be accurate for the target version (1.21.9); mark anything unverified.
+Never invent personal information. Use clearly marked placeholders until real content exists. Labels use Title Case (headings, buttons, form labels, tooltips, aria-labels that name a control; "a, an, and, the, of, to, in, on, or, through, with" stay lowercase unless first); full sentences stay sentence case. Guide facts about Minecraft mechanics must be accurate for the target version (26.3); mark anything unverified.
 
 ## Testing
 

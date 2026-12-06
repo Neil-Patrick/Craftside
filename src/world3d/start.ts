@@ -23,6 +23,8 @@ import { islandMinutes, lightingAt } from './time-of-day';
 export interface IslandView {
   /** One key step: zoom (+1 = closer). */
   zoom(steps: number): void;
+  /** Where the enchanting table's book is on the view (CSS pixels from its top left); false when off view. */
+  tableOnView(out: { x: number; y: number }): boolean;
   dispose(): void;
 }
 
@@ -37,7 +39,14 @@ interface Options {
   onPortal?: () => void;
   /** The island's clock (minutes since midnight) and phase: at the start and whenever the minute changes. */
   onTime?: (time: { minutes: number; phase: DayPhase }) => void;
+  /** The character came near the enchanting table (where its book opens) or left it. */
+  onTableNear?: (near: boolean) => void;
+  /** The enchanting table was clicked or tapped (not dragged). */
+  onTable?: () => void;
 }
+
+/** A press that moves less than this (CSS pixels) is a click, not a camera drag. */
+const CLICK_SLOP = 6;
 
 /** Small screens: bloom at half resolution (it is blurred anyway) to spare phone GPUs. */
 const SMALL_SCREEN_PX = 900;
@@ -91,7 +100,7 @@ function pointsOf(root: THREE.Object3D, part: string, step: number): THREE.Vecto
  * Opens the 3D island in `container` (own canvas, separate from the Phaser game).
  * Resolves once the model and its textures are loaded and the render loop runs.
  */
-export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal, onTime }: Options): Promise<IslandView> {
+export async function openIsland(container: HTMLElement, { characterModel, input, onProgress, onPortal, onTime, onTableNear, onTable }: Options): Promise<IslandView> {
   const missing: string[] = [];
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => onProgress?.(total ? loaded / total : 0);
@@ -279,6 +288,31 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       onPortal?.();
     }
   };
+  // The enchanting table: clicked (a press without a drag) by a ray from the camera.
+  const tableMeshes: THREE.Object3D[] = [];
+  island.traverse((o) => {
+    if (o instanceof THREE.Mesh && [o.material].flat().some((m: THREE.Material) => /enchanting_table/.test(m.name))) tableMeshes.push(o);
+  });
+  if (book) tableMeshes.push(book);
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pressX = 0;
+  let pressY = 0;
+  const onPress = (e: PointerEvent) => {
+    pressX = e.clientX;
+    pressY = e.clientY;
+  };
+  const onRelease = (e: PointerEvent) => {
+    if (!onTable || Math.hypot(e.clientX - pressX, e.clientY - pressY) > CLICK_SLOP) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    if (raycaster.intersectObjects(tableMeshes, true).length) onTable();
+  };
+  canvas.addEventListener('pointerdown', onPress);
+  canvas.addEventListener('pointerup', onRelease);
+  const onView = new THREE.Vector3();
+
   const cues = { feet: character.position, stepping: false, sprinting: false, landing: 0, bookNear: false };
   renderer.setAnimationLoop((time) => {
     timer.update(time);
@@ -301,7 +335,9 @@ export async function openIsland(container: HTMLElement, { characterModel, input
     cues.stepping = character.stepping;
     cues.sprinting = character.sprinting;
     cues.landing = character.landing;
-    cues.bookNear = bookMotion?.near ?? false;
+    const near = bookMotion?.near ?? false;
+    if (near !== cues.bookNear) onTableNear?.(near);
+    cues.bookNear = near;
     sounds.update(dt, cues);
     renderer.shadowMap.needsUpdate = shadows;
     composer.render(dt);
@@ -386,9 +422,19 @@ export async function openIsland(container: HTMLElement, { characterModel, input
       const s = current();
       place(s.theta, s.phi, s.radius / C.zoomStep ** steps);
     },
+    tableOnView(out) {
+      if (!book) return false;
+      onView.copy(target).project(camera);
+      if (onView.z > 1 || Math.abs(onView.x) > 1 || Math.abs(onView.y) > 1) return false;
+      out.x = ((onView.x + 1) / 2) * canvas.clientWidth;
+      out.y = ((1 - onView.y) / 2) * canvas.clientHeight;
+      return true;
+    },
     dispose() {
       renderer.setAnimationLoop(null);
       canvas.removeEventListener('pointerdown', takeFocus);
+      canvas.removeEventListener('pointerdown', onPress);
+      canvas.removeEventListener('pointerup', onRelease);
       character.dispose();
       sounds.dispose();
       observer.disconnect();

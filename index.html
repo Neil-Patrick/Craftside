@@ -117,6 +117,8 @@
             <button type="button" class="mc-button icon-button" aria-label="How to Play" data-tip="How to Play" data-panel="guide" aria-controls="guide" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M2 0h4v1H2zM1 1h2v1H1zM5 1h2v2H5zM4 3h2v1H4zM3 4h2v2H3zM3 7h2v1H3z" fill="currentColor" /></svg></button>
             <button type="button" class="mc-button icon-button" aria-label="Settings" data-tip="Settings" data-panel="settings" aria-controls="settings" aria-expanded="false"><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 0h2v1H3zM1 1h6v1H1zM1 2h2v1H1zM5 2h2v1H5zM0 3h2v2H0zM6 3h2v2H6zM1 5h2v1H1zM5 5h2v1H5zM1 6h6v1H1zM3 7h2v1H3z" fill="currentColor" /></svg></button>
           </div>
+          <!-- Over the enchanting table while the character is near it (placed by src/ui/enchanting.ts); E does the same. -->
+          <button id="enchant-open" type="button" class="mc-button enchant-open" aria-haspopup="dialog" aria-controls="enchanting" aria-keyshortcuts="E" hidden>Enchant <kbd>E</kbd></button>
           <!-- Black screen while the island loads (the shared guide shows on top of it); errors stay here. -->
           <div id="island-intro" class="island-intro" hidden>
             <p id="island-status" class="island-status" role="status"></p>
@@ -201,6 +203,10 @@
                 <dd>Scroll, or <kbd>+</kbd><kbd>−</kbd></dd>
               </div>
               <div class="guide-card" style="--i: 5">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg>Enchant</dt>
+                <dd><kbd>E</kbd> at the enchanting table, or click it</dd>
+              </div>
+              <div class="guide-card" style="--i: 6">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
                 <dd><kbd>Esc</kbd>, or walk into the portal</dd>
               </div>
@@ -227,6 +233,10 @@
                 <dd>Pinch</dd>
               </div>
               <div class="guide-card" style="--i: 5">
+                <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0z" fill="currentColor" /><path d="M1 2h2v1H1zM5 2h2v1H5zM1 4h2v1H1zM5 4h2v1H5z" fill="currentColor" opacity="0.45" /></svg>Enchant</dt>
+                <dd>Tap Enchant at the enchanting table</dd>
+              </div>
+              <div class="guide-card" style="--i: 6">
                 <dt><svg class="card-icon" viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" focusable="false"><path d="M1 0h6v8H1zM2 1v6h4V1z" fill="currentColor" fill-rule="evenodd" /><path d="M3 2h1v1H3zM4 4h1v1H4zM3 5h1v1H3z" fill="currentColor" opacity="0.6" /></svg>Go Back</dt>
                 <dd>Walk into the portal</dd>
               </div>
@@ -273,6 +283,56 @@
             <p class="placeholder">[Placeholder: a few words about the creator, to be written by the site owner.]</p>
           </div>
         </section>
+
+        <!-- The enchanting table's guide: a modal dialog (the island behind it blurs). Choices and results are
+             built from src/data/enchanting.ts by src/ui/enchanting.ts. -->
+        <dialog id="enchanting" class="mc-panel enchanting" aria-labelledby="enchanting-title">
+          <div class="panel-head">
+            <h2 id="enchanting-title" class="panel-title" tabindex="-1">Enchanting Table</h2>
+            <button type="button" class="mc-button icon-button panel-close" aria-label="Close" data-enchant-close><svg viewBox="0 0 8 8" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h1v1h1v1h2V2h1V1h1v1H6v1H5v2h1v1h1v1H6V6H5V5H3v1H2v1H1V6h1V5h1V3H2V2H1z" fill="currentColor" /></svg></button>
+          </div>
+          <form class="enchant-form" novalidate>
+            <fieldset class="enchant-group">
+              <legend>Item</legend>
+              <div class="enchant-choices enchant-items"></div>
+            </fieldset>
+            <fieldset class="enchant-group enchant-material-group">
+              <legend>Material</legend>
+              <div class="enchant-choices enchant-materials"></div>
+            </fieldset>
+            <div class="enchant-numbers">
+              <div class="enchant-field">
+                <label for="enchant-shelves">Bookshelves</label>
+                <input id="enchant-shelves" class="xp-slider" type="range" min="0" max="15" step="1" value="15" aria-describedby="enchant-shelves-note" />
+                <output id="enchant-shelves-value" for="enchant-shelves">15</output>
+                <p id="enchant-shelves-note" class="enchant-note">15 make the bottom offer Level 30; more do nothing.</p>
+              </div>
+              <div class="enchant-field">
+                <label for="enchant-level">Your Level</label>
+                <input id="enchant-level" class="enchant-level" type="number" inputmode="numeric" min="0" max="999" step="1" value="30" />
+              </div>
+            </div>
+          </form>
+          <div class="enchant-results">
+            <p class="enchant-summary" role="status"></p>
+            <section class="enchant-section" aria-labelledby="enchant-offers-title">
+              <h3 id="enchant-offers-title">Table Offers</h3>
+              <ol class="enchant-offers"></ol>
+            </section>
+            <section class="enchant-section" aria-labelledby="enchant-available-title">
+              <h3 id="enchant-available-title">Available</h3>
+              <ul class="enchant-list enchant-available"></ul>
+            </section>
+            <section class="enchant-section" aria-labelledby="enchant-unavailable-title">
+              <h3 id="enchant-unavailable-title">Not Available</h3>
+              <ul class="enchant-list enchant-unavailable"></ul>
+            </section>
+            <section class="enchant-section enchant-notes" aria-labelledby="enchant-notes-title">
+              <h3 id="enchant-notes-title">Good to Know</h3>
+              <ul class="enchant-note-list"></ul>
+            </section>
+          </div>
+        </dialog>
 
         <!-- Screen-reader announcements from the game (e.g. "Nether portal nearby") -->
         <p id="announcer" class="sr-only" aria-live="polite"></p>
