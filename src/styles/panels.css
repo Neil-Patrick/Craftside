@@ -59,7 +59,7 @@
   overflow-x: hidden;
   top: calc(max(var(--space-3), env(safe-area-inset-top)) + var(--touch-target) + var(--space-2));
   right: max(var(--space-3), env(safe-area-inset-right));
-  width: min(22rem, calc(100% - 2 * var(--space-3)));
+  width: min(24rem, calc(100% - 2 * var(--space-3))); /* two How to Play cards fit their longest word ("Enchanting") */
   max-height: calc(100% - var(--touch-target) - 2 * var(--space-6));
   overflow-y: auto;
   padding: var(--space-4);
@@ -95,7 +95,7 @@
 /* How to Play: one card per action, an icon, the action, and the keys as keycaps. */
 .guide-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); /* icon + the longest word ("Enchanting") + padding */
   gap: var(--space-2);
   margin: 0;
 }
@@ -413,7 +413,7 @@
 #ui:is([data-place='title'], [data-place='select']) .hud-panel {
   inset: 0;
   margin: auto;
-  width: min(32rem, calc(100% - 2 * var(--space-4)));
+  width: min(35rem, calc(100% - 2 * var(--space-4))); /* three How to Play columns */
   height: fit-content;
   max-height: calc(100% - 2 * var(--space-4));
 }

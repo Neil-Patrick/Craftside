@@ -49,14 +49,16 @@ test.describe('title screen', () => {
     expect((await state(page)).character).toBeNull();
   });
 
-  test('About shows the disclaimer and the creator placeholder', async ({ page }) => {
+  test('About says what the site is, shows the disclaimer, and links the creator\'s portfolio', async ({ page }) => {
     await gotoTitle(page);
     await page.getByRole('button', { name: 'About' }).click();
     const about = page.locator('#about');
     await expect(about).toBeVisible();
     await expect(about.getByRole('heading', { name: 'About' })).toBeVisible();
     await expect(about).toContainText('Not an official Minecraft product');
-    await expect(about.locator('.placeholder')).toContainText('Placeholder');
+    await expect(about).toContainText('Minecraft-inspired side-scroller');
+    await expect(about.getByRole('heading', { name: 'Credits' })).toHaveCount(0);
+    await expect(about.getByRole('link', { name: 'Neil Patrick Pajadan' })).toHaveAttribute('href', 'https://pajadan.is-a.dev');
     await expect(page.locator('#title-screen footer')).toContainText('Not an official Minecraft product'); // also on the title screen itself, in its footer
   });
 
