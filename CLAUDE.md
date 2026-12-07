@@ -9,7 +9,7 @@ Act as a senior game/web developer and technical advisor, a partner rather than 
 ## Project facts
 
 - Stack: Phaser 4 (2D world) + three.js (3D island) + Vite + TypeScript. Runtime dependencies: phaser, three. No others without approval (see Dependencies)
-- Commands: dev `npm run dev`, build `npm run build` (prebuild checks the textures), preview `npm run preview` (127.0.0.1:4173), textures `npm run textures`, typecheck `npm run check`, lint `npm run lint` (ESLint + typescript-eslint), UI tests `npm run test:ui` (Playwright, Chromium, against the production build)
+- Commands: dev `npm run dev`, build `npm run build` (prebuild checks the textures), preview `npm run preview` (127.0.0.1:4173), textures `npm run textures`, typecheck `npm run check`, lint `npm run lint` (ESLint + typescript-eslint), UI tests `npm run test:ui` (Playwright, Chromium, against the production build), deploy `npm run deploy` (builds locally and uploads to Vercel prebuilt: scripts/deploy.mjs)
 - UI verification: the verify-ui skill (.claude/skills/verify-ui) before calling UI work done; web-design-guidelines skill for UI reviews
 - Design tokens live in: src/styles/tokens.css (CSS custom properties); shared panel and button styles in src/styles/panel.css
 - World layout lives in: src/data/world.json (backdrop images from public/assets/background/ (our own art, committed), parallax tile layers, legend, props; ground tiles from our own public/assets/world/ground.png, drawn by scripts/make-ground.mjs (`npm run ground`); portal art from our own public/assets/portal/ (frame + swirl); the 2D world loads no Minecraft textures (only sounds); data, never hardcoded). Scene: src/game/WorldScene.ts; parallax: src/game/parallax.ts; portal: src/game/portal.ts; sky by the time of day: src/game/sky.ts (keyframes in src/data/sky.ts; moon art from scripts/make-moon.mjs, `npm run moon`); the world's end fade: src/game/end-fade.ts (`endFade` in world.json). The clock (Philippine time, ?time=HH:MM, phases), shared by 2D and the island: src/time.ts
@@ -21,7 +21,7 @@ Act as a senior game/web developer and technical advisor, a partner rather than 
 - Our own character art (committed): public/assets/characters/ (skin-*.png source skins, craftside-*.png 2D sheets in use; builder-*.png from scripts/make-characters.mjs) and public/models/character-*.glb (3D, "Idle"/"Walk")
 - Pixel scaling: Phaser renders at native resolution (pixelArt: true, Scale.NONE) and the canvas is enlarged by a whole-number CSS zoom (src/game/start.ts)
 - Tests: e2e/ (shared helpers in e2e/helpers.ts); `?e2e` in the URL exposes game state for tests
-- Hosting / deploy: build locally (with textures) and upload dist/ to a static host. Host TBD
+- Hosting / deploy: build locally (with textures) and upload to Vercel with `npm run deploy` (never from Vercel's own Git builds: the repo has no textures)
 
 ## Permissions
 

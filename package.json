@@ -18,6 +18,7 @@
     "prebuild": "node scripts/extract-textures.mjs --check",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "deploy": "node scripts/deploy.mjs",
     "check": "tsc --noEmit",
     "lint": "eslint .",
     "test:ui": "playwright test"

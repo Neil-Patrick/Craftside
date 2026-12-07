@@ -69,9 +69,12 @@ npm run dev
 ```sh
 npm run build     # checks textures, typechecks, builds to dist/
 npm run preview   # serve dist/ at http://127.0.0.1:4173 to check it
+npm run deploy    # build and deploy to Vercel (production)
 ```
 
-Deploy by uploading the contents of `dist/` to any static host. Paths are relative (`base: './'`), so it also works from a subfolder. No server code or environment variables are needed. Hosting target: TBD.
+**Vercel** (`scripts/deploy.mjs`): Vercel cannot build from the repo (no textures there), so the site is built on your machine and uploaded prebuilt. Link the folder once with `npx vercel login` and `npx vercel link` (`.vercel/` and its `.env.local` are gitignored), then `npm run deploy`. `npm run deploy -- --preview` deploys to a preview URL; `-- --dry-run` builds and packages without uploading. In the Vercel project, set Settings → Git → Ignored Build Step to `exit 0` so pushes do not start failing builds.
+
+Deploy by uploading the contents of `dist/` to any static host. Paths are relative (`base: './'`), so it also works from a subfolder. No server code or environment variables are needed. Hosting: Vercel (above).
 
 Note: `dist/` contains the Minecraft textures and sounds extracted on your machine. They are never committed, but uploading a build publishes them, so check [Mojang's usage guidelines](https://www.minecraft.net/en-us/usage-guidelines) before going public.
 
