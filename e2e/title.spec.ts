@@ -55,11 +55,11 @@ test.describe('title screen', () => {
     const about = page.locator('#about');
     await expect(about).toBeVisible();
     await expect(about.getByRole('heading', { name: 'About' })).toBeVisible();
-    await expect(about).toContainText('Not an official Minecraft product');
+    await expect(about).toContainText('NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.');
     await expect(about).toContainText('Minecraft-inspired side-scroller');
     await expect(about.getByRole('heading', { name: 'Credits' })).toHaveCount(0);
     await expect(about.getByRole('link', { name: 'Neil Patrick Pajadan' })).toHaveAttribute('href', 'https://pajadan.is-a.dev');
-    await expect(page.locator('#title-screen footer')).toContainText('Not an official Minecraft product'); // also on the title screen itself, in its footer
+    await expect(page.locator('#title-screen footer')).toContainText('NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.'); // also on the title screen itself, in its footer
   });
 
   test('How to Play on the title screen shows both sections', async ({ page }, testInfo) => {
@@ -156,7 +156,7 @@ test.describe('title screen', () => {
       await page.evaluate(() => document.fonts.ready);
       const footer = title(page).locator('footer');
       await expect(footer).toBeVisible();
-      await expect(footer).toContainText('Not an official Minecraft product');
+      await expect(footer).toContainText('NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.');
       const f = (await footer.boundingBox())!;
       const buttons = title(page).locator('.title-actions button');
       for (let i = 0; i < 4; i++) {
@@ -197,7 +197,8 @@ test.describe('title screen', () => {
       expect(new Set(lines.labels.map((l) => Math.round(l.height))).size, 'the three buttons are equally tall').toBe(1);
       expect(lines.noteOverflow).toBeLessThanOrEqual(0);
       if (width >= 768) expect(lines.noteLines, 'the footer is one line').toBe(1);
-      else expect(lines.noteLines, 'the footer is at most two lines').toBeLessThanOrEqual(2);
+      // The required disclaimer is all capitals: two lines on phones, three on the narrowest (320px).
+      else expect(lines.noteLines, 'the footer wraps to a few lines at most').toBeLessThanOrEqual(width <= 320 ? 3 : 2);
       const note = (await title(page).locator('.title-note').boundingBox())!;
       expect(note.x).toBeGreaterThanOrEqual(0);
       expect(note.x + note.width).toBeLessThanOrEqual(width);

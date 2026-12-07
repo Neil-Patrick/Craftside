@@ -2,7 +2,7 @@
 
 A 2D side-scrolling website: choose a character, start on a stone spawn platform and walk across grassy plains under a sky that follows the time of day in the Philippines (sun by day, moon and stars by night), in front of painted parallax layers (clouds, mountains, forest), to a Nether portal (and, a little further, a red Brewing Guide portal that is coming soon). A few blocks past the portal the world fades into black. Stepping through the portal leads to a 3D floating island, lit by the time of day in the Philippines, with an enchanting setup (bookshelves, floating glyphs and candles, amethyst, a glowing portal), where your character walks around in third person.
 
-> **Unofficial fan project.** Craftside is not affiliated with, endorsed by, or associated with Mojang Studios or Microsoft. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
+> **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.** Craftside is an unofficial fan project. Minecraft textures and sounds are **not included** in this repository; you extract them from your own Minecraft installation.
 
 ## How to Play
 

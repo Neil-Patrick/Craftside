@@ -243,7 +243,7 @@
 /* The narrowest phones: the long label gets the first line, the other two share the second. */
 @media (max-width: 22.5rem) {
   .title-note {
-    font-size: var(--text-xs); /* two lines, not three */
+    font-size: var(--text-xs); /* the all-caps disclaimer: three short lines at 320px, not four */
   }
 
   .title-row {
