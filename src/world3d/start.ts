@@ -132,7 +132,7 @@ export async function openIsland(container: HTMLElement, { characterModel, input
 
   const target = book ? book.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
   const portalCenter = portal ? new THREE.Box3().setFromObject(portal).getCenter(new THREE.Vector3()) : undefined;
-  // Sun and moon shadows: a setting (off by default on touch devices, to stay smooth), switchable live.
+  // Sun and moon shadows: a setting, switchable live.
   let shadows = getSetting('shadows');
   const lights = addLights(scene, island, { book: target, portal: portalCenter }, flames, shadows);
   // Sparkles rise from the amethyst; runes fly from the bookshelves into the book.

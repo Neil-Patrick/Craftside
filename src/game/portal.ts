@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { emit, type BridgeEvents } from '../bridge';
+import { ISLAND_ENABLED } from '../device';
 import type { InteractableId } from '../content/interactables';
 import type { PortalDef, WorldDef } from '../data/world';
 import { prefersReducedMotion } from '../motion';
@@ -180,8 +181,16 @@ export class Portal {
     );
   }
 
-  /** E, the prompt, the sign or a click: in, or (a portal that is coming soon) a soft "not yet". */
+  /**
+   * E, the prompt, the sign or a click: in, or (a portal that is coming soon) a soft "not yet". Without the 3D
+   * island (phones, tablets: src/device.ts) the portal opens the Enchanting Guide instead of going through.
+   */
   use(): void {
+    if (!this.soon && !ISLAND_ENABLED) {
+      this.playSound('portal-trigger');
+      emit('portal:guide');
+      return;
+    }
     if (!this.soon) {
       this.enter();
       return;

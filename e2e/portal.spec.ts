@@ -94,7 +94,7 @@ test.describe('portal', () => {
     await expect(page.locator('#portal-screen')).toBeHidden();
   });
 
-  test('reduced motion: still portal, no particles, no fade', async ({ page }) => {
+  test('reduced motion: still portal, no particles, no fade', async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await enterWorld(page);
     const s = await state(page);
@@ -105,7 +105,8 @@ test.describe('portal', () => {
     expect(s.portalBook).toMatchObject({ shown: true, moving: false }); // the book holds still
     await expect(portalSign(page).locator('.title-sparkles')).toBeHidden();
     await portalSign(page).click();
-    await expectBehindPortal(page);
+    if (testInfo.project.name === 'mobile') await expect(page.locator('#enchanting')).toBeVisible(); // no 3D island on phones
+    else await expectBehindPortal(page);
   });
 
   test('the enchanted book floats over the portal under the Lapis and Lore sign; Enter on the sign goes through', async ({ page }, testInfo) => {
@@ -120,14 +121,12 @@ test.describe('portal', () => {
     expect(await smallTouchTargets(page, '#hud')).toEqual([]);
     const box = (await sign.boundingBox())!;
     const viewport = page.viewportSize()!;
-    // Inside the view, also on phones where the portal starts just past the right edge.
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-    // It stands on the point above the book (or waits at the edge, when that point is out of view).
+    // It stands on the point above the book, even with the portal half out of view (on phones it starts just
+    // past the right edge): it never waits apart from its portal.
     expect(s.portalAnchor.visible).toBe(true);
-    if (s.portalAnchor.onScreen && s.portalAnchor.x - box.width / 2 > 8 && s.portalAnchor.x + box.width / 2 < viewport.width - 8) {
-      expect(Math.abs(box.x + box.width / 2 - s.portalAnchor.x)).toBeLessThanOrEqual(1);
-    }
+    expect(s.portalAnchor.onScreen).toBe(true);
+    expect(Math.abs(box.x + box.width / 2 - s.portalAnchor.x)).toBeLessThanOrEqual(1);
+    expect(box.x).toBeLessThan(viewport.width);
     expect(Math.abs(box.y + box.height - s.portalAnchor.y)).toBeLessThanOrEqual(1);
     const bookTop = (s.portalBook!.y - 14 - s.cameraScrollY) * s.zoom; // the book is 14 px tall
     expect(box.y + box.height).toBeLessThanOrEqual(bookTop + 1);
@@ -148,25 +147,56 @@ test.describe('portal', () => {
 
     await sign.focus();
     await page.keyboard.press('Enter');
-    await expectBehindPortal(page);
+    if (testInfo.project.name === 'mobile') await expect(page.locator('#enchanting')).toBeVisible(); // no 3D island on phones
+    else await expectBehindPortal(page);
     expect(problems).toEqual([]);
   });
 
-  test('touch: walk to the portal and tap the prompt', async ({ page }, testInfo) => {
+  test('touch (phones, tablets): no 3D island; the portal opens the Enchanting Guide', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile', 'touch device only');
+    const islandRequests: string[] = [];
+    page.on('request', (r) => {
+      if (/three|world3d|island.gltf/i.test(r.url())) islandRequests.push(r.url());
+    });
     await enterWorld(page);
+    await expect(page.locator('html')).toHaveAttribute('data-island', 'off');
     const right = page.getByRole('button', { name: 'Walk Right' });
     await right.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     await expect.poll(async () => (await state(page)).portalNear, { timeout: 15_000, intervals: [100] }).toBe(true);
     await right.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true });
     const prompt = page.locator('#interact-prompt');
-    await expect(prompt.locator('.prompt-touch')).toHaveText('Tap to Enter');
+    await expect(prompt.locator('.prompt-touch')).toHaveText('Switch to Desktop for the 3D Island, or Tap for the Enchanting Guide');
     const box = (await prompt.boundingBox())!;
     expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+    expect(box.x, 'the long touch text stays on screen').toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.screenshot({ path: 'test-results/screenshots/portal-near-mobile.png' });
     await prompt.tap();
-    await expectBehindPortal(page);
-    await page.screenshot({ path: 'test-results/screenshots/portal-behind-mobile.png' });
+    await expect(page.locator('#enchanting')).toBeVisible();
+    await expect(page.locator('#portal-screen')).toBeHidden();
+    expect((await state(page)).portalState).toBe('idle');
+    // The sign does the same.
+    await page.locator('#enchanting [data-enchant-close]').tap();
+    await portalSign(page).tap();
+    await expect(page.locator('#enchanting')).toBeVisible();
+    await expect(page.locator('#portal-screen')).toBeHidden();
+    expect(islandRequests, 'the 3D island is never downloaded').toEqual([]);
+  });
+
+  test('portal out of view: its sign is unseen, but keyboard focus shows it at the edge', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'viewport is set explicitly on desktop');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await enterWorld(page);
+    test.skip((await state(page)).portalAnchor.onScreen, 'the portal starts in view at this size');
+    const sign = portalSign(page);
+    await expect(sign).toHaveClass(/is-offscreen/);
+    await expect(sign).toHaveCSS('opacity', '0');
+    await page.keyboard.press('Shift'); // a keyboard user: focus() then shows the focus ring (:focus-visible)
+    await sign.focus();
+    await expect(sign).toHaveCSS('opacity', '1');
+    const box = (await sign.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
   });
 });

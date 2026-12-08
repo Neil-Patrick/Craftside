@@ -5,6 +5,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/',
+      '.vercel/', // npm run deploy packages the built site here
       'node_modules/',
       'public/',
       'test-results/',

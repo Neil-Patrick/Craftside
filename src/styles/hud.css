@@ -45,8 +45,9 @@
 
 /* "Lapis and Lore" over the portal's enchanted book: the title screen's glinting letters (title.css), smaller,
    sized to the world's pixel zoom (--world-zoom) and never below the base text size. Placed by main.ts from
-   the game (--anchor-x/-y: the point above the book; --view-width); kept inside the view's edges, so it
-   waits at the nearest edge while the portal is out of view. */
+   the game (--anchor-x/-y: the point above the book; --view-width). It follows its portal exactly, even half out
+   of view. While the portal is out of view (is-offscreen, set by main.ts) the sign is unseen but stays
+   focusable, and shows at the nearest edge of the view only while it has keyboard focus. */
 .portal-sign {
   position: absolute;
   top: 0;
@@ -62,6 +63,15 @@
   cursor: pointer;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
+  transform: translate(calc(var(--anchor-x, 0px) - 50%), calc(var(--anchor-y, 0px) - 100%));
+}
+
+.portal-sign.is-offscreen:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.portal-sign.is-offscreen:focus-visible {
   transform: translate(
     clamp(var(--space-2), calc(var(--anchor-x, 0px) - 50%), calc(var(--view-width, 100vw) - 100% - var(--space-2))),
     calc(var(--anchor-y, 0px) - 100%)
@@ -148,11 +158,17 @@
   animation: none;
 }
 
-/* "Press E" prompt, positioned above the table or door by the game (transform set in main.ts) */
+/* "Press E" prompt, centered above the portal by the game (--prompt-x/y set in main.ts), but never past the
+   screen's edge: on phones the portal can sit near the edge and the touch text is long. */
 .interact-prompt {
   position: absolute;
   top: 0;
   left: 0;
+  transform: translate(
+    clamp(var(--space-2), calc(var(--prompt-x, 0px) - 50%), calc(100vw - 100% - var(--space-2))),
+    calc(var(--prompt-y, 0px) - 100%)
+  );
+  max-width: calc(100vw - 2 * var(--space-2));
   z-index: var(--z-prompt);
   min-width: var(--touch-target);
   min-height: var(--touch-target);
@@ -186,13 +202,6 @@
 .touch-right {
   display: flex;
   gap: var(--space-2);
-}
-
-/* Sprint: a toggle (aria-pressed), wider for its word. */
-.touch-button.sprint-toggle {
-  width: auto;
-  padding-inline: var(--space-3);
-  font-size: var(--text-sm);
 }
 
 .touch-controls {

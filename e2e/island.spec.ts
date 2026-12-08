@@ -1,11 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterWorld, hasHorizontalOverflow, islandState, islandView, openIsland, smallTouchTargets, state, teleport, trackProblems, type IslandState } from './helpers';
+import { enterWorld, islandState, islandView, openIsland, state, teleport, trackProblems, type IslandState } from './helpers';
 
 // The 3D enchanting island behind the portal (three.js, its own canvas next to the Phaser one),
 // with the chosen character walking on it.
 
 const island = async (page: Page): Promise<IslandState> => (await islandState(page))!;
-const moved = (a: IslandState['character'], b: IslandState['character']) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Standing heights are block tops, stairs and slabs: whole or half blocks. */
 const onSurface = (y: number) => Math.abs(y * 2 - Math.round(y * 2)) < 1e-6;
 /**
@@ -382,7 +381,8 @@ test.describe('island', () => {
     await expect(page.locator('#title-screen')).toBeVisible(); // Main Menu: the title screen
   });
 
-  test('going back before it finished loading leaves nothing behind', async ({ page }) => {
+  test('going back before it finished loading leaves nothing behind', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'no 3D island on phones and tablets');
     await enterWorld(page);
     await page.getByRole('button', { name: 'Lapis and Lore' }).click();
     // The 2D HUD has a Main Menu button too, until the portal screen takes over.
@@ -394,7 +394,8 @@ test.describe('island', () => {
     await expect(page.locator('#island-view canvas')).toHaveCount(0);
   });
 
-  test('reduced motion: no particles, no camera easing', async ({ page }) => {
+  test('reduced motion: no particles, no camera easing', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'no 3D island on phones and tablets');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await enterWorld(page);
     await openIsland(page);
@@ -408,46 +409,4 @@ test.describe('island', () => {
     await expect.poll(async () => (await island(page)).book?.open, GAME_TIME).toBe(1);
   });
 
-  test('touch: the d-pad walks, the layout fits the phone', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'touch device only');
-    await enterWorld(page);
-    await openIsland(page);
-    expect(await hasHorizontalOverflow(page)).toBe(false);
-    expect(await smallTouchTargets(page, '#portal-screen')).toEqual([]);
-    expect((await island(page)).shadows).toBe(false); // phones skip the shadows by default
-    // Help shows the touch instructions (not the keys), inside the screen.
-    await page.getByRole('button', { name: 'How to Play' }).tap();
-    const section = page.locator('#guide .guide-section[data-for="island"]');
-    await expect(section).toBeVisible();
-    await expect(page.locator('#guide .guide-section[data-for="world"]')).toBeHidden();
-    await expect(section.locator('.guide-touch')).toBeVisible();
-    await expect(section.locator('.guide-keys')).toBeHidden();
-    expect(await hasHorizontalOverflow(page)).toBe(false);
-    await page.getByRole('button', { name: 'How to Play' }).tap();
-    await expect(page.locator('#guide')).toBeHidden();
-
-    const forward = page.getByRole('button', { name: 'Walk Forward' });
-    await expect(forward).toBeVisible();
-    const start = (await island(page)).character;
-    await forward.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true });
-    await expect.poll(async () => moved(start, (await island(page)).character), { timeout: 30_000 }).toBeGreaterThan(0.5);
-    expect((await island(page)).character.animation).toBe('Walk');
-    await forward.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true });
-    await expect.poll(async () => (await island(page)).character.animation).toBe('Idle');
-
-    // Jump: a large touch button; holding it jumps.
-    const jump = page.getByRole('button', { name: 'Jump' });
-    await expect(jump).toBeVisible();
-    const ground = (await island(page)).character.y;
-    let highest = ground;
-    await jump.dispatchEvent('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: false });
-    await expect
-      .poll(async () => {
-        highest = Math.max(highest, (await island(page)).character.y);
-        return highest;
-      }, { timeout: 30_000 })
-      .toBeGreaterThan(ground + 0.3);
-    await jump.dispatchEvent('pointerup', { pointerId: 2, pointerType: 'touch', isPrimary: false });
-    await page.screenshot({ path: 'test-results/screenshots/island-mobile.png' });
-  });
 });

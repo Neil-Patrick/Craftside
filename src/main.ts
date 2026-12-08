@@ -7,7 +7,8 @@ import './styles/title.css';
 import './styles/enchanting.css';
 
 import { emit, on, type BridgeEvents } from './bridge';
-import { INTERACTABLES, type InteractableId } from './content/interactables';
+import { INTERACTABLES, PORTAL_GUIDE_ONLY, type InteractableId } from './content/interactables';
+import { ISLAND_ENABLED } from './device';
 import { type CharacterDef } from './data/characters';
 import { virtualInput } from './input-state';
 import { prefersReducedMotion } from './motion'; // also marks <html data-motion> for the CSS before anything is shown
@@ -19,6 +20,7 @@ import { mountTouchControls, syncSprintButtons } from './ui/controls';
 import { mountEnchanting } from './ui/enchanting';
 import { mountIslandHud } from './ui/island-hud';
 import { mountLoader } from './ui/loader';
+import { mountWelcome } from './ui/welcome';
 import { cssDuration, must } from './ui/dom';
 import { mountPanels } from './ui/panels';
 import { mountUiSounds } from './ui/ui-sound';
@@ -49,6 +51,8 @@ const titleScreen = must('#title-screen');
 const titleLogo = must('#title-logo');
 const selectScreen = must('#select-screen');
 const selectTitle = must('#select-title');
+// Phones and tablets have no 3D island (src/device.ts); the CSS hides what belongs to it.
+if (!ISLAND_ENABLED) document.documentElement.dataset.island = 'off';
 mountUiSounds(document);
 const panels = mountPanels(ui);
 const enchanting = mountEnchanting(must<HTMLDialogElement>('#enchanting'), must<HTMLButtonElement>('#enchant-open'));
@@ -72,11 +76,16 @@ function setPlace(next: Place): void {
 
 // Ways to use the portal: E and clicking it (handled by the game), the prompt, and its sign.
 const use = (id: InteractableId) => emit('interact', { id });
+/** What the overlay says about an interactable (the portal opens the guide on phones and tablets). */
+const textFor = (id: InteractableId) => (id === 'portal' && !ISLAND_ENABLED ? PORTAL_GUIDE_ONLY : INTERACTABLES[id]);
+// Phones and tablets: the portal opens the Enchanting Guide instead of the 3D island.
+on('portal:guide', () => openEnchanting());
 portalSign.addEventListener('click', () => use('portal'));
 
-// The "Lapis and Lore" sign stands over the portal's book, sized to the world's pixels (CSS: .portal-sign); while
-// the portal is out of view it waits at the nearest edge of the screen, so it can always be reached. The red
-// "Coming Soon" sign over the Brewing Guide portal is not a button and simply hides while its portal is out of view.
+// The "Lapis and Lore" sign stands over the portal's book, sized to the world's pixels (CSS: .portal-sign). While
+// the portal is out of view the sign is hidden from sight but stays focusable (is-offscreen): the keyboard and
+// screen-reader route to the portal from anywhere; it shows at the nearest edge of the screen only while focused.
+// The red "Coming Soon" sign over the Brewing Guide portal is not a button and simply hides while its portal is out of view.
 function placeSign(sign: HTMLElement, { x, y, viewWidth, zoom }: BridgeEvents['portal:anchor']): void {
   const style = sign.style;
   style.setProperty('--anchor-x', `${x}px`);
@@ -90,6 +99,7 @@ on('portal:anchor', (anchor) => {
     if (!brewingSign.hidden) placeSign(brewingSign, anchor);
   } else {
     portalSign.hidden = !anchor.visible;
+    portalSign.classList.toggle('is-offscreen', !anchor.onScreen);
     if (anchor.visible) placeSign(portalSign, anchor);
   }
 });
@@ -118,15 +128,17 @@ on('prompt', ({ id, visible, x, y }) => {
   }
   if (promptFor !== id) {
     promptFor = id;
-    promptKeys.textContent = INTERACTABLES[id].keys;
-    promptTouch.textContent = INTERACTABLES[id].touch;
+    promptKeys.textContent = textFor(id).keys;
+    promptTouch.textContent = textFor(id).touch;
   }
   prompt.hidden = false;
-  prompt.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+  // Centered over the thing, kept inside the screen (CSS: .interact-prompt).
+  prompt.style.setProperty('--prompt-x', `${x}px`);
+  prompt.style.setProperty('--prompt-y', `${y}px`);
 });
 on('interactable:near', ({ id, near }) => {
-  if (near) announcer.textContent = INTERACTABLES[id].nearby;
-  else if (announcer.textContent === INTERACTABLES[id].nearby) announcer.textContent = '';
+  if (near) announcer.textContent = textFor(id).nearby;
+  else if (announcer.textContent === textFor(id).nearby) announcer.textContent = '';
 });
 
 // Behind the portal: the 3D island (three.js, loaded only now; the Phaser game sleeps meanwhile).
@@ -387,7 +399,6 @@ must('#select-back').addEventListener('click', goToMenu);
 must('#world-menu').addEventListener('click', goToMenu);
 
 mountTouchControls(hud);
-mountTouchControls(portalScreen);
 mountCharacterSelect(selectScreen, (character) => void play(character));
 
 // The 2D world's clock (Philippine time, like the island's; the sky follows it in the game). Checked every
@@ -409,4 +420,4 @@ window.setInterval(tickWorldClock, 5000);
 const worldLoaded = loadGame();
 worldLoaded.catch((err) => console.error(err));
 // The loading screen (index.html) leaves once the world is up (and its minimum time has passed), then focus goes to the logo.
-mountLoader(worldLoaded, titleLogo);
+mountLoader(worldLoaded, titleLogo, mountWelcome(must<HTMLDialogElement>('#welcome'), titleLogo));

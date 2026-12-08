@@ -56,7 +56,10 @@ test.describe('title screen', () => {
     await expect(about).toBeVisible();
     await expect(about.getByRole('heading', { name: 'About' })).toBeVisible();
     await expect(about).toContainText('NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.');
-    await expect(about).toContainText('Minecraft-inspired side-scroller');
+    await expect(about).toContainText('Craftside is a guide to Minecraft features.');
+    await expect(about.getByRole('heading', { name: 'Guides' })).toBeVisible();
+    await expect(about).toContainText('Enchanting:');
+    await expect(about).toContainText('Brewing: coming soon.');
     await expect(about.getByRole('heading', { name: 'Credits' })).toHaveCount(0);
     await expect(about.getByRole('link', { name: 'Neil Patrick Pajadan' })).toHaveAttribute('href', 'https://pajadan.is-a.dev');
     await expect(page.locator('#title-screen footer')).toContainText('NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.'); // also on the title screen itself, in its footer
@@ -68,10 +71,12 @@ test.describe('title screen', () => {
     const guide = page.locator('#guide');
     await expect(guide).toBeVisible();
     await expect(guide.getByRole('heading', { name: 'Outside' })).toBeVisible();
-    await expect(guide.getByRole('heading', { name: 'Lapis and Lore' })).toBeVisible();
-    const rows = guide.locator(testInfo.project.name === 'mobile' ? '.guide-touch' : '.guide-keys');
+    const mobile = testInfo.project.name === 'mobile';
+    // Phones and tablets have no 3D island: only the Outside section.
+    await expect(guide.getByRole('heading', { name: 'Lapis and Lore' })).toBeVisible({ visible: !mobile });
+    const rows = guide.locator(mobile ? '.guide-touch' : '.guide-keys');
     await expect(rows.first()).toBeVisible();
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(mobile ? 1 : 2);
     await page.screenshot({ path: `test-results/screenshots/title-guide-${testInfo.project.name}.png` });
   });
 
@@ -249,5 +254,50 @@ test.describe('title screen', () => {
     expect(await hasHorizontalOverflow(page)).toBe(false);
     expect(await smallTouchTargets(page)).toEqual([]);
     await page.screenshot({ path: 'test-results/screenshots/title-mobile.png' });
+  });
+
+  // A phone with a large text size (Chrome enlarges the text, not the layout): the menu must still fit.
+  test('large system text at 411px: the menu wraps and stays on screen', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'viewport is set explicitly on desktop');
+    await page.setViewportSize({ width: 411, height: 860 });
+    await gotoTitle(page);
+    await page.addStyleTag({ content: 'html { font-size: 130% !important; }' });
+    for (const el of await title(page).locator('.title-actions button').all()) {
+      const box = (await el.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${await el.textContent()} fits`).toBeLessThanOrEqual(411);
+    }
+    await page.screenshot({ path: 'test-results/screenshots/title-large-text.png' });
+  });
+});
+
+// The welcome screen: the required disclaimer, once, on the first visit (?e2e skips it unless &welcome).
+test.describe('welcome', () => {
+  test('shows once after loading with the disclaimer; Continue closes it and it does not come back', async ({ page }) => {
+    await gotoTitle(page, 'welcome');
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Craftside' });
+    await expect(welcome).toBeVisible();
+    await expect(welcome).toContainText('NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.');
+    const go = welcome.getByRole('button', { name: 'Continue' });
+    await expect(go).toBeFocused();
+    expect(await smallTouchTargets(page, '#welcome')).toEqual([]);
+    expect(await hasHorizontalOverflow(page)).toBe(false);
+    await page.screenshot({ path: 'test-results/screenshots/welcome.png' });
+    await go.click();
+    await expect(welcome).toBeHidden();
+    await expect(page.locator('#title-logo')).toBeFocused();
+    await page.reload();
+    await expect(page.locator('#title-screen')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(welcome).toBeHidden();
+  });
+
+  test('Esc closes it too, and it is remembered', async ({ page }) => {
+    await gotoTitle(page, 'welcome');
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Craftside' });
+    await expect(welcome).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(welcome).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('craftside:welcomed'))).toBe('true');
   });
 });

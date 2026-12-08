@@ -21,6 +21,8 @@ export interface BridgeEvents {
   interact: { id: InteractableId };
   /** game → UI: the portal effect finished; show what is behind the portal */
   'portal:enter': undefined;
+  /** game → UI: the portal was used on a device without the 3D island (phones, tablets): open the Enchanting Guide */
+  'portal:guide': undefined;
   /** UI → game: the player came back through the portal */
   'portal:return': undefined;
 }

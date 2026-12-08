@@ -191,15 +191,6 @@ test.describe('enchanting table', () => {
     expect(await smallTouchTargets(page, '#enchanting')).toEqual([]);
   });
 
-  test('touch: tap Enchant near the table', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'touch device only');
-    await toTheTable(page);
-    await enchant(page).tap();
-    await expect(dialog(page)).toBeVisible();
-    expect(await hasHorizontalOverflow(page)).toBe(false);
-    expect(await smallTouchTargets(page, '#enchanting')).toEqual([]);
-    await page.screenshot({ path: 'test-results/screenshots/enchanting-mobile.png' });
-  });
 });
 
 // Pages 3 and 4: the anvil order, behind the bookmark tab or the page-turn arrow.

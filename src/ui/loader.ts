@@ -7,7 +7,8 @@ import { cssDuration, must } from './dom';
 const MIN_MS = 2000;
 const MAX_MS = 8000;
 
-export function mountLoader(ready: Promise<unknown>, focusAfter: HTMLElement): void {
+/** `onLeave`: called once the loader starts to leave (the welcome screen opens then). */
+export function mountLoader(ready: Promise<unknown>, focusAfter: HTMLElement, onLeave?: () => void): void {
   const loader = must('#loader');
   const params = new URLSearchParams(location.search);
   const minimum = params.has('e2e') && !params.has('loader') ? 0 : MIN_MS;
@@ -27,6 +28,7 @@ export function mountLoader(ready: Promise<unknown>, focusAfter: HTMLElement): v
     const fade = cssDuration('--duration-loader-fade');
     // transitionend never fires when the fade is 0ms (reduced motion), so a timer ends it.
     window.setTimeout(() => loader.remove(), fade + 50);
+    onLeave?.();
   }
 
   const elapsed = () => performance.now();

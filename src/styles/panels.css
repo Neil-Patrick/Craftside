@@ -418,7 +418,7 @@
   max-height: calc(100% - 2 * var(--space-4));
 }
 
-/* About: the disclaimer, credits and a placeholder about the creator. */
+/* About: what Craftside is, its guides, the disclaimer and who made it. */
 .about-body {
   display: grid;
   gap: var(--space-2);
@@ -467,4 +467,47 @@
 
 .clock:has(time:empty) {
   display: none;
+}
+
+/* Phones and tablets have no 3D island (src/device.ts): its settings and How to Play section are not shown. */
+:root[data-island='off'] :is(.setting-island, .guide-section[data-for='island']) {
+  display: none;
+}
+
+/* Welcome: a modal dialog on the first visit, after the loading screen (src/ui/welcome.ts). */
+.welcome {
+  width: min(26rem, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  margin: auto;
+  padding: var(--panel-padding);
+  pointer-events: auto; /* #ui lets clicks through to the game; the dialog takes them */
+}
+
+.welcome[open] {
+  display: grid;
+  gap: var(--space-3);
+  animation: card-pop var(--duration-panel) var(--ease-out);
+}
+
+.welcome::backdrop {
+  background: var(--color-scrim);
+  backdrop-filter: blur(var(--backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+}
+
+.welcome p {
+  margin: 0;
+}
+
+.welcome-note {
+  font-size: var(--text-sm);
+}
+
+.welcome-continue {
+  justify-self: center;
+  padding-inline: var(--space-6);
+}
+
+:root[data-motion='reduce'] .welcome[open] {
+  animation: none;
 }

@@ -8,10 +8,12 @@ export interface Settings {
   volume: number;
   /** Less motion on this site, even when the system does not ask for it (see src/motion.ts). */
   reduceMotion: boolean;
-  /** Sun and moon shadows on the island (off by default on touch devices, to stay smooth). */
+  /** Sun and moon shadows on the island. */
   shadows: boolean;
   /** The last character chosen (its id), so the title screen's Lapis and Lore button can go straight there. */
   character: string | null;
+  /** The welcome screen with the disclaimer was seen (it shows on the first visit only: src/ui/welcome.ts). */
+  welcomed: boolean;
 }
 
 type Key = keyof Settings;
@@ -22,14 +24,16 @@ const STORAGE: Record<Key, string> = {
   reduceMotion: 'craftside:reduce-motion',
   shadows: 'craftside:shadows',
   character: 'craftside:character',
+  welcomed: 'craftside:welcomed',
 };
 
 const defaults = (): Settings => ({
   muted: false,
   volume: 1,
   reduceMotion: false,
-  shadows: !window.matchMedia('(pointer: coarse)').matches,
+  shadows: true,
   character: null,
+  welcomed: false,
 });
 
 function read<K extends Key>(key: K, fallback: Settings[K]): Settings[K] {
@@ -47,9 +51,9 @@ function read<K extends Key>(key: K, fallback: Settings[K]): Settings[K] {
 
 const current: Settings = (() => {
   const d = defaults();
-  return { muted: read('muted', d.muted), volume: read('volume', d.volume), reduceMotion: read('reduceMotion', d.reduceMotion), shadows: read('shadows', d.shadows), character: read('character', d.character) };
+  return { muted: read('muted', d.muted), volume: read('volume', d.volume), reduceMotion: read('reduceMotion', d.reduceMotion), shadows: read('shadows', d.shadows), character: read('character', d.character), welcomed: read('welcomed', d.welcomed) };
 })();
-const listeners: { [K in Key]: ((value: Settings[K]) => void)[] } = { muted: [], volume: [], reduceMotion: [], shadows: [], character: [] };
+const listeners: { [K in Key]: ((value: Settings[K]) => void)[] } = { muted: [], volume: [], reduceMotion: [], shadows: [], character: [], welcomed: [] };
 
 export const getSetting = <K extends Key>(key: K): Settings[K] => current[key];
 
